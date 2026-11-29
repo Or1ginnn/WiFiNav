@@ -1,0 +1,16 @@
+{
+  "name": "vlfm_apexnav_hm3dv2_wifinav_development",
+  "max_actions": 500,
+  "stop_radius_m": 0.20,
+  "camera": {
+    "width": 640,
+    "height": 480,
+    "hfov": 79.0,
+    "height_m": 0.88,
+    "depth_min_m": 0.0,
+    "depth_max_m": 5.0
+  },
+  "agent": {"height_m": 0.88, "radius_m": 0.18},
+  "allow_sliding": false,
+  "apexnav_source_revision": "049971b613fcd2554b034bd4a853d79cc1e61613"
+}
