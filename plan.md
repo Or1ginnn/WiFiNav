@@ -22,6 +22,7 @@
 | 100 条 Habitat 对照已验收 | 两版各完成 100 条真实闭环，共用配置和评分器。0.2.4 成功 32/100、SPL 0.13346，0.3.0 成功 33/100、SPL 0.14155。5 条任务成败不同，正式方法对照统一使用 0.3.0。961 条仍暂停。[验收报告](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md) |
 | VLFM 停车判分已复核 | 同一批 0.3.0 的 100 条开发轨迹，用 20 cm 阈值离线复算由 33 条成功变为 61 条。诊断中对齐视点和导航表面的高度后，原 10 cm 阈值也使同一组 28 条通过。正式规则待验证，961 条保持暂停。[诊断证据](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#停车阈值与视点高度复核) |
 | VLFM 网格小批已验收 | 两个 `train` 场景的固定 10 条各跑一次 20 cm 和 5 cm 重建网格。保留 10 cm STOP 阈值，成功数 2/10 与 9/10，SPL 0.10405 与 0.45233。20 次原始轨迹独立复算一致。7 条改善来自诊断场景，下一步可用独立小批复核。961 条正式集继续暂停。[小批验收](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#垂直网格分辨率小批) |
+| ApexNav 参数小批已验收 | 固定 20 条 `train` 用 VLFM 真实闭环。0–5 m 深度及 500 步下，20 cm 停车阈值成功 9/20，平均 SPL 0.22699。同一轨迹以 10 cm 复算为 4/20。旧深度的同任务在 20 cm 下为 10/20。无线回放 20 条有效，正式集继续暂停。[验收报告](docs/experiments/objectnav_vlfm_apexnav_pilot_2026-11-29.md) |
 | 通信达标成功已通过开发回放 | 要求导航成功，且连续低于 −75 dBm 的最长路段不超过允许长度。VLFM 的 20 条开发轨迹中，导航成功 6 条，按演示值 1 m 通信达标 4 条。正式上限待冻结。[判分规则与证据](docs/experiments/objectnav_benchmark_v11_acceptance_2026-11-28.md#通信达标成功率) |
 
 首版以信号覆盖作为环境和评分变量，仿真中的模型服务全程可用。请求掉线、恢复、本地识别和通信感知导航器属于历史讨论，保存在 [范围收紧前的计划](https://github.com/Or1ginnn/WiFiNav/blob/e2615326f4f826d2826283542d5b799bfde0d029/plan.md)。
@@ -130,7 +131,7 @@ $\mathcal{P}_G(s,v^*)$ 是图上连接固定起终点的全部可行路径。阈
    - VLFM 的 33% 开发分数对视点和导航网格的高度对齐敏感。固定原轨迹的两个诊断条件均得到 61%。复核正式基线口径时，先用固定开发样例核验 V2 视点与导航表面对齐，再决定正式评测是否需要另行验证评分协议。[停车复核](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#停车阈值与视点高度复核)
    - 官方推理和评分路径已核实。原生 10 cm 复算逐条复现 0.3.0 的 33/100。15 个开发场景的原网格垂直分辨率为 20 cm，官方 V2 挑战赛采用 5 cm。先在独立开发场景验收网格、停车与参考路径对齐，再冻结评分。对照论文需核对实际生效配置，RTNav 的论文与当前发布代码在 V2 停车阈值上有出入。[官方入口复核](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#官方推理与判分核对)
    - 已完成 10 条官方 v2 `train` 的垂直网格对照。相同机器人尺寸、配置和 10 cm 停车阈值下，5 cm 网格修复已知高度偏差，20 次闭环及 CPU 复算均通过。由于 7 条改善集中于已知问题场景，维持 5 cm 为待独立验证的候选设置，正式几何保持当前版本，961 条继续暂停。[小批证据与限制](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#垂直网格分辨率小批)
-   - 另做一轮 ApexNav 公开参数的 VLFM 小批。复用固定 5 场景、20 条 `train` 开发任务和原装网格，按 0–5 m 深度配置真实闭环，同一轨迹用 20 cm 主评分和 10 cm 复算。用于验证 WiFiNav 基线接入，961 条继续暂停。
+   - ApexNav 公开参数下的 VLFM 小批已完成。复用原装 20 cm 网格和固定 20 条开发任务，0–5 m 新轨迹用 20 cm 主评分为 9/20，用 10 cm 复算为 4/20。与旧深度按相同 20 cm 阈值比较为 9/20 对 10/20。正式评测前仍需冻结统一网格和停车规则，961 条继续暂停。[小批结果](docs/experiments/objectnav_vlfm_apexnav_pilot_2026-11-29.md)
    - RSSI 决策仍待设计和实现。在开发集上验证后再与上述同协议基线配对。通信长度上限用 `train` 开发材料确定。
 8. **通信达标评分已验证。** 按原开发审阅的默认 AP 回放 VLFM 20 条实际轨迹，RSSI 全部有效。允许长度分别为 0、0.5、1、2、4 m 时，联合成功数为 2、3、4、5、6 条。该批只用于验证评分与观察敏感性。正式评测前在开发集核验上限与覆盖可行性，记录应用假设，两组使用同一上限。[证据](docs/experiments/objectnav_benchmark_v11_acceptance_2026-11-28.md#通信达标成功率)
 
@@ -187,3 +188,4 @@ $\mathcal{P}_G(s,v^*)$ 是图上连接固定起终点的全部可行路径。阈
 
 新聊天先读第 0 节和第 4 节。需要操作服务器时核对 [数据配置](configs/data/objectnav_hm3d_v2.json)、[环境记录](docs/LOCAL_ENVIRONMENT.md) 与实际状态。
 - 2026-11-29，完成 10 条开发任务的 20 次 VLFM 网格对照、固定动作 CPU 重放和真实轨迹独立复算。复查 GPU 3 释放，正式集仍暂停。[验收报告](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#垂直网格分辨率小批)
+- 2026-11-29，完成借用 ApexNav 公开参数的 20 条 VLFM 闭环、两种 STOP 阈值评分和 AP-01 的无线轨迹复算，GPU 2–3 已释放。[验收报告](docs/experiments/objectnav_vlfm_apexnav_pilot_2026-11-29.md)
