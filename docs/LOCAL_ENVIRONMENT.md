@@ -280,3 +280,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-11-29，复用 Habitat-Sim 0.3.0 做两种导航网格的小批实测。GPU 3 运行同一组本地 VLFM 感知服务（端口 12412–12414），完成两场景的 20 次真实闭环，CPU 复算全部一致。批次位于 `runtime/diagnostics/objectnav_vlfm_20261129_navmesh_pilot/`。结束后复查端口已关闭、项目锁可用，GPU 3 为 15 MiB、0% 利用率。正式 961 条暂停标记仍在。[验收证据](experiments/objectnav_habitat_version_acceptance_2026-11-29.md#垂直网格分辨率小批)
 
 2026-11-29 17:02–17:09，复用 Habitat-Sim 0.3.0 与现有 VLFM 推理环境，GPU 2–3 各运行一套 localhost 感知服务，完成 ApexNav 参数的小批 20 条。端口 12408–12410、12412–12414 在任务结束后均关闭，GPU 2–3 各 15 MiB，项目锁可用。CPU 完成双阈值评分和无线回放。批次 `runtime/diagnostics/objectnav_vlfm_20261129_apex20/`，正式集保持暂停。[本批验收](experiments/objectnav_vlfm_apexnav_pilot_2026-11-29.md)
+
+2026-11-29，使用 Habitat-Sim 0.3.0 的 CPU 无渲染入口在两个独立 `train` 场景重建并回读 5 cm NavMesh，16 条起点、同层参考及 STOP 探针通过。新网格与审计均在服务器 `runtime/diagnostics/objectnav_navmesh5_transfer_20261129/`。本次无 GPU 和模型调用。961 条继续暂停。[预检证据](experiments/objectnav_habitat_version_acceptance_2026-11-29.md#5-cm-网格采用与独立预检)

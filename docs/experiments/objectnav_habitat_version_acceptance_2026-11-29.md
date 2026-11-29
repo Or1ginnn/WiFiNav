@@ -143,3 +143,21 @@ RTNav 论文表 VI 将 VLFM 同步复跑的 V2 `val` 设置写为 20 cm，表 V 
 - 服务器批次 `runtime/diagnostics/objectnav_vlfm_20261129_navmesh_pilot/`。冻结输入、重建网格版本和逐任务预检在 `results/manifest.json`，SHA-256 `7d70498a3452c6b6e272f6e033ecb6b341f9d0f66fb1b5403c66dbcec09d3dec`。固定动作检查在 `results/fixed_action_probe.json`，其输入轨迹哈希逐条存档。
 - [小批执行入口](../../scripts/run_objectnav_navmesh_pilot.py) 的 `preflight` 模式在新目录重建并检查网格，`capture --scene` 在已启动的本地 VLFM 服务上采集真实轨迹，`rescore` 用 CPU 对这 20 条保存的轨迹复算。服务器批次的 `launch.sh` 按项目锁启动，`launch_scripts.sha256` 保存两份启动脚本的哈希。
 - 原始闭环轨迹和在线评分位于 `results/ch20/`、`results/ch05/`。CPU 验收 `results/rescore.json` 的 SHA-256 为 `05109c8c4fe959d35c3b1eced9fa0d1cef52fe1ed7f3c1b24fa5677233ebff69`。启动器写入 `exit_code=0`。
+
+## 5 cm 网格采用与独立预检
+
+2026-11-29，确定后续 WiFiNav 开发批次采用 **5 cm 垂直 NavMesh**，同时保留 ApexNav 参数中的 **20 cm STOP 主评分、0–5 m 深度和 500 步预算**。用同一轨迹计算 10 cm 作为辅助判分。两种停车阈值共享同一网格、机器人和实际轨迹。
+
+以 `wifinav-navmesh5-transfer-v1` 为种子，对已冻结的 80 条 `train` 子集按场景名哈希排序，排除此前网格小批用过的场景，固定首两个场景的全部 16 条（`QVAA6zecMHu`、`GsQBY83r3hb`，各 8 条，合计覆盖 6 类目标）。本轮使用 Habitat-Sim 0.3.0 和此前网格小批的机器人尺寸，高 0.88 m、半径 0.18 m、最大爬升 0.20 m。水平与垂直分辨率均为 0.05 m。将官方起点贴合对应网格表面，保留朝向，平面偏移上限沿用 2 mm。官方停车视点坐标保留。
+
+| CPU 检查 | 结果 |
+| --- | --- |
+| 同层起点和合法视点 | 16/16，起点最大垂直调整 5.56 mm，平面位移小于 0.001 mm |
+| 经验证的精确同层最短参考 | 16/16，长 1.54–11.63 m |
+| 20 cm 下的 STOP 探针 | 16/16 正例通过，16/16 起点早停拒绝。原 10 cm 探针也找到相同的有效位置 |
+| AP-01 的位置检查 | 两个原 AP 坐标均投到原楼层的导航表面，平面位移小于 0.001 mm |
+| 重建一致性 | 两个场景均独立重建两次，每个场景的两份文件逐字节一致 |
+
+与原装网格相比，两处的可走面积均约小 17%。原装网格用 1.50 m 身高和 0.10 m 半径烘焙。用两套机器人尺寸分别重建 20 cm 和 5 cm 后，发现面积差主要随烘焙尺寸变化。固定本轮机器人尺寸时，两个场景的面积从 29.14 和 64.72 m² 微调到 29.40 和 64.76 m²。后续中批以 5 cm 重新核验同层资格、合法停车点和 SPL 距离；正式网格清单迁移时也需逐场景复核 AP 与 RSSI 参考路线。当前验证覆盖两个开发场景的几何与评分探针。
+
+服务器目录 `runtime/diagnostics/objectnav_navmesh5_transfer_20261129/` 保存新网格、`verify.py`、`audit.json` 及 `area_factor_check.json`。执行提交为 `1036f78dcc62970511d95e714fbedebc4f76eed0`。ApexNav 参数配置 SHA-256 为 `1718faa869d63e2d579df916a76768b06a9e675014bd7e923d7bc383af86b81c`，源开发清单 SHA-256 为 `f574aa3a5b6c6cbcf8491acb87246e7d9ae811888534f397fc221057f7200ab7`。预检 `audit.json` 的 SHA-256 为 `14027f154f2e601f0cff2ee98f1040a59333301bc151014eab9cef62c8d7afbb`，面积分解 SHA-256 为 `3ce7d5050817b54283e4eaa39b03e7aba8ee5473dcce1388dd211fafccdc06f3`。本次 CPU 无模型调用。正式 961 条继续暂停。
