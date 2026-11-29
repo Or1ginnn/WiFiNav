@@ -82,6 +82,17 @@ def anchor_ap_candidates(finder, topdown, mask, floor, config, *, center_ranked=
     ]
 
 
+def floor_anchors(episodes, floor_tol, *, sampled_pool=False, complete_shard=True):
+    elevations = [round(row["start_position"][1], 2) for row in episodes]
+    starts = sorted(elevations if sampled_pool else set(elevations))
+    floor_groups = [[]]
+    for y in starts:
+        if floor_groups[-1] and y - floor_groups[-1][0 if sampled_pool or complete_shard else -1] > floor_tol:
+            floor_groups.append([])
+        floor_groups[-1].append(y)
+    return [round(float(np.median(group)), 3) for group in floor_groups]
+
+
 def build(shard, asset, config, count, *, center_ranked_aps=False, verify_sampled_routes=False):
     complete_shard = count is None
     if complete_shard and "episode_pool_per_category" in config:
@@ -98,14 +109,7 @@ def build(shard, asset, config, count, *, center_ranked_aps=False, verify_sample
         raise ValueError(f"Unable to open {navmesh}")
     floor_tol = config["floor_tolerance_m"]
     sampled_pool = "episode_pool_per_category" in config
-    elevations = [round(row["start_position"][1], 2) for row in episodes]
-    starts = sorted(elevations if sampled_pool else set(elevations))
-    floor_groups = [[]]
-    for y in starts:
-        if floor_groups[-1] and y - floor_groups[-1][0 if sampled_pool or complete_shard else -1] > floor_tol:
-            floor_groups.append([])
-        floor_groups[-1].append(y)
-    anchors = [round(float(np.median(group)), 3) for group in floor_groups]
+    anchors = floor_anchors(episodes, floor_tol, sampled_pool=sampled_pool, complete_shard=complete_shard)
     floors, by_group, audit = {}, defaultdict(list), []
     def snap(point):
         return finder.snap_point(np.asarray(point, dtype=np.float32))
