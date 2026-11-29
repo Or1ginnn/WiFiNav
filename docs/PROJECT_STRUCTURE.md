@@ -1,6 +1,6 @@
 # 项目目录结构与文档索引
 
-> 最近整理：2026-11-28。主线为 HM3D ObjectNav，正式数据为 36 个 `val` 场景、961 条单层任务。正式产物位于服务器 `runtime/diagnostics/objectnav_val_full_20261128_v3_checkpoint/`。v1.1 单层评分已通过轨迹回归和固定小批配对验收。本机 100 条分层报告位于 `runtime/reports/objectnav_val_full_review_20261128_stratified100/index.html`。[v1.1 评测验收](experiments/objectnav_benchmark_v11_acceptance_2026-11-28.md) · [计划](../plan.md)。原 R2R-Conn 的审阅和 B3 记录供复现。
+> 更新于 2026-11-30。主线为 HM3D ObjectNav，5 cm 正式集有 36 个 `val` 场景、957 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_957_20261129/`。VLFM NoSignal 已完成全量验收。本机 20 条报告位于 `runtime/reports/objectnav_val_navmesh5_957_review_20261129/index.html`。[全量评测](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。历史 961 条及 R2R-Conn 记录保留供复现。
 
 ## 当前目录
 
