@@ -32,6 +32,8 @@ def physical_check(finder, route, floor_y, floor_tolerance):
 def audit(manifest_path):
     import habitat_sim
 
+    from solve_objectnav_rssi_graph import navigation_mesh_path
+
     manifest = json.loads(manifest_path.read_bytes())
     config = manifest["config"]
     population = []
@@ -55,8 +57,7 @@ def audit(manifest_path):
         if not chosen:
             continue
         finder = habitat_sim.PathFinder()
-        asset = PROJECT / "data/scene_datasets" / scene["source_ref"]
-        if not finder.load_nav_mesh(str(asset.with_suffix(".navmesh"))):
+        if not finder.load_nav_mesh(str(navigation_mesh_path(geometry))):
             raise ValueError(f"Cannot verify navmesh for {scan}")
         for fid, floor in geometry["floors"].items():
             ap, = floor["candidates"]

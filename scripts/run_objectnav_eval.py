@@ -17,6 +17,7 @@ import quaternion
 
 from objectnav_floor_protocol import ACTIONS, MAX_ACTIONS, PROTOCOL, ROOT, RSSI_STEP_M, load_scene, prepare
 from objectnav_sensor_baseline import Observation
+from solve_objectnav_rssi_graph import navigation_mesh_path
 from score_objectnav_trace import parse_max_continuous_severe_m, summarize_communication_success
 
 DEFAULT_AGENT = "objectnav_sensor_baseline:SensorBaseline"
@@ -105,7 +106,14 @@ def simulator(geometry, *, render, gpu_device, rgbd=False, profile=None):
                 spec.hfov = camera["hfov"]
                 spec.position = [0., camera["height_m"], 0.]
             agent.sensor_specifications.append(spec)
-    return habitat_sim.Simulator(habitat_sim.Configuration(options, [agent]))
+    if "navmesh" not in geometry:
+        return habitat_sim.Simulator(habitat_sim.Configuration(options, [agent]))
+    mesh = navigation_mesh_path(geometry)
+    sim = habitat_sim.Simulator(habitat_sim.Configuration(options, [agent]))
+    if not sim.pathfinder.load_nav_mesh(str(mesh)):
+        sim.close()
+        raise ValueError(f"No navigable mesh at {mesh}")
+    return sim
 
 
 def reset(sim, episode):
@@ -295,8 +303,7 @@ def main():
         geometry, source, path = load_scene(args.manifest, scene, manifest["config"])
         if args.audit_references:
             finder = habitat_sim.PathFinder()
-            asset = ROOT / "data/scene_datasets" / scene["source_ref"]
-            if not finder.load_nav_mesh(str(asset.with_suffix(".navmesh"))):
+            if not finder.load_nav_mesh(str(navigation_mesh_path(geometry))):
                 raise ValueError(f"No navigable mesh for {name}")
             for task in geometry["tasks"]:
                 _, _, views, (lower, upper) = prepare(finder, geometry, source, task)

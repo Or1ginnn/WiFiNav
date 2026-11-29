@@ -114,8 +114,17 @@ def build_scene(ref, config, rules, identity, output, radio_python, decoder):
         return record
     record["files"][pool_path.name] = sha256(pool_path)
 
+    return build_scene_products(scan, geometry, geometry_path, record, output, rules, radio_python, decoder)
+
+
+def build_scene_products(scan, geometry, geometry_path, record, output, rules, radio_python, decoder,
+                         *, geometry_runner=None):
     def product(label, python, script, *arguments):
         result = output / f"{scan}.{label}.json"
+        if geometry_runner is not None and script == "solve_objectnav_rssi_graph.py":
+            if arguments and arguments[0] in ("--validate-graph", "--certify-sampled-surface"):
+                script, workers = geometry_runner
+                arguments = (*arguments, "--task-workers", workers)
         run(python, script, output / f"{scan}.{label}.log",
             "--geometry", geometry_path, "--output", result, *arguments)
         record["files"][result.name] = sha256(result)

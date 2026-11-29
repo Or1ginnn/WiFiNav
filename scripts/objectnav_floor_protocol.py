@@ -144,12 +144,19 @@ class SingleFloor:
 def prepare(finder, geometry, source, task, *, action_budget=MAX_ACTIONS):
     row = task["source_row"]
     episode = source["episodes"][row]
+    official_start = task.get("official_start_position", task["route_xyz"][0])
     if (episode["scene_id"] != geometry["source_ref"] or
             episode["object_category"] != task["category"] or
             str(episode["episode_id"]) != str(task["source_episode_id"]) or
             episode["start_rotation"] != task["start_rotation"] or
-            math.dist(episode["start_position"], task["route_xyz"][0]) > 1e-4):
+            math.dist(episode["start_position"], official_start) > 1e-4):
         raise ValueError(f"Official inputs differ for source row {row}")
+    if "navmesh" in geometry:
+        projected = finder.snap_point(np.asarray(official_start, dtype=np.float32))
+        if (math.dist(projected, task["route_xyz"][0]) > 1e-4
+                or math.hypot(projected[0] - official_start[0], projected[2] - official_start[2]) > .002):
+            raise ValueError(f"Rebuilt start differs from the audited spawn for source row {row}")
+        episode = {**episode, "start_position": task["route_xyz"][0]}
     cfg = geometry["config"]
     rules = SingleFloor(finder, geometry["floors"][task["floor"]]["y"],
                         cfg["floor_tolerance_m"], cfg["stop_radius_m"], action_budget)

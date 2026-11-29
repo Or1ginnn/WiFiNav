@@ -28,6 +28,18 @@ SHORTCUT_MAX_ARC_M = 4.0
 SHORTCUT_MIN_SAVED_M = .20
 
 
+def navigation_mesh_path(geometry):
+    path = geometry.get("navmesh")
+    if path is None:
+        return (ROOT / "data/scene_datasets" / geometry["source_ref"]).with_suffix(".navmesh")
+    mesh = (ROOT / path).resolve()
+    if ROOT / "runtime" not in mesh.parents or path not in geometry["source_sha256"]:
+        raise ValueError("Expected a snapshot NavMesh with a pinned hash")
+    if hashlib.sha256(mesh.read_bytes()).hexdigest() != geometry["source_sha256"][path]:
+        raise ValueError(f"Snapshot NavMesh changed: {path}")
+    return mesh
+
+
 def sample_route(points, step):
     """Subdivide the polyline while retaining its original bends."""
     import numpy as np
@@ -47,10 +59,10 @@ def build_graph(geometry, proposals=None):
     from build_objectnav_ap_smoke import shortest
     from connectivity_vln.navigation.weighted_planner import NavmeshRiskPlanner
 
-    asset = ROOT / "data/scene_datasets" / geometry["source_ref"]
+    navmesh = navigation_mesh_path(geometry)
     finder = habitat_sim.PathFinder()
-    if not finder.load_nav_mesh(str(asset.with_suffix(".navmesh"))):
-        raise ValueError(f"Cannot load navmesh for {asset}")
+    if not finder.load_nav_mesh(str(navmesh)):
+        raise ValueError(f"Cannot load navmesh for {navmesh}")
     tolerance = geometry["config"]["floor_tolerance_m"]
     floors = {key: NavmeshRiskPlanner(finder, floor["y"], resolution=GRID_M, floor_tolerance=tolerance)
               for key, floor in geometry["floors"].items()}
@@ -129,7 +141,7 @@ def audit_floor_graph(geometry, graph):
 
     if graph["format"] != "wifinav-objectnav-navmesh-graph-v3":
         raise ValueError("Expected an unaudited ObjectNav floor graph")
-    navmesh = (ROOT / "data/scene_datasets" / geometry["source_ref"]).with_suffix(".navmesh")
+    navmesh = navigation_mesh_path(geometry)
     finder = habitat_sim.PathFinder()
     if not finder.load_nav_mesh(str(navmesh)):
         raise ValueError(f"Cannot load navmesh for {navmesh}")
@@ -199,7 +211,7 @@ def add_shortcuts(geometry, graph, references, *, final=False):
     if final:
         step, = references["sampling_steps_m"]
         start_stride = max(1, round(STEP_M / step))
-    navmesh = (ROOT / "data/scene_datasets" / geometry["source_ref"]).with_suffix(".navmesh")
+    navmesh = navigation_mesh_path(geometry)
     finder = habitat_sim.PathFinder()
     if not finder.load_nav_mesh(str(navmesh)):
         raise ValueError(f"Cannot load navmesh for {navmesh}")
@@ -277,7 +289,7 @@ def validate_graph_geometry(geometry, graph):
 
     if graph["format"] != "wifinav-objectnav-navmesh-graph-v5":
         raise ValueError("Expected a shortcut-augmented ObjectNav graph")
-    navmesh = (ROOT / "data/scene_datasets" / geometry["source_ref"]).with_suffix(".navmesh")
+    navmesh = navigation_mesh_path(geometry)
     finder = habitat_sim.PathFinder()
     if not finder.load_nav_mesh(str(navmesh)):
         raise ValueError(f"Cannot load navmesh for {navmesh}")
@@ -350,7 +362,7 @@ def certify_sampled_surface(geometry, graph):
 
     if graph["format"] != "wifinav-objectnav-navmesh-graph-v6" or graph.get("shortcut_passes") != 3:
         raise ValueError("Expected the final dense-checked ObjectNav graph")
-    navmesh = (ROOT / "data/scene_datasets" / geometry["source_ref"]).with_suffix(".navmesh")
+    navmesh = navigation_mesh_path(geometry)
     finder = habitat_sim.PathFinder()
     if not finder.load_nav_mesh(str(navmesh)):
         raise ValueError(f"Cannot load navmesh for {navmesh}")
