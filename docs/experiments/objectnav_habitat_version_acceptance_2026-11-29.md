@@ -73,8 +73,17 @@
 
 0.3.0 在 20 cm 探针下仍有 28 条 STOP 不合格、5 条单层违规、6 条耗尽步数。原 56 条无效 STOP 中有 25 条距最近的合法同层视点至少 0.50 m，有 6 条曾经过可按原阈值成功停车的位置。现有轨迹不足以给每条失败确定是视觉误检、搜索选择还是停车控制所致。
 
-RTNav 的 VLFM 同步复跑在其 20 cm、官方 V2 `val` 设置下得到 64.0%。我们的 61% 来自 `train` 开发样本离线复算和 WiFiNav 单层规则。两者的直接对照仍需同一任务清单和评测协议。本次留存原 33% 及全部轨迹，正式规则的修改需另行验证。 [RTNav 表 V、VI](https://arxiv.org/html/2608.26496v1#S6)
+RTNav 论文表 VI 将 VLFM 同步复跑的 V2 `val` 设置写为 20 cm，表 V 报告 64.0%。其当前发布代码的运行时覆盖为 10 cm，二者待对齐复核。我们的 61% 来自 `train` 开发样本离线复算和 WiFiNav 单层规则。两者的直接对照仍需同一任务清单和评测协议。本次留存原 33% 及全部轨迹，正式规则的修改需另行验证。 [RTNav 表 V、VI](https://arxiv.org/html/2608.26496v1#S6)
 
 诊断目录为服务器 `runtime/diagnostics/objectnav_vlfm_20261129_stop_diagnosis/`，包含 `check_stop.py`、`details.json`、`summary.json` 和 `height_example.json`。`summary.json` SHA-256 为 `4edafec66a3572ce066e3563ecd342c2057e7f448714b2fc97b2c43e968f8054`，`details.json` 为 `8df82ba5a1f07bfda221fa5962c545d34f48452b1dcbbdf8425c7284a6089473`。输入的执行提交、策略版本与清单哈希同上。复算使用 Habitat 0.3.0，无 GPU 或模型调用。
+
+## 官方推理与判分核对
+
+- 原版 `python -m vlfm.run` 加载 `vlfm_objectnav_hm3d.yaml`，由 `VLFMTrainer` 将原生观测交给 `HabitatITMPolicyV2`，环境返回成功和 SPL。原版配置的任务路径是 HM3D ObjectNav V1。模型在估计的导航点距离小于 0.9 m 时可下发 STOP，评测另以 Habitat 原生 `DistanceToGoal` 到所有合法视点的三维测地距离和 10 cm 阈值判分。WiFiNav 100 条批次复用原策略、相机、离散动作和 500 步，使用自己的闭环入口和单层评价。 [VLFM 入口](https://github.com/rai-opensource/vlfm/blob/584ed56008754fde7997d904983607def8328322/vlfm/run.py#L33-L50) · [原生判分配置](https://github.com/facebookresearch/habitat-lab/blob/v0.2.4/habitat-lab/habitat/config/habitat/task/objectnav.yaml#L28-L34)
+- 直接调用服务器 Habitat-Lab 0.2.4 的 `DistanceToGoal`、`HabitatSim.geodesic_distance` 和 `Success`，用已有导航网格给同一批 V2 轨迹的实际终点离线判分。0.3.0 采集的 100 条在原生 10 cm 下仍为 33/100，逐条与 WiFiNav 原评分一致。原生 20 cm 为 61/100。例子 `ggNAcMh8JPT:9085` 的原生测地距离是 10.067 cm。0.2.4 采集的一组在原生 10 cm、20 cm 下为 33/100、63/100。原生复算计入实际录到的 STOP，无法延续此前因高度超限已经截断的轨迹。
+- 15 个开发场景的原始网格均由 `cell_height=0.20 m`、代理高度 1.50 m 和半径 0.10 m 烘焙。实测 0.3.0 无渲染入口在示例场景加载同样的网格。相机和代理运行参数本身不会改变现成网格。Habitat 2023 V2 挑战赛配置将 `cell_height` 设为 0.05 m、成功距离设为 0.10 m，机器人使用 Stretch。LightNav-0 的公开评测代码也记录 V2 视点的高度错位，并用 0.05 m 重建网格校齐。WiFiNav 仍需独立验收适配自身离散机器人尺寸的重建结果、起点、合法视点及单层参考路径。 [官方 V2 环境](https://github.com/facebookresearch/habitat-challenge/blob/main/configs/benchmark/nav/objectnav/objectnav_v2_hm3d_stretch_challenge.yaml) · [官方 V2 判分](https://github.com/facebookresearch/habitat-challenge/blob/main/configs/habitat/task/objectnav_v2_challenge.yaml) · [LightNav-0 评测实现](https://github.com/lightorigins/LightNav-0/blob/main/docs/EVAL_HABITAT.md#navmesh-alignment-hm3d-objectnav-v2)
+- ApexNav 发布的 V2 配置明确使用 20 cm、500 步及 0–5 m 深度。RTNav 论文表 VI 写 V2 20 cm，但发布代码的 `_benchmark_env_config` 把 V1 和 V2 映射到同一个 10 cm 设置，`_apply_benchmark_overrides` 会写进 Habitat 的成功判分。本次只核验公开版本 `03848155ca5f393e3ae8ed3c54a46d2052f266ad`，论文 64.0% 所用的确切运行配置尚待复现。 [ApexNav V2 配置](https://github.com/Robotics-STAR-Lab/ApexNav/blob/main/config/habitat_eval_hm3dv2.yaml) · [RTNav 论文](https://arxiv.org/html/2608.26496v1#S6) · [RTNav 发布代码](https://github.com/generalroboticslab/RTNav/blob/03848155ca5f393e3ae8ed3c54a46d2052f266ad/envs/env_node.py#L158-L222)
+
+服务器诊断目录为 `runtime/diagnostics/objectnav_vlfm_20261129_native_stop_audit/`，保存 `native_stop.py`、`details.json`、`summary.json` 和 `navmesh_config.json`。原生复算摘要 SHA-256 为 `e63e86bd59bb17eb4d3c538ed3fcc2453883adbb31e82d47519a1c7098e48245`。过程消耗 CPU，无模型调用。
 
 [协议及此前 VLFM 实验](objectnav_vlfm_2026-11-28.md#100-条-habitat-版本对照)
