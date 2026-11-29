@@ -13,12 +13,12 @@ import habitat_sim
 from objectnav_floor_protocol import ACTIONS, ROOT, PROTOCOL, SingleFloor, load_scene
 from objectnav_vlfm_baseline import VLFM
 from run_objectnav_dev import TRAIN_MANIFEST_SHA256, diagnostics, summarize
-from run_objectnav_eval import simulator, write
+from run_objectnav_eval import VLFM_APEXNAV_PROFILE, simulator, write
 from run_objectnav_navmesh_pilot import mesh_settings
 from run_objectnav_sim_compare import capture, reference_inputs, scene_inputs
 
 
-PROFILE = ROOT / "configs/benchmark/objectnav_vlfm_apexnav_pilot.json"
+PROFILE = VLFM_APEXNAV_PROFILE
 TRAIN_MANIFEST = "runtime/diagnostics/objectnav_train_ap_review_20261124/manifest.json"
 REFERENCE_BATCH = ROOT / "runtime/diagnostics/objectnav_vlfm_20261129_version100"
 VERSION = "0.3.0"

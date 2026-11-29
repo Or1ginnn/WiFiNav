@@ -23,6 +23,8 @@ from score_objectnav_trace import parse_max_continuous_severe_m, summarize_commu
 DEFAULT_AGENT = "objectnav_sensor_baseline:SensorBaseline"
 VLFM_AGENT = "objectnav_vlfm_baseline:VLFM"
 VLFM_OFFICIAL_PROFILE = ROOT / "configs/benchmark/objectnav_vlfm_habitat024.json"
+VLFM_APEXNAV_PROFILE = ROOT / "configs/benchmark/objectnav_vlfm_apexnav_pilot.json"
+APEXNAV_CELL_M = .05
 RADIO_PYTHON = ROOT / "runtime/envs/sionna_rt_2_2_0_py311/bin/python"
 LLVM = Path("/opt/anaconda3/pkgs/libllvm19-19.1.2-ha7bfdaf_0/lib/libLLVM-19.so")
 TRACKS = ("no_signal", "observed_rssi")
@@ -46,11 +48,12 @@ def write(path, value):
 
 
 def read_execution_profile(parser, args):
-    if not args.vlfm_official:
+    if not (args.vlfm_official or args.vlfm_apexnav):
         return None, None
     if args.agent != VLFM_AGENT:
-        parser.error(f"--vlfm-official requires --agent {VLFM_AGENT}")
-    raw = VLFM_OFFICIAL_PROFILE.read_bytes()
+        parser.error(f"The VLFM execution profile requires --agent {VLFM_AGENT}")
+    path = VLFM_APEXNAV_PROFILE if args.vlfm_apexnav else VLFM_OFFICIAL_PROFILE
+    raw = path.read_bytes()
     return json.loads(raw), sha256(raw).hexdigest()
 
 
@@ -224,7 +227,9 @@ def main():
     parser.add_argument("--track", choices=("paired", "no_signal"), default="paired")
     parser.add_argument("--scene", help="Execute one whole scene of the full NoSignal evaluation")
     parser.add_argument("--agent", default=DEFAULT_AGENT, help="module:factory with reset() and act(observation)")
-    parser.add_argument("--vlfm-official", action="store_true", help="Use the upstream VLFM HM3D execution settings")
+    vlfm_profile = parser.add_mutually_exclusive_group()
+    vlfm_profile.add_argument("--vlfm-official", action="store_true", help="Use the upstream VLFM HM3D execution settings")
+    vlfm_profile.add_argument("--vlfm-apexnav", action="store_true", help="Use the validated 5 cm WiFiNav execution settings")
     parser.add_argument("--radio-python", type=Path, default=RADIO_PYTHON)
     parser.add_argument("--max-continuous-severe-m", type=parse_max_continuous_severe_m,
                         help="Maximum continuous severe weak-signal distance for communication success")
@@ -237,7 +242,7 @@ def main():
     if args.audit_references and args.cross_floor_probe:
         parser.error("Reference audit and regression replay are separate runs")
     regression = args.audit_references or args.cross_floor_probe
-    if args.vlfm_official and regression:
+    if (args.vlfm_official or args.vlfm_apexnav) and regression:
         parser.error("Use the VLFM execution profile for closed-loop evaluation")
     profile, profile_hash = read_execution_profile(parser, args)
     action_budget = profile["max_actions"] if profile else MAX_ACTIONS
@@ -254,6 +259,9 @@ def main():
     if (manifest["scope"] != "full" or not server_audit["passed"]
             or server_audit["manifest_sha256"] != manifest_hash):
         parser.error("Expected an independently audited full manifest")
+    if args.vlfm_apexnav and (habitat_sim.__version__ != "0.3.0"
+                             or manifest["config"]["stop_radius_m"] != profile["stop_radius_m"]):
+        parser.error("The 5 cm profile requires Habitat-Sim 0.3.0 and the audited 20 cm STOP radius")
     scenes = [s for s in manifest["scenes"] if not args.scene or s["scene"] == args.scene]
     if args.scene and (len(scenes) != 1 or not scenes[0]["tasks"]):
         parser.error("Selected scene has no qualified tasks in the audited manifest")
@@ -288,6 +296,9 @@ def main():
         metadata.update(agent_factory.metadata(**camera_kwargs), sensor_track="rgbd")
     if profile:
         metadata.update(execution_profile=profile, execution_profile_sha256=profile_hash)
+    if args.vlfm_apexnav:
+        metadata.update(navmesh_cell_height_m=APEXNAV_CELL_M, navmesh_cell_size_m=APEXNAV_CELL_M,
+                        stop_radius_m=profile["stop_radius_m"])
     if limit is not None:
         metadata["communication_success"] = {"max_continuous_severe_m": limit,
                                               "severe_threshold_dbm": manifest["config"]["outage_threshold_dbm"]}
@@ -311,9 +322,17 @@ def main():
                                "reference_lower_m": lower, "reference_upper_m": upper})
             print(f"{name}: verified {len(tasks)} references", flush=True)
             continue
+        if args.vlfm_apexnav and "navmesh" not in geometry:
+            raise ValueError(f"{name}: the 5 cm profile requires a pinned rebuilt NavMesh")
         rows = []
         floors = load_radio(args.manifest, scene, geometry) if not probe and "observed_rssi" in tracks else None
         with simulator(geometry, render=not probe, gpu_device=args.egl_device, rgbd=rgbd, profile=profile) as sim:
+            if args.vlfm_apexnav:
+                settings = sim.pathfinder.nav_mesh_settings
+                if (settings is None or
+                        any(not math.isclose(size, APEXNAV_CELL_M, abs_tol=1e-6)
+                            for size in (settings.cell_size, settings.cell_height))):
+                    raise ValueError(f"{name}: the loaded NavMesh is not 5 cm × 5 cm")
             objects = sim.semantic_scene.objects if not probe and not rgbd else []
             for task in geometry["tasks"]:
                 row = task["source_row"]
