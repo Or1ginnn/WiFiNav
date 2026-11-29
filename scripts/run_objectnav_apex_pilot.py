@@ -57,10 +57,11 @@ def freeze(batch, profile, frozen, scenes):
                                    "cases_sha256": hash_file(batch / "cases.json")})
 
 
-def score(batch, profile, frozen, scenes):
+def score(batch, profile, frozen, scenes, *, references=None):
     records = []
     expected = set()
-    for task, episode, strict, views, bounds in reference_inputs(scenes, profile):
+    inputs = reference_inputs(scenes, profile) if references is None else references
+    for task, episode, strict, views, bounds in inputs:
         filename = f"{task['scene']}.{task['source_row']}.json"
         expected.add(filename)
         item = read(batch / VERSION / filename)
@@ -80,8 +81,9 @@ def score(batch, profile, frozen, scenes):
             raise ValueError(f"Invalid paired scores: {filename}")
         records.append({**task, "navigation": outcome, "navigation_10cm": alternate, "trace": trace,
                         "diagnostics": diagnostics(main, views, trace, outcome)})
-    if len(records) != 20 or {p.name for p in (batch / VERSION).glob("*.json")} != expected:
-        raise ValueError("Expected the complete 20-task capture")
+    expected_count = sum(scene["tasks"] for _, _, scene, _ in scenes)
+    if len(records) != expected_count or {p.name for p in (batch / VERSION).glob("*.json")} != expected:
+        raise ValueError(f"Expected the complete {expected_count}-task capture")
     alternate_records = [{**r, "navigation": r["navigation_10cm"],
                           "diagnostics": {**r["diagnostics"], "category_stage":
                                           ("success" if r["navigation_10cm"]["success"] else

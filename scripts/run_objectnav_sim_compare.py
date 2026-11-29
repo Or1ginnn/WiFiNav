@@ -33,7 +33,7 @@ def scene_inputs(frozen):
             yield path, manifest["config"], scene, cohort["label"]
 
 
-def capture(scene_rows, profile, frozen, out, names, gpu):
+def capture(scene_rows, profile, frozen, out, names, gpu, *, rebuilt_episodes=None):
     camera = profile["camera"]
     current = VLFM.metadata(camera)
     if any(current[k] != frozen[k] for k in ("policy_revision", "model_receipt_sha256", "pointnav_sha256")):
@@ -46,18 +46,22 @@ def capture(scene_rows, profile, frozen, out, names, gpu):
             continue
         geometry, source, _ = load_scene(path, scene, config, split="train")
         with simulator(geometry, render=True, gpu_device=gpu, rgbd=True, profile=profile) as sim:
+            episodes = (rebuilt_episodes(sim.pathfinder, name, geometry, source)
+                        if rebuilt_episodes is not None else source["episodes"])
             for task in geometry["tasks"]:
                 row = task["source_row"]
                 target = output / f"{name}.{row}.json"
                 identity = {"scene": name, "source_row": row, "category": task["category"], "cohort": cohort,
                             "version": habitat_sim.__version__, "run_id": frozen["run_id"],
                             "execution_commit": frozen["execution_commit"]}
+                if rebuilt_episodes is not None:
+                    identity["mesh_sha256"] = frozen["meshes"][name]["sha256"]
                 if target.exists():
                     prior = json.loads(target.read_bytes())
                     if any(prior[k] != v for k, v in identity.items()):
                         raise ValueError(f"Existing record has another identity: {target}")
                     continue
-                episode = source["episodes"][row]
+                episode = episodes[row]
                 floor_y = geometry["floors"][task["floor"]]["y"]
                 # Give both simulators the same live termination condition. The
                 # common scorer also checks the navigation surface after the run.
