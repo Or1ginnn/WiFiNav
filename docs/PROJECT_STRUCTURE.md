@@ -137,6 +137,7 @@ WIFI+Nav/
 | 网格中批 | [5 cm VLFM 验收](experiments/objectnav_vlfm_navmesh5_medium_2026-11-29.md) | 六场景 48 条闭环、同轨迹双阈值与无线回放 |
 | 正式迁移审计 | [5 cm 资格和路线审计](experiments/objectnav_val_navmesh5_audit_2026-11-29.md) | 1,000 条资格、SPL、原 AP 和双采样无线参考 |
 | 正式集 5 cm | [957 条正式迁移](experiments/objectnav_val_navmesh5_957_2026-11-29.md) | 36 场景、74 层、SPL 和 RSSI 审核、20 条本机 HTML |
+| 正式基线 | [VLFM NoSignal 957 条](experiments/objectnav_vlfm_val957_2026-11-29.md) | 冻结口径、预检、资源状态与正式评测产物 |
 | 原 benchmark 制作 | [R2R-Conn制作计划v0](design/r2r_conn_benchmark_plan_v0.md) | 原 R2R-CE 路线与冻结开发实验的制作依据 |
 | 阶段任务调研范围 | [任务调研任务单](design/task_benchmark_research_plan.md) | 保留历史讨论；不作为从零重选任务方向的要求 |
 | 阶段选型记录 | [基座选型简报](references/backbone_selection_report_2026-11-03.md) | 旧首选已撤销；保留候选取舍与源码审计，当前选择见 plan.md |
