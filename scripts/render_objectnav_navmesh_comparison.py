@@ -6,6 +6,7 @@ import base64
 import json
 import math
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -95,7 +96,9 @@ def render(capture, output, font, ffmpeg):
     actions = record["actions"]
     count = len(actions)
     threshold_cm = record["stop_radius_m"] * 100
-    fonts = {size: ImageFont.truetype(str(font), size) for size in (19, 21, 24, 32, 38, 44)}
+    camera = record["camera"]
+    camera_size = f"{camera['width']} × {camera['height']}"
+    fonts = {size: ImageFont.truetype(str(font), size) for size in (19, 21, 24, 32, 38, 44, 64)}
 
     def put(draw, x, y, text, size, color=DARK):
         draw.text((x, y), text, font=fonts[size], fill=color, anchor="lt")
@@ -134,8 +137,8 @@ def render(capture, output, font, ffmpeg):
                 put(draw, x + 284, 799, f"到合法停止视点  {score['terminal_distance_m'] * 100:.2f} cm", 24)
                 put(draw, x + 284, 852, f"实际行走 {score['length_m']:.2f} m   ·   碰撞 {score['collisions']} 次", 21, MUTED)
             else:
-                put(draw, x + 284, 755, "同场景 · 同相机 · 同动作", 24)
-                put(draw, x + 284, 803, "俯视图显示已走路线和当前位置", 21, MUTED)
+                put(draw, x + 284, 755, f"相机画面 {camera_size} 像素", 24)
+                put(draw, x + 284, 803, "同场景 · 同相机 · 同动作", 21, MUTED)
                 put(draw, x + 284, 852, "两侧使用同一俯视比例", 21, MUTED)
         draw.rectangle((0, 939, WIDTH, HEIGHT), fill="#112e2a")
         put(draw, 42, 955, f"历史诊断 STOP 门槛  {threshold_cm:g} cm   ·   正式集  20 cm", 21, "#d6e9e3")
@@ -144,15 +147,85 @@ def render(capture, output, font, ffmpeg):
             put(draw, 970, 955, f"轨迹最大水平偏差  {delta_label}", 21, "#d6e9e3")
         return shot
 
+    def height_summary():
+        shot = Image.new("RGB", (WIDTH, HEIGHT), "#f2f6f3")
+        draw = ImageDraw.Draw(shot)
+        draw.rectangle((0, 0, WIDTH, 142), fill="#112e2a")
+        put(draw, 42, 27, "画面清晰度相同，停车高度不同", 44, "#ffffff")
+        put(draw, 44, 91, f"相机输出均为 {camera_size}   ·   20 cm 和 5 cm 是导航网格的垂直步长", 24, "#c6e3da")
+        for x in PANEL_X:
+            draw.rounded_rectangle((x, 178, x + 746, 897), 15, fill="#ffffff", outline=LINE, width=2)
+
+        heights = {tag: positions[tag][-1][1] for tag in TAGS}
+        span = max(heights.values()) - min(heights.values())
+        middle = (max(heights.values()) + min(heights.values())) / 2
+        pixels_per_meter = 260 / max(span, .10)
+        level = {tag: round(602 - (height - middle) * pixels_per_meter)
+                 for tag, height in heights.items()}
+        put(draw, 74, 213, "停车高度", 38)
+        put(draw, 74, 278, "两次停车的实际 Y 坐标 · 侧视放大", 24, MUTED)
+        put(draw, 74, 331, f"相差 {span * 100:.2f} cm", 64)
+        axis_x = 102
+        draw.line((axis_x, 810, axis_x, 461), fill=MUTED, width=2)
+        draw.polygon([(axis_x - 7, 470), (axis_x, 456), (axis_x + 7, 470)], fill=MUTED)
+        put(draw, axis_x - 10, 429, "Y", 24, MUTED)
+        for tag in TAGS:
+            y = level[tag]
+            color = COLORS[tag]
+            draw.line((axis_x, y, 673, y), fill=color, width=3)
+            dot(draw, (532, y), 8, color)
+            cell_cm = variants[tag]["cell_height_m"] * 100
+            put(draw, 130, y - 42, f"{cell_cm:g} cm 网格", 24, color)
+            put(draw, 130, y + 14, f"{heights[tag]:.4f} m", 24, MUTED)
+        put(draw, 74, 840, "竖线表示高度方向，横线标注机器人脚下高度。", 21, MUTED)
+
+        chart_x, chart_width, baseline = 866, 601, 750
+        distances = {tag: variants[tag]["score"]["terminal_distance_m"] * 100 for tag in TAGS}
+        axis_max = max(20, math.ceil(max(distances.values()) / 5) * 5)
+
+        def chart_pos(cm):
+            return chart_x + round(cm * chart_width / axis_max)
+
+        put(draw, 848, 213, "到有效停车点的距离", 38)
+        put(draw, 848, 278, "距离越短，越接近有效停车位置。", 24, MUTED)
+        for cm in range(0, axis_max + 1, 5):
+            x = chart_pos(cm)
+            draw.line((x, 430, x, baseline), fill=LINE, width=2)
+            draw.text((x, baseline + 17), f"{cm} cm", font=fonts[19], fill=MUTED, anchor="mt")
+        for index, tag in enumerate(TAGS):
+            y = 484 + 162 * index
+            color = COLORS[tag]
+            cell_cm = variants[tag]["cell_height_m"] * 100
+            score = variants[tag]["score"]
+            result = "通过" if score["success"] else "未通过"
+            distance = distances[tag]
+            put(draw, chart_x, y - 59, f"{cell_cm:g} cm 网格", 24, color)
+            put(draw, chart_x + 170, y - 59, f"{distance:.2f} cm", 24, color)
+            put(draw, chart_x + 490, y - 59, result, 24, color)
+            draw.rectangle((chart_x, y, chart_pos(distance), y + 46), fill=color)
+        cutoff = chart_pos(threshold_cm)
+        for y in range(414, baseline, 14):
+            draw.line((cutoff, y, cutoff, min(y + 8, baseline)), fill=DARK, width=3)
+        draw.line((chart_x, baseline, chart_pos(axis_max), baseline), fill=MUTED, width=2)
+        put(draw, 848, 808, f"虚线是这次诊断的 {threshold_cm:g} cm 停车门槛。", 21, MUTED)
+        put(draw, 848, 842, "正式 benchmark 使用 20 cm 门槛。", 21, MUTED)
+
+        draw.rectangle((0, 939, WIDTH, HEIGHT), fill="#112e2a")
+        put(draw, 42, 955, "同一任务 · 同一组动作 · 两种导航网格", 21, "#d6e9e3")
+        return shot
+
     with tempfile.TemporaryDirectory(prefix="navmesh-video-", dir=output.parent) as temp:
         frames = Path(temp)
         for step in range(count + 1):
             frame(step).save(frames / f"frame-{step:04d}.jpg", quality=94)
+        for step in range(count + 1, count + 16):
+            shutil.copyfile(frames / f"frame-{count:04d}.jpg", frames / f"frame-{step:04d}.jpg")
+        height_summary().save(frames / f"frame-{count + 16:04d}.jpg", quality=94)
         staged = frames / output.name
         subprocess.run(
             [ffmpeg, "-hide_banner", "-loglevel", "error", "-framerate", "6",
              "-i", str(frames / "frame-%04d.jpg"),
-             "-vf", "tpad=start_mode=clone:start_duration=1.5:stop_mode=clone:stop_duration=5,fps=24",
+             "-vf", "tpad=start_mode=clone:start_duration=1.5:stop_mode=clone:stop_duration=7,fps=24",
              "-c:v", "libx264", "-preset", "fast", "-crf", "22", "-pix_fmt", "yuv420p",
              "-movflags", "+faststart", str(staged)],
             check=True,

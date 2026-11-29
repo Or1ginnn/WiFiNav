@@ -48,3 +48,9 @@
 - 复现使用 [采集入口](../../scripts/capture_objectnav_navmesh_comparison.py) 的 `--batch <两种网格的小批结果目录> --output <项目 runtime 下的输出目录>`，然后在本机以 [合成入口](../../scripts/render_objectnav_navmesh_comparison.py) 的 `--capture <采集目录> --output <MP4> --font <CJK 字体> --ffmpeg <FFmpeg 路径>` 合成。HTML 生成命令追加 `--navmesh-video <MP4>` 将视频嵌入 HTML。
 - MP4 和交互式 HTML 在本机 `runtime/reports/objectnav_val_navmesh5_957_review_20261129/`，视频文件 `navmesh_20cm_vs_5cm.mp4`，24.67 秒，1600 × 1000，24 fps。FFmpeg 解码 592 帧通过。Chrome 以本机文件打开，20 条任务交互、三栏键盘切换、视频播放、跳到第 22 秒及离开视频页自动暂停通过。证据为同目录的 `video-browser-check.json` 和 `video-preview.png`。
 - 视频 SHA-256 `d0090e10ac0e8294d3018a3da578ba76f90671d76b787bed37d28fd19f04a217`，带视频 HTML SHA-256 `3fb8a53a793e8097d7a834dde02479b7a3a9c0f61051178eb90e2f8003ddd2e7`。抽样及地图的 JSON 数据与原网页逐字节一致，嵌入视频也与单独的 MP4 逐字节一致。
+
+### 停车高度对比
+
+根据用户审阅，在同一段回放结尾约 22 秒处新增侧视放大图和停车距离条形图。两侧第一视角使用同样的 640 × 480 相机和场景纹理。20 cm 与 5 cm 指导航网格的垂直步长。实测两侧停车点的 X、Z 坐标完全相同，Y 坐标相差 14.97 cm。侧视图依据 `rgb/capture.json` 的已验收位姿绘制，条形图展示原诊断结果。画面和分数均来自已有回放与评分记录。
+
+更新后的 MP4 长 29.33 秒，FFmpeg 解码全部 704 帧。Chrome 验收本机 HTML 的 20 条任务、内嵌播放、拖到第 25 秒查看侧视对比及离开视频页时暂停。新验收文件为本机报告同目录的 `height-browser-check.json` 和 `height-browser-preview.png`。更新后的 MP4 SHA-256 为 `c1cc0cf0951f64dd49c493c33ff7ab884d09a33c6a17679fe8ab7ad42261e7f1`，HTML SHA-256 为 `9c765a7b3717c977dd55fb15ddb2961a37830b8a0f4a045a2b3f8eb8275cca11`。
