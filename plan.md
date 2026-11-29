@@ -25,6 +25,7 @@
 | ApexNav 参数小批已验收 | 固定 20 条 `train` 用 VLFM 真实闭环。0–5 m 深度及 500 步下，20 cm 停车阈值成功 9/20，平均 SPL 0.22699。同一轨迹以 10 cm 复算为 4/20。旧深度的同任务在 20 cm 下为 10/20。无线回放 20 条有效，正式集继续暂停。[验收报告](docs/experiments/objectnav_vlfm_apexnav_pilot_2026-11-29.md) |
 | 后续开发采用 5 cm 网格 | 用户确认 5 cm 垂直分辨率，保留 ApexNav 20 cm STOP 主口径。独立 2 场景、16 条的起点、同层参考和 STOP 探针通过。下一中批使用 5 cm，正式 961 条待新网格下核验资格与参考路径。[采用决定和预检](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#5-cm-网格采用与独立预检) |
 | 5 cm 网格中批已验收 | 固定 6 场景、48 条 `train` 的真实闭环全部完成。20 cm 主评分 32/48、SPL 0.31286，同轨迹 10 cm 为 31/48、SPL 0.29401。两套评分独立复算逐字节一致，无线回放 48 条有效。正式集待核验新网格资格与参考路线。[验收报告](docs/experiments/objectnav_vlfm_navmesh5_medium_2026-11-29.md) |
+| 正式 5 cm 离线审计完成，旧产物未通过迁移 | 36 场景 1,000 条全部复核。原 961 条保留 957 条，4 条起点水平偏移超限；原排除 39 条几何上符合新网格资格。957 条新 SPL 均精确，原 74 个 AP 中 39 个通过全部原规则，旧双路线仅 7/957 与 8/957 可沿用。需新建正式 AP/RSSI 产物，闭环继续暂停。[正式审计](docs/experiments/objectnav_val_navmesh5_audit_2026-11-29.md) |
 | 通信达标成功已通过开发回放 | 要求导航成功，且连续低于 −75 dBm 的最长路段不超过允许长度。VLFM 的 20 条开发轨迹中，导航成功 6 条，按演示值 1 m 通信达标 4 条。正式上限待冻结。[判分规则与证据](docs/experiments/objectnav_benchmark_v11_acceptance_2026-11-28.md#通信达标成功率) |
 
 首版以信号覆盖作为环境和评分变量，仿真中的模型服务全程可用。请求掉线、恢复、本地识别和通信感知导航器属于历史讨论，保存在 [范围收紧前的计划](https://github.com/Or1ginnn/WiFiNav/blob/e2615326f4f826d2826283542d5b799bfde0d029/plan.md)。
@@ -136,7 +137,7 @@ $\mathcal{P}_G(s,v^*)$ 是图上连接固定起终点的全部可行路径。阈
    - ApexNav 公开参数下的 VLFM 小批已完成。复用原装 20 cm 网格和固定 20 条开发任务，0–5 m 新轨迹用 20 cm 主评分为 9/20，用 10 cm 复算为 4/20。与旧深度按相同 20 cm 阈值比较为 9/20 对 10/20。正式评测前仍需冻结统一网格和停车规则，961 条继续暂停。[小批结果](docs/experiments/objectnav_vlfm_apexnav_pilot_2026-11-29.md)
    - 后续中批采用 **5 cm 垂直 NavMesh**，使用既有 VLFM 机身参数烘焙。停车按 ApexNav 的 **20 cm** 主口径，同轨迹保留 10 cm 复算。两处独立开发场景 16 条 CPU 预检已通过。先按新网格核验中批的合法起点、同层路径和参考 SPL，再推进闭环。正式清单还需按新网格做资格、AP 与路线审计，961 条继续暂停。[独立预检](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#5-cm-网格采用与独立预检)
    - 5 cm 中批已通过。48 条真实 VLFM NoSignal 闭环，20 cm 与 10 cm 成功数为 32 和 31。同任务历史原装网格两套阈值相差 12 条，本轮相差 1 条。下一阶段先做 5 cm 网格的正式任务资格、同层参考及 AP/RSSI 路线审计，再冻结正式批次。961 条闭环继续暂停。[实测与限制](docs/experiments/objectnav_vlfm_navmesh5_medium_2026-11-29.md#中批结果)
-   - 按用户要求离线审计 5 cm 网格下的正式 `val`。完整复核 1,000 条源任务及原 961 条固定清单、SPL 参考、74 个 AP 和两套冻结无线参考。使用独立 CPU 产物，正式闭环继续暂停。
+   - 正式 5 cm 离线审计完成。原 961 中 957 条保留并有精确 SPL，4 条越过起点水平偏移限，另有 39 条原排除记录经复核有同层参考。原 AP 与无线规划图未通过迁移，需先冻结任务资格处置，在新网格重建 AP、SPL 和无线参考，再验收正式产物。961 条闭环继续暂停。[审计证据](docs/experiments/objectnav_val_navmesh5_audit_2026-11-29.md)
    - RSSI 决策仍待设计和实现。在开发集上验证后再与上述同协议基线配对。通信长度上限用 `train` 开发材料确定。
 8. **通信达标评分已验证。** 按原开发审阅的默认 AP 回放 VLFM 20 条实际轨迹，RSSI 全部有效。允许长度分别为 0、0.5、1、2、4 m 时，联合成功数为 2、3、4、5、6 条。该批只用于验证评分与观察敏感性。正式评测前在开发集核验上限与覆盖可行性，记录应用假设，两组使用同一上限。[证据](docs/experiments/objectnav_benchmark_v11_acceptance_2026-11-28.md#通信达标成功率)
 
@@ -196,3 +197,4 @@ $\mathcal{P}_G(s,v^*)$ 是图上连接固定起终点的全部可行路径。阈
 - 2026-11-29，完成借用 ApexNav 公开参数的 20 条 VLFM 闭环、两种 STOP 阈值评分和 AP-01 的无线轨迹复算，GPU 2–3 已释放。[验收报告](docs/experiments/objectnav_vlfm_apexnav_pilot_2026-11-29.md)
 - 2026-11-29，确定后续开发采用 5 cm 网格及 20 cm STOP，完成两场景 16 条独立 CPU 几何预检并保存新网格。[采用决定](docs/experiments/objectnav_habitat_version_acceptance_2026-11-29.md#5-cm-网格采用与独立预检)
 - 2026-11-29，48 条 5 cm 网格中批完成，双阈值 CPU 复算、六场景重复构建和无线回放均验收，本次 GPU 进程退出。[中批报告](docs/experiments/objectnav_vlfm_navmesh5_medium_2026-11-29.md)
+- 2026-11-29，完成正式 `val` 1,000 条源任务的 5 cm 离线复核。新 SPL 精确，旧任务清单和 AP/RSSI 路线需要迁移重建，正式闭环继续暂停。[验收报告](docs/experiments/objectnav_val_navmesh5_audit_2026-11-29.md)

@@ -284,3 +284,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-11-29，使用 Habitat-Sim 0.3.0 的 CPU 无渲染入口在两个独立 `train` 场景重建并回读 5 cm NavMesh，16 条起点、同层参考及 STOP 探针通过。新网格与审计均在服务器 `runtime/diagnostics/objectnav_navmesh5_transfer_20261129/`。本次无 GPU 和模型调用。961 条继续暂停。[预检证据](experiments/objectnav_habitat_version_acceptance_2026-11-29.md#5-cm-网格采用与独立预检)
 
 2026-11-29 17:41–18:05，GPU 2–3 复用 VLFM 本地服务完成 48 条细网格闭环，端口 12408–12410、12412–12414。GPU 3 的 YOLO 请求有两次约两分钟的文件锁等待，既有超时机制到期后恢复。已核对本批服务进程退出、端口关闭及项目锁可用。CPU 完成双阈值复算与无线回放。服务器目录为 `runtime/diagnostics/objectnav_vlfm_20261129_navmesh5_medium48/`，正式 961 条继续暂停。[验收报告](experiments/objectnav_vlfm_navmesh5_medium_2026-11-29.md)
+
+2026-11-29，正式 5 cm 离线审计复用 Habitat-Sim 0.3.0 和项目 CPU 射线环境。几何 18 个 CPU worker，无线 12 个。首次无线启动加载到 Conda 旧版 C++ 库，使用进程级 `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6` 重试成功，共核对 36 个场景。无 GPU 或模型调用，原数据留档，正式闭环保持暂停。服务器批次 `runtime/diagnostics/objectnav_val_navmesh5_audit_20261129/`。[正式审计报告](experiments/objectnav_val_navmesh5_audit_2026-11-29.md)
