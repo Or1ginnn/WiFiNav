@@ -543,6 +543,15 @@ if (benchmarkReview) {
     " 条。本页" + (stratifiedReview ? "按通信类型分层，兼顾楼层与目标类别，展示 " : "按固定种子随机展示 ") +
     tasks.length + " 条，每层展示冻结的 AP。“成功”和“SPL”通过实际轨迹评分。";
 }
+if (benchmarkReview?.migration) {
+  const migration = benchmarkReview.migration;
+  const grid = Math.round(migration.cell_height_m * 100);
+  const stop = Math.round(migration.stop_radius_m * 100);
+  document.querySelector("h1").textContent = `WiFiNav ${grid} cm 网格审阅`;
+  document.title = `WiFiNav · ${grid} cm 网格审阅`;
+  $("baseline").checked = true;
+  $("scope").textContent += ` 本版使用 ${grid} cm 垂直网格、${stop} cm 停车阈值。全量保留 ${migration.retained_aps} 个 AP，重选 ${migration.reselected_aps} 个。`;
+}
 if (severeFirst) $("scope").textContent += " 蓝线优先避开低于 " + format(config.outage_threshold_dbm, "dBm", 0) + " 的严重弱信号区。";
 $("overview").textContent = tasks.length + " 条任务 · " + scope + " · " + Object.keys(floors).length +
   " 个独立单层布局 · 每层在用 1 个 AP";
@@ -557,7 +566,8 @@ const sourceScope = geometry.scene_count > 1 ? "官方 " + geometry.split + " �
 $("audit").textContent = sourceScope + "。几何抽审 " + geometry.scope_audit.length +
   " 行，选入 " + (audit.selected || 0) + " 行。合格未选 " + (audit.eligible || 0) +
   " 行，尚无同层见证或起点不满足规则 " +
-  ((audit.no_verified_same_floor_viewpoint || 0) + (audit.start_outside_floor || 0)) + " 行。";
+  ((audit.no_verified_same_floor_viewpoint || 0) + (audit.start_outside_floor || 0) +
+    (audit.excluded_migration_start || 0)) + " 行。";
 $("config").textContent = "多墙传播 · AP 高 " + format(config.ap_height_above_floor_m, "m", 2) +
   " · 接收高 " + format(config.rx_height_above_floor_m, "m", 2) + " · 1 米参考 " +
   format(config.reference_rss_1m_dbm, "dBm", 0) + " · 低信号阈值 " +

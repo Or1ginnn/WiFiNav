@@ -288,6 +288,16 @@ def assemble_benchmark(manifest_path, review_count=None):
                         "review_seed": manifest["rules"]["review_seed"]}
     if selection is not None:
         benchmark_review["stratified"] = selection
+    if "geometry_resolution_m" in manifest["validation"]:
+        ap_counts = Counter()
+        for scene in manifest["scenes"]:
+            ap_counts.update(scene.get("ap_selection", {}))
+        benchmark_review["migration"] = {
+            "cell_height_m": manifest["validation"]["geometry_resolution_m"],
+            "stop_radius_m": config["stop_radius_m"],
+            "retained_aps": ap_counts["retained"],
+            "reselected_aps": ap_counts["reselected"],
+        }
     return {
         "geometry": geom, "radio": radio, "radio_commit": commits.pop(), "models_called": 0,
         "rssi_reference_policy": reference_policy,

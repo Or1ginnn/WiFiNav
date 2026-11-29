@@ -29,6 +29,8 @@ WIFI+Nav/
 │   ├── build_objectnav_benchmark.py             # 小批验收和全量单 AP 制作入口
 │   ├── audit_objectnav_benchmark.py             # 独立核对清单、AP、参考路线和随机样本
 │   ├── audit_objectnav_val_navmesh5.py          # 5 cm 正式 val 资格、SPL、AP 与路线离线复核
+│   ├── rebuild_objectnav_val_navmesh5.py        # 957 条 5 cm 正式迁移、双采样路线和验收
+│   ├── verify_objectnav_graph_partitions.py      # 按任务分区复核路径的可通行性
 │   ├── run_objectnav_eval.py                   # v1.1 单层闭环、VLFM NoSignal、基线配对和真实动作回归
 │   ├── run_objectnav_sim_compare.py            # 两版 Habitat 配对闭环、原始位姿共同评分
 │   ├── run_objectnav_navmesh_pilot.py           # 固定 train 小批的网格重建、VLFM 配对和复算
@@ -132,6 +134,7 @@ WIFI+Nav/
 | 小批基线 | [ApexNav 参数验收](experiments/objectnav_vlfm_apexnav_pilot_2026-11-29.md) | 冻结 20 条闭环、双阈值评分和无线轨迹复算 |
 | 网格中批 | [5 cm VLFM 验收](experiments/objectnav_vlfm_navmesh5_medium_2026-11-29.md) | 六场景 48 条闭环、同轨迹双阈值与无线回放 |
 | 正式迁移审计 | [5 cm 资格和路线审计](experiments/objectnav_val_navmesh5_audit_2026-11-29.md) | 1,000 条资格、SPL、原 AP 和双采样无线参考 |
+| 正式集 5 cm | [957 条正式迁移](experiments/objectnav_val_navmesh5_957_2026-11-29.md) | 36 场景、74 层、SPL 和 RSSI 审核、20 条本机 HTML |
 | 原 benchmark 制作 | [R2R-Conn制作计划v0](design/r2r_conn_benchmark_plan_v0.md) | 原 R2R-CE 路线与冻结开发实验的制作依据 |
 | 阶段任务调研范围 | [任务调研任务单](design/task_benchmark_research_plan.md) | 保留历史讨论；不作为从零重选任务方向的要求 |
 | 阶段选型记录 | [基座选型简报](references/backbone_selection_report_2026-11-03.md) | 旧首选已撤销；保留候选取舍与源码审计，当前选择见 plan.md |
