@@ -29,3 +29,22 @@
 - [构建入口](../../scripts/rebuild_objectnav_val_navmesh5.py) 按 `--prepare`、`--build`、`--finish` 顺序执行。导航网格和几何优化使用现有 Habitat CPU 环境。射线使用项目中现有的 CPU LLVM 环境，并仅对进程加载系统的 C++ 动态库。每场景的图通行性可按任务独立分区验证，合并时检查共享楼层和所有任务键。
 - 正式清单 SHA-256 `51f7b977f1a5ef0ac52beffd89d015a0d2a08a19b969309c0f68e720821fee4b`，独立审计 SHA-256 `19b9c2a6be684e091ae92deae804882239a76ae0f402cbfe782eb3dd56c63aa6`，SPL 参考审计 SHA-256 `5a7acc78adc1a277d1968b8ff9ddd89cc163733b85cd681215e2290bcb931506`。
 - 本机 HTML 的 SHA-256 为 `ea02400848e47cdffddccada5d6b56d75465f052fc829b7b8be72df4f06ad407`。渲染命令用 `scripts/render_objectnav_ap_smoke.py --benchmark-manifest <manifest> --benchmark-review-count 20 --output <index.html>`，读取正式清单及抽样涉及场景的三份路线和无线产物。
+
+## 网格对比视频
+
+审阅报告顶部新增「20 cm 与 5 cm 对比视频」。同一条官方 `train` 找电视任务 `ggNAcMh8JPT:19368` 使用同一相机、机器人尺寸、5 cm 横向网格和 108 个已记录动作。两侧各捕获 109 帧 RGB，逐步复现归档位姿，最大误差为 0 m。俯视轨迹共用同一比例，最大水平偏差小于 0.1 cm。该例用于解释垂直网格对停车判分的影响，正式 `val` 的 957 条和原有 20 条审阅数据均按原配置保留。
+
+| 结果 | 20 cm 垂直网格 | 5 cm 垂直网格 |
+| --- | ---: | ---: |
+| 停车点 Y 坐标 | −2.4825 m | −2.6322 m |
+| 到最近合法停车视点的距离 | 15.57 cm | 4.18 cm |
+| 历史诊断使用 10 cm 停车阈值 | 未通过 | 通过 |
+| 实际行走长度 | 14.50 m | 14.51 m |
+| 碰撞 | 0 | 0 |
+
+正式评测使用 20 cm 停车阈值。回放复用 Habitat-Sim 0.3.0 的单张 GPU，模型推理请求为 0。原动作来自网格小批的已归档固定动作诊断。其执行提交为 `8ac59f9801239d3bb65135aefeb6e9f05c952fd6`，VLFM revision 为 `584ed56008754fde7997d904983607def8328322`，来源 manifest SHA-256 为 `7d70498a3452c6b6e272f6e033ecb6b341f9d0f66fb1b5403c66dbcec09d3dec`。
+
+- 服务器重放目录 `runtime/diagnostics/objectnav_navmesh_video_20261129/`。执行基础提交 `313ea31ff70f4438706f00066bb9fa67d9ef6873`，拷入 runtime 的采集脚本 SHA-256 `9c76430556870edaf6892d6a75b1fc62163fb968959facc1894801334916237a`。证据 `rgb/capture.json` 记录两份 NavMesh、配置和固定动作原始证据哈希，文件 SHA-256 `68d84761e3e691fbee37ef214382ad89c17dea8bbc826f872a72c08a4b9e9986`。
+- 复现使用 [采集入口](../../scripts/capture_objectnav_navmesh_comparison.py) 的 `--batch <两种网格的小批结果目录> --output <项目 runtime 下的输出目录>`，然后在本机以 [合成入口](../../scripts/render_objectnav_navmesh_comparison.py) 的 `--capture <采集目录> --output <MP4> --font <CJK 字体> --ffmpeg <FFmpeg 路径>` 合成。HTML 生成命令追加 `--navmesh-video <MP4>` 将视频嵌入 HTML。
+- MP4 和交互式 HTML 在本机 `runtime/reports/objectnav_val_navmesh5_957_review_20261129/`，视频文件 `navmesh_20cm_vs_5cm.mp4`，24.67 秒，1600 × 1000，24 fps。FFmpeg 解码 592 帧通过。Chrome 以本机文件打开，20 条任务交互、三栏键盘切换、视频播放、跳到第 22 秒及离开视频页自动暂停通过。证据为同目录的 `video-browser-check.json` 和 `video-preview.png`。
+- 视频 SHA-256 `d0090e10ac0e8294d3018a3da578ba76f90671d76b787bed37d28fd19f04a217`，带视频 HTML SHA-256 `3fb8a53a793e8097d7a834dde02479b7a3a9c0f61051178eb90e2f8003ddd2e7`。抽样及地图的 JSON 数据与原网页逐字节一致，嵌入视频也与单独的 MP4 逐字节一致。

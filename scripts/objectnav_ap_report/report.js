@@ -24,6 +24,11 @@ const taskKey = task => task.task_key ?? task.source_row;
 const taskNumbers = new Map(tasks.map((task, index) => [taskKey(task), String(index + 1).padStart(2, "0")]));
 const cache = new Map();
 const reportTabs = [$("layout-tab"), $("method-tab")];
+const comparison = $("navmesh-comparison");
+if (comparison.querySelector("source").hasAttribute("src")) {
+  $("video-tab").hidden = false;
+  reportTabs.push($("video-tab"));
+}
 let selected = tasks[0];
 let projection;
 let mapFrame;
@@ -436,6 +441,7 @@ function selectReportTab(activeTab) {
     $(tab.getAttribute("aria-controls")).hidden = !active;
   }
   $("export").hidden = activeTab !== $("layout-tab");
+  if (activeTab !== $("video-tab") && !comparison.paused) comparison.pause();
   if (!$("layout-panel").hidden) {
     scheduleMap();
     drawProfile();
@@ -448,7 +454,13 @@ for (const [index, tab] of reportTabs.entries()) {
     tab.focus({preventScroll:true});
   };
   tab.onkeydown = event => {
-    const keys = {ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: reportTabs.length - 1};
+    const last = reportTabs.length - 1;
+    const keys = {
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last,
+    };
     const next = reportTabs[keys[event.key]];
     if (!next) return;
     event.preventDefault();

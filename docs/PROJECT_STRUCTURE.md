@@ -33,6 +33,8 @@ WIFI+Nav/
 │   ├── verify_objectnav_graph_partitions.py      # 按任务分区复核路径的可通行性
 │   ├── run_objectnav_eval.py                   # v1.1 单层闭环、VLFM NoSignal、基线配对和真实动作回归
 │   ├── run_objectnav_sim_compare.py            # 两版 Habitat 配对闭环、原始位姿共同评分
+│   ├── capture_objectnav_navmesh_comparison.py # 固定动作重放，导出两种网格的 Habitat 帧
+│   ├── render_objectnav_navmesh_comparison.py  # 合成同步播放的本机 MP4
 │   ├── run_objectnav_navmesh_pilot.py           # 固定 train 小批的网格重建、VLFM 配对和复算
 │   ├── run_objectnav_apex_pilot.py              # ApexNav 公开参数的小批 VLFM 与停车复算
 │   ├── run_objectnav_navmesh_medium.py         # 5 cm 网格、48 条开发闭环与双阈值评分

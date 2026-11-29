@@ -316,6 +316,7 @@ def main():
     ref_mode = parser.add_mutually_exclusive_group()
     ref_mode.add_argument("--with-rssi-reference", action="store_true")
     ref_mode.add_argument("--with-rssi-graph", action="store_true")
+    parser.add_argument("--navmesh-video", type=Path, help="Embed a local MP4 comparison")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if not args.manifest and (args.with_routes or args.with_rssi_reference or args.with_rssi_graph):
@@ -357,6 +358,14 @@ def main():
     page = (source / "index.html").read_text(encoding="utf-8")
     for marker, filename in (("__STYLE__", "style.css"), ("__SCRIPT__", "report.js")):
         page = page.replace(marker, (source / filename).read_text(encoding="utf-8"))
+    video_source = ""
+    if args.navmesh_video:
+        video = args.navmesh_video.read_bytes()
+        if video[4:8] != b"ftyp":
+            parser.error("--navmesh-video must be an MP4")
+        encoded_video = base64.b64encode(video).decode("ascii")
+        video_source = f'src="data:video/mp4;base64,{encoded_video}"'
+    page = page.replace("__NAVMESH_VIDEO_SOURCE__", video_source)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     # The BOM preserves UTF-8 even when a preview supplies a conflicting charset.
     with args.output.open("x", encoding="utf-8-sig") as handle:
