@@ -30,6 +30,7 @@ WIFI+Nav/
 │   ├── audit_objectnav_benchmark.py             # 独立核对清单、AP、参考路线和随机样本
 │   ├── run_objectnav_eval.py                   # v1.1 单层闭环、VLFM NoSignal、基线配对和真实动作回归
 │   ├── run_objectnav_sim_compare.py            # 两版 Habitat 配对闭环、原始位姿共同评分
+│   ├── run_objectnav_navmesh_pilot.py           # 固定 train 小批的网格重建、VLFM 配对和复算
 │   ├── run_objectnav_dev.py                    # 冻结 train 样本的 NoSignal 闭环与失败诊断
 │   ├── objectnav_vlfm_baseline.py              # 隔离 VLFM 原版策略、映射 RGB-D 观测与离散动作
 │   ├── audit_objectnav_dev_failures.py          # Habitat 重放核查越层和无效 STOP

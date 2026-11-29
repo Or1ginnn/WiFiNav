@@ -276,3 +276,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-11-29，使用既有 Habitat 0.3.0 在 CPU 复算两版各 100 条冻结轨迹，核对停车阈值与视点高度。独立产物在 `runtime/diagnostics/objectnav_vlfm_20261129_stop_diagnosis/`，本次无 GPU 和模型调用。正式 961 条保持暂停。[复算证据](experiments/objectnav_habitat_version_acceptance_2026-11-29.md#停车阈值与视点高度复核)
 
 2026-11-29，复用 Habitat-Lab 0.2.4 原生成功判分在 CPU 复算 200 条冻结轨迹，用 Habitat 0.3.0 无渲染入口核对导航网格设置。结果在 `runtime/diagnostics/objectnav_vlfm_20261129_native_stop_audit/`。[原生配置与复算](experiments/objectnav_habitat_version_acceptance_2026-11-29.md#官方推理与判分核对)
+
+2026-11-29，复用 Habitat-Sim 0.3.0 做两种导航网格的小批实测。GPU 3 运行同一组本地 VLFM 感知服务（端口 12412–12414），完成两场景的 20 次真实闭环，CPU 复算全部一致。批次位于 `runtime/diagnostics/objectnav_vlfm_20261129_navmesh_pilot/`。结束后复查端口已关闭、项目锁可用，GPU 3 为 15 MiB、0% 利用率。正式 961 条暂停标记仍在。[验收证据](experiments/objectnav_habitat_version_acceptance_2026-11-29.md#垂直网格分辨率小批)
