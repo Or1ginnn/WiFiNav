@@ -72,6 +72,8 @@ def load_radio(manifest_path, scene, geometry):
 
 
 def current_rssi(mapping, pose):
+    if callable(mapping):
+        return mapping(pose)
     grid, (x0, z0), step = mapping
     x, z = round((pose[0] - x0) / step), round((pose[2] - z0) / step)
     if 0 <= z < grid.shape[0] and 0 <= x < grid.shape[1] and grid[z, x] != -128:

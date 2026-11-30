@@ -28,8 +28,9 @@ class VLFM:
 
     requires_rgb = True
 
-    def __init__(self, camera=None):
+    def __init__(self, camera=None, *, rssi_frontiers=False):
         self.camera = camera
+        self.rssi_frontiers = rssi_frontiers
 
     @staticmethod
     def metadata(camera=None):
@@ -52,8 +53,12 @@ class VLFM:
     def reset(self):
         env = {**os.environ, "PYTHONPATH": os.environ["WIFINAV_VLFM_PYTHONPATH"]}
         command = [env["WIFINAV_VLFM_PYTHON"], __file__]
-        if self.camera is not None:
-            command.append(json.dumps(self.camera))
+        if self.camera is not None or self.rssi_frontiers:
+            command.append(json.dumps(self.camera if self.camera is not None else DEFAULT_CAMERA))
+        if self.rssi_frontiers:
+            command.append("--rssi-frontiers")
+        self.radio_events = []
+        self.steps = 0
         self.process = subprocess.Popen(
             command,
             cwd=env["WIFINAV_VLFM_WORKDIR"], env=env,
@@ -63,10 +68,12 @@ class VLFM:
     def act(self, obs):
         if obs.rgb is None:
             raise ValueError("VLFM requires a rendered RGB observation")
-        if obs.rssi_dbm is not None:
+        if obs.rssi_dbm is not None and not self.rssi_frontiers:
             raise ValueError("The VLFM baseline is frozen in the NoSignal track")
         payload = (GOALS.index(obs.category), np.ascontiguousarray(obs.rgb[:, :, :3]),
                    obs.depth_m, obs.x, obs.z, obs.yaw)
+        if self.rssi_frontiers:
+            payload += (obs.rssi_dbm,)
         try:
             # This pipe is exclusively between the evaluation process and
             # its own local worker. No network request can supply a frame.
@@ -77,6 +84,10 @@ class VLFM:
             raise RuntimeError(f"VLFM worker closed early, status {self.process.poll()}") from error
         if action not in range(len(POLICY_ACTIONS)):
             raise ValueError(f"Unsupported upstream action {action}")
+        event = self.target_observation.pop("radio_event", None)
+        if event is not None:
+            self.radio_events.append({"step": self.steps, **event})
+        self.steps += 1
         return POLICY_ACTIONS[action]
 
     def close(self):
@@ -96,27 +107,56 @@ class VLFM:
                 process.wait()
 
 
-def worker(camera):
+def worker(camera, *, rssi_frontiers=False):
     import torch
     from habitat_baselines.common.tensor_dict import TensorDict
     from vlfm.policy.habitat_policies import HabitatITMPolicyV2, VLFMConfig
+
+    policy_type = HabitatITMPolicyV2
+    if rssi_frontiers:
+        from objectnav_vlfm_rssi import SignalFrontiers
+
+        class RSSIFrontierPolicy(HabitatITMPolicyV2):
+            def _sort_frontiers_by_value(self, observations, frontiers):
+                points, values = super()._sort_frontiers_by_value(observations, frontiers)
+                suggested = self.radio.promote(points, values)
+                if suggested is None:
+                    return points, values
+                index, self.radio_event = suggested
+                order = [index, *range(index), *range(index + 1, len(points))]
+                return points[order], [values[i] for i in order]
+
+            def _get_best_frontier(self, observations, frontiers):
+                point, value = super()._get_best_frontier(observations, frontiers)
+                if self.radio_event is not None:
+                    self.radio_event["selected_xy"] = list(map(float, point))
+                return point, value
+
+        policy_type = RSSIFrontierPolicy
 
     torch.manual_seed(0)
     config = VLFMConfig()
     config.pointnav_policy_path = os.environ["WIFINAV_VLFM_POINTNAV"]
     kwargs = {field: getattr(config, field) for field in config.kwaarg_names}
     minimum, maximum = camera["depth_min_m"], camera["depth_max_m"]
-    policy = HabitatITMPolicyV2(camera_height=camera["height_m"], min_depth=minimum, max_depth=maximum,
+    policy = policy_type(camera_height=camera["height_m"], min_depth=minimum, max_depth=maximum,
                                camera_fov=camera["hfov"], image_width=camera["width"],
                                visualize=False, compute_frontiers=True, **kwargs)
+    if rssi_frontiers:
+        policy.radio = SignalFrontiers()
     hidden = None
     previous = torch.zeros((1, 1), dtype=torch.long, device="cuda")
     masks = torch.zeros((1, 1), dtype=torch.bool, device="cuda")
     while True:
         try:
-            goal, rgb, depth, x, z, yaw = pickle.load(sys.stdin.buffer)
+            payload = pickle.load(sys.stdin.buffer)
         except EOFError:
             return
+        goal, rgb, depth, x, z, yaw = payload[:6]
+        if rssi_frontiers:
+            # GPS is [-z, x]; HabitatMixin flips its second axis for the map.
+            policy.radio.observe((-z, -x), payload[6])
+            policy.radio_event = None
         distance = normalize_depth(depth, minimum, maximum)
         inputs = TensorDict({
             "objectgoal": torch.tensor([[goal]], dtype=torch.long),
@@ -132,15 +172,16 @@ def worker(camera):
         masks.fill_(True)
         target_mask = policy._object_masks
         valid = depth[(target_mask > 0) & np.isfinite(depth) & (depth > 0)] if target_mask is not None else ()
-        yield int(previous.item()), {
-            "pixels": len(valid), "depth_p25_m": float(np.quantile(valid, .25)) if len(valid) else None,
-        }
+        observation = {"pixels": len(valid), "depth_p25_m": float(np.quantile(valid, .25)) if len(valid) else None}
+        if rssi_frontiers and policy.radio_event is not None:
+            observation["radio_event"] = policy.radio_event
+        yield int(previous.item()), observation
 
 
 if __name__ == "__main__":
     camera = json.loads(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CAMERA
     protocol = sys.stdout.buffer
     with redirect_stdout(sys.stderr):
-        for response in worker(camera):
+        for response in worker(camera, rssi_frontiers="--rssi-frontiers" in sys.argv[2:]):
             pickle.dump(response, protocol, protocol=5)
             protocol.flush()

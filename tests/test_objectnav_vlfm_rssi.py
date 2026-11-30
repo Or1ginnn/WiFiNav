@@ -1,0 +1,34 @@
+import unittest
+
+from scripts.objectnav_vlfm_rssi import SignalFrontiers
+
+
+class SignalFrontierTests(unittest.TestCase):
+    def setUp(self):
+        self.history = SignalFrontiers()
+        self.points = [(0., 0.), (3., 0.), (6., 0.)]
+        self.values = [.3, .25, .24]
+
+    def test_unvisited_candidate_and_repeated_single_cell_do_not_trigger(self):
+        for _ in range(5):
+            self.history.observe((.01, .01), -83.)
+        self.assertIsNone(self.history.estimate(self.points[0]))
+        self.history.observe((.3, .1), -83.)
+        self.assertIsNone(self.history.promote(self.points, self.values))
+
+    def test_promotes_observed_covered_frontier_within_visual_margin(self):
+        for point, signal in (((.01, 0.), -80.), ((.3, 0.), -78.),
+                              ((3.01, 0.), -60.), ((3.3, 0.), -66.)):
+            self.history.observe(point, signal)
+        index, evidence = self.history.promote(self.points, self.values)
+        self.assertEqual(index, 1)
+        self.assertEqual(evidence["original_dbm"], -79.)
+        self.assertEqual(evidence["promoted_dbm"], -63.)
+        self.assertIsNone(self.history.promote(self.points, [.5, .25, .24]))
+
+    def test_missing_signal_does_not_change_history(self):
+        self.history.observe((.01, 0.), -73.)
+        self.history.observe((.3, 0.), -69.)
+        self.history.observe((.3, 0.), None)
+        self.history.observe((.3, 0.), float("nan"))
+        self.assertEqual(self.history.estimate(self.points[0]), -71.)
