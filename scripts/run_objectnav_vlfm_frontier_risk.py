@@ -75,11 +75,14 @@ def select_example():
     return ranked, log_hashes
 
 
-def prepare(batch, parent, identity):
+def prepare(batch, parent, identity, additional):
     ranked, logs = select_example()
     if digest(PREVIOUS / "results.json") != PREVIOUS_HASH:
         raise ValueError("The previous candidate-point contrast changed")
-    cases = {"weak_example": ranked[0], "regression": {"scene": REGRESSION[0], "row": REGRESSION[1]}}
+    if additional:
+        cases = {f"weak_example_{rank}": dict(ranked[rank-1]) for rank in (2, 3)}
+    else:
+        cases = {"weak_example": dict(ranked[0]), "regression": {"scene": REGRESSION[0], "row": REGRESSION[1]}}
     batch.mkdir(parents=True)
     frozen, inputs = source_inputs()
     for tag, case in cases.items():
@@ -223,23 +226,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("prepare", "capture", "score"))
     parser.add_argument("--batch", type=Path, required=True)
-    parser.add_argument("--case", choices=("weak_example", "regression"))
+    parser.add_argument("--case")
+    parser.add_argument("--additional", action="store_true", help="Prepare baseline exposure ranks two and three")
     parser.add_argument("--track", choices=TRACKS)
     args = parser.parse_args()
     batch = args.batch.resolve()
     if ROOT / "runtime" not in batch.parents:
         parser.error("Batch must be inside project runtime")
+    if args.additional and args.phase != "prepare":
+        parser.error("--additional applies only when preparing a new batch")
     parent, run = parent_identity()
     if args.phase == "prepare":
-        prepare(batch, parent, run)
+        prepare(batch, parent, run, args.additional)
     else:
         manifest = read(batch / "manifest.json")
         if manifest["execution_commit"] != run["execution_commit"] or any(manifest[k] != run[k]
                 for k in ("policy_revision", "profile_sha256", "model_receipt_sha256", "pointnav_sha256")):
             raise ValueError("Execution or model identity changed")
         if args.phase == "capture":
-            if not args.case or not args.track:
-                parser.error("Specify --case and --track for capture")
+            if args.case not in manifest["cases"] or not args.track:
+                parser.error("Specify a frozen --case and --track for capture")
             if args.track == "frontier_risk" and not (batch / args.case / "no_signal.json").is_file():
                 raise ValueError("Complete baseline before activating route risk")
             capture(batch, args.case, manifest["cases"][args.case], args.track, parent["profile"])
