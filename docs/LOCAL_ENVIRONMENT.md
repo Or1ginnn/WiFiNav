@@ -302,3 +302,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-11-30 21:14–21:35，四张空闲 RTX 4090 各运行一个独立开发场景，使用相同 VLFM 模型及 Habitat 0.3.0。完成 48 次真实闭环和独立 CPU 复算。端口 13300–13302、13304–13306、13308–13310、13312–13314 均已关闭，复查四卡各 15 MiB、项目锁可用。冻结清单和执行日志位于 `runtime/diagnostics/objectnav_vlfm_rssi_holdout_20261130/`。[配对结果](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#独立开发集配对验证)
 
 2026-11-30，复用 Habitat-Sim 0.3.0、已有 NumPy/SciPy 与 CPU 多墙射线环境，对四场景的 24 条冻结原版轨迹逐决策复算历史 RSSI 与候选路线标签。四个 CPU 进程并行，无 GPU 或模型请求。产物 `runtime/diagnostics/objectnav_vlfm_rssi_prediction_20261130/`。[定位与信号预测诊断](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#历史读数与反推-ap-对照)
+
+2026-12-01，在现有 Habitat-Sim 0.3.0、SciPy 1.13.1 与 CPU 多墙射线环境中验证 FLog 位置拟合。两次独立运行各并行四个场景，逐场景结果和汇总逐字节一致。产物位于 `runtime/diagnostics/objectnav_ap_location_20261201/`。 [精度报告](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#ap-定位精度验证)
