@@ -11,6 +11,33 @@ SEVERE_DBM = -75.
 COVERED_DBM = -67.
 MAX_VISUAL_GAP = .10
 CANDIDATES = 3
+MIN_ROUTE_SAVING_M = .25
+
+
+def safer_frontier(readings):
+    """Compare the actually selected frontier (first) against visual alternatives."""
+    original = readings[0]
+    if original is None:
+        return None
+    eligible = [i for i, option in enumerate(readings[1:], 1) if option is not None
+                and original["severe_m"] - option["severe_m"] >= MIN_ROUTE_SAVING_M]
+    return min(eligible, key=lambda i: (readings[i]["severe_m"], readings[i]["length_m"], i), default=None)
+
+
+class DeferredFrontierHistory:
+    """Let VLFM choose normally, then record only the destination actually sent to PointNav."""
+
+    def __init__(self, tracker):
+        self.tracker = tracker
+        self.check_cyclic = tracker.check_cyclic
+        self.context = None
+
+    def add_state_action(self, robot_xy, _frontier, values):
+        self.context = (robot_xy, values)
+
+    def commit(self, frontier):
+        robot_xy, values = self.context
+        self.tracker.add_state_action(robot_xy, frontier, values)
 
 
 def promotion_index(values, estimate):

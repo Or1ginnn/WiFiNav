@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import Mock
 
-from scripts.objectnav_vlfm_rssi import SignalFrontiers, promotion_index
+from scripts.objectnav_vlfm_rssi import DeferredFrontierHistory, SignalFrontiers, promotion_index, safer_frontier
 
 
 class SignalFrontierTests(unittest.TestCase):
@@ -52,3 +53,22 @@ class SignalFrontierTests(unittest.TestCase):
             with self.subTest(readings=readings):
                 self.assertIsNone(promotion_index(values, readings.__getitem__))
         self.assertEqual(promotion_index(values, (-82., -67., None, -60.).__getitem__), 1)
+
+    def test_route_risk_uses_the_actual_old_target_even_with_a_strong_endpoint(self):
+        old = {"severe_m": 1.92, "length_m": 2.68, "endpoint_dbm": -61.}
+        risky = {"severe_m": 1.80, "length_m": 2., "endpoint_dbm": -55.}
+        safer = {"severe_m": 0., "length_m": 3.34, "endpoint_dbm": -68.}
+        self.assertEqual(safer_frontier([old, risky, safer]), 2)
+        self.assertIsNone(safer_frontier([old, risky, None]))
+        self.assertIsNone(safer_frontier([None, safer]))
+
+    def test_final_selection_is_the_only_choice_recorded_in_history(self):
+        tracker = Mock()
+        tracker.check_cyclic.return_value = False
+        record = DeferredFrontierHistory(tracker)
+        pose, old, chosen, values = (0., 0.), (1., 0.), (0., 1.), (.4, .37)
+        record.add_state_action(pose, old, values)
+        tracker.add_state_action.assert_not_called()
+        self.assertFalse(record.check_cyclic(pose, chosen, values))
+        record.commit(chosen)
+        tracker.add_state_action.assert_called_once_with(pose, chosen, values)

@@ -32,16 +32,23 @@ class PointRSSI:
             self.worker.kill()
             self.worker.wait()
 
-    def sample(self, floor, position):
-        self.worker.stdin.write(json.dumps([floor, position.tolist()], allow_nan=False) + "\n")
+    def _request(self, floor, positions):
+        self.worker.stdin.write(json.dumps([floor, positions], allow_nan=False) + "\n")
         self.worker.stdin.flush()
         line = self.worker.stdout.readline()
         if not line:
             raise RuntimeError("CPU RSSI sensor stopped before answering")
-        value = json.loads(line)
-        if value is not None and (not isinstance(value, (int, float)) or not math.isfinite(value)):
+        return json.loads(line)
+
+    def sample(self, floor, position):
+        return self.sample_many(floor, [position.tolist()])[0]
+
+    def sample_many(self, floor, positions):
+        values = self._request(floor, positions)
+        if (not isinstance(values, list) or len(values) != len(positions)
+                or any(v is not None and (not isinstance(v, (int, float)) or not math.isfinite(v)) for v in values)):
             raise ValueError("Invalid RSSI sample")
-        return value
+        return values
 
 
 def serve(geometry, output):
@@ -61,14 +68,14 @@ def serve(geometry, output):
     cache = {}
     print("ready", file=output, flush=True)
     for line in sys.stdin:
-        floor, position = json.loads(line)
-        key = (floor, *position)
-        if key not in cache:
-            receiver = habitat_to_glb([position], config["rx_height_above_floor_m"])
+        floor, positions = json.loads(line)
+        keys = [(floor, *position) for position in positions]
+        missing = dict.fromkeys(key for key in keys if key not in cache)
+        if missing:
+            receiver = habitat_to_glb([key[1:] for key in missing], config["rx_height_above_floor_m"])
             values, _ = signal_for_anchor(scene, tags, anchors[floor], receiver, config)
-            value = float(values[0])
-            cache[key] = value if math.isfinite(value) else None
-        print(json.dumps(cache[key], allow_nan=False), file=output, flush=True)
+            cache.update((key, float(value) if math.isfinite(value) else None) for key, value in zip(missing, values))
+        print(json.dumps([cache[key] for key in keys], allow_nan=False), file=output, flush=True)
 
 
 if __name__ == "__main__":
