@@ -134,7 +134,9 @@ def run_radio(script, *arguments):
 def diagnose(batch, manifest, name):
     path, geometry = scene_geometry(batch, manifest, name)
     graph_path = batch / f"{name}.graph.json"
-    write(graph_path, audit_floor_graph(geometry, build_graph(geometry)))
+    graph = audit_floor_graph(geometry, build_graph(geometry))
+    graph.update(geometry_sha256=digest(path), execution_commit=manifest["execution_commit"])
+    write(graph_path, graph)
     finder = habitat_sim.PathFinder()
     if not finder.load_nav_mesh(str(navigation_mesh_path(geometry))):
         raise ValueError(f"Cannot reopen certified geometry: {name}")
