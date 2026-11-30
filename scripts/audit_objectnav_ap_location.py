@@ -39,11 +39,11 @@ def flog_fit(xy, rssi):
     readings = np.clip((np.asarray(rssi) - OBSERVATION_FLOOR_DBM) / -OBSERVATION_FLOOR_DBM, 0., 1.)
     detected = readings > 0.
     if np.count_nonzero(detected) < MIN_AP_CELLS:
-        return None
+        return None, "insufficient_cells"
     detected_xy = xy[detected]
     if np.linalg.svd(detected_xy - detected_xy.mean(axis=0), compute_uv=False)[-1] < (
             MIN_LATERAL_STD_M * math.sqrt(len(detected_xy))):
-        return None
+        return None, "insufficient_spread"
     center = np.average(xy, weights=readings, axis=0)
     initial = np.array([.6, .1, *center])
 
@@ -67,9 +67,13 @@ def flog_fit(xy, rssi):
         scale = least_squares(lambda ab: residual(np.r_[ab, position]), params[:2],
                               method="lm", max_nfev=200, ftol=1e-10, xtol=1e-10, gtol=1e-10).x
         params = np.r_[scale, position]
+        if not np.isfinite(params).all():
+            return None, "nonfinite"
         if abs(scale[0]-p0) < .05 and abs(scale[1]-p1) < .005:
-            return params if np.isfinite(params).all() and scale[1] > 0. else None
-    return None
+            if scale[1] <= 0.:
+                return None, "nonpositive_decay"
+            return params, "estimated"
+    return None, "iteration_limit"
 
 
 def run_case(inputs, row):
@@ -88,7 +92,8 @@ def run_case(inputs, row):
             cursor = observed_prefix(positions, readings, cursor, end, cells)
             xy = np.array([p for p, _ in cells.values()]).reshape(-1, 2)
             rss = np.array([v for _, v in cells.values()])
-            fixed, published = ap_fit(xy, rss), flog_fit(xy, rss)
+            fixed = ap_fit(xy, rss)
+            published, status = flog_fit(xy, rss)
             estimates = {"fixed_slope": (fixed[:2].tolist() if fixed is not None else None),
                          "flog_port": (published[2:].tolist() if published is not None else None)}
             # Only the evaluator sees the true AP, after both estimates exist.
@@ -97,6 +102,7 @@ def run_case(inputs, row):
             repeats[end] = {"actions": end, "observed_cells": len(cells), "ap_xz_truth": truth,
                             "detections_at_minus_95": int(np.count_nonzero(rss > OBSERVATION_FLOOR_DBM)),
                             "estimated_xz": estimates,
+                            "flog_status": status,
                             "flog_parameters": published.tolist() if published is not None else None,
                             "error_m": {method: math.dist(point, truth) if point is not None else None
                                         for method, point in estimates.items()}}
@@ -122,6 +128,7 @@ def report(rows):
         paired = [e for e in errors if all(e[method] is not None for method in METHODS)]
         series[checkpoint] = {
             "available_trajectories": len(included),
+            "flog_status": dict(Counter(item["flog_status"] for item in included)),
             "all_estimates": {method: statistics([e[method] for e in errors if e[method] is not None])
                               for method in METHODS},
             "paired_estimates": {method: statistics([e[method] for e in paired]) for method in METHODS},
