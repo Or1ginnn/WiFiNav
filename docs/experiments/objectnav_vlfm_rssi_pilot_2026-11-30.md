@@ -296,3 +296,11 @@ VLFM 估计目标的水平位置为 `(9.0940, 1.0576)` m。将其投影到同层
 用户确认 AP 定位复用公开方法。采用 Miyagusuku 等 IROS 2016 与 RAS 2018 的 RSSI 路损拟合，即从已测位姿与同一个 AP 的 RSSI 联合估计 AP 平面坐标、参考信号强度和距离衰减。沿用作者公开仓库 `RMiyagusuku/wifi-localization`，参考提交 `34521c3654732cafa7d3d84fa10361ad412c282f`，许可 BSD-3-Clause。默认混合模型由 `hybrid.py` 调用 `classes_c.FLog` 拟合路损，再对残差做 GP。 [作者实现](https://github.com/RMiyagusuku/wifi-localization/tree/34521c3654732cafa7d3d84fa10361ad412c282f) · [IROS 实现入口](https://www.robot.t.u-tokyo.ac.jp/~miyagusuku/IROS2016/)
 
 当前开发脚本的固定衰减斜率、1 m 名义高度差和稳健损失是早期诊断设置，后续须对照原方法复验。作者实现依赖旧版 Python、GPy 和 levmar 扩展。实施时先以隔离环境核对或用项目 Python 3 复现核心数学步骤，注明输入归一化、参数、误差处理及适配差异，并用固定输入对照核验。AP 拟合属于外部模块，评估其预测路线信号和帮助 VLFM 选路的实际增量。
+
+## AP 定位精度验证
+
+固定之前的 24 条原版 VLFM 轨迹及原 AP 布局。以第 25、50、100、200 个动作和任务最后合法位姿作为检查点，使用截至该点的 RSSI 与相对位置。沿用 25 cm 网格去重、最少 12 格和至少 0.30 m 横向分散的条件。超过任务长度的检查点只计为不可用，覆盖不足、求解失败和坐标异常都保留。
+
+对照先前固定斜率脚本与作者 FLog 的 Python 3 移植。移植按作者仓库 `classes_c.FLog` 和 `levmarmodule.c` 的均值、残差及交替拟合过程实现，保持二维距离、0.001 m² 数值项和 −95 dBm 归一化下限。对不可检测样本应用源代码的平滑权重。原生 levmar 优化在本项目用 SciPy LM 与数值导数替代，外层迭代设 30 次保护并登记未收敛、非有限值或负衰减。旧简化版采用原参数和原观测处理，与新方法使用同一次 RSSI 回放及同一曝光前缀。两组都用仿真真值的 AP 水平坐标评估，估计阶段仅见位置和历史读数。
+
+报告每个检查点能给估计的条数、两组共同可估计子集的误差中位数和长尾、1 m 与 2 m 内的频数。任务复用同场景楼层的 AP，AP 布局数同时记录。这一步测量位置误差。执行入口为 `scripts/audit_objectnav_ap_location.py`，服务器产物为 `runtime/diagnostics/objectnav_ap_location_20261201/`。
