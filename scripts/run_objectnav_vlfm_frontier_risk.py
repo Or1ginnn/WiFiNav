@@ -159,8 +159,10 @@ class RouteRisk:
         return {"severe_m": float(severe), "length_m": float(lengths.sum()), "endpoint_dbm": readings[-1]}
 
 
-def capture(batch, tag, case, track, profile):
-    path, geometry, task, source, episode = case_inputs(batch, tag, case)
+def capture(batch, tag, case, track, profile, *, inputs=None):
+    if inputs is None:
+        inputs = case_inputs(batch, tag, case)
+    path, geometry, task, source, episode = inputs
     with simulator(geometry, render=True, gpu_device=0, rgbd=True, profile=profile) as sim, \
             PointRSSI(RADIO_PYTHON, path, radio_env()) as sensor:
         rule, views = task_rules(sim, geometry, task, source, profile)
