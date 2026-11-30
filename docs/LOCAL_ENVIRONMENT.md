@@ -296,3 +296,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-11-30，RSSI 开发小批在 GPU 1 空闲后启动。复用 Habitat 0.3.0、现有 VLFM 权重和 CPU 无线解释器，完成 6 对闭环和独立 CPU 重放。启动后约 18 分钟完成本批运行与评分，端口 12604–12606 关闭，四张卡均回到 15 MiB，项目锁释放。[小批验收](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#闭环结果)
 
 2026-11-30，复用 Habitat 0.3.0、VLFM 感知服务与 CPU 无线环境，在 GPU 0 复跑两条开发任务并记录全部探索决策。完成独立 CPU 动作重放及按 VLFM 阶段的无线复算。监听端口 12700–12702 已关闭，项目锁可用。[诊断与产物](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#换路规则未触发的诊断)
+
+2026-11-30，复用 GPU 0 与已冻结 VLFM 重放找电视的 34 步前缀，记录首个追踪点与同时可用的 RSSI。CPU 复核同端点的三条路线。端口 12800–12802 关闭，GPU 释放，项目锁可用。[固定目标诊断](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#找电视的固定追踪目标与-rssi-可辨性)
