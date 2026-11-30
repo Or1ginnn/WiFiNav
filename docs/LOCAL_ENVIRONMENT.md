@@ -292,3 +292,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-11-29，复用 Habitat-Sim 0.3.0 在服务器一张空闲 RTX 4090 上重放 20 cm 与 5 cm 网格的固定动作并采集 RGB。任务退出后项目锁和 GPU 0 均恢复空闲，原正式评测的暂停标记仍存在。MP4 和 HTML 在本机生成，本机工具依赖装在项目 `runtime/tools/navmesh_comparison_py/` 的隔离环境。[采集与验收](experiments/objectnav_val_navmesh5_957_2026-11-29.md#网格对比视频)
 
 2026-11-29 20:24 至 2026-11-30 04:06，正式 957 条 VLFM NoSignal 评测复用 Habitat 0.3.0 和已冻结的 localhost 感知模型。首场景使用 GPU 0，另外三张卡空闲后逐张加入。模型计算设备按物理 UUID 绑定，每组用独立端口，Habitat 使用对应的逻辑 EGL 0。验收 36 场景，独立 CPU 重放 957 条。本次服务端口 12500–12502、12504–12506、12508–12510 和 12512–12514 已关闭，项目锁可用。[全量评测与产物](experiments/objectnav_vlfm_val957_2026-11-29.md#全量结果与验收)
+
+2026-11-30，RSSI 开发小批在 GPU 1 空闲后启动。复用 Habitat 0.3.0、现有 VLFM 权重和 CPU 无线解释器，完成 6 对闭环和独立 CPU 重放。在启动后 17 分钟内完成本批运行与评分，端口 12604–12606 关闭，四张卡均回到 15 MiB，项目锁释放。[小批验收](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#闭环结果)
