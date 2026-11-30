@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.objectnav_vlfm_rssi import SignalFrontiers
+from scripts.objectnav_vlfm_rssi import SignalFrontiers, promotion_index
 
 
 class SignalFrontierTests(unittest.TestCase):
@@ -41,3 +41,14 @@ class SignalFrontierTests(unittest.TestCase):
         self.assertEqual((first["measured_cells"], first["estimated_dbm"]), (1, None))
         self.assertEqual((second["measured_cells"], second["estimated_dbm"]), (2, -63.))
         self.assertIsNone(self.history.promote(self.points, self.values))
+
+    def test_direct_endpoint_readings_can_promote_an_unvisited_frontier(self):
+        self.assertIsNone(self.history.promote(self.points, self.values))
+        self.assertEqual(promotion_index(self.values, (-82., -65., -62.).__getitem__), 1)
+
+    def test_endpoint_readings_follow_the_frozen_safety_and_visual_gate(self):
+        values = (.40, .39, .20, .19)
+        for readings in ((-75., -65., -60., -59.), (-82., None, -66., -60.), (None, -61., -60., -59.)):
+            with self.subTest(readings=readings):
+                self.assertIsNone(promotion_index(values, readings.__getitem__))
+        self.assertEqual(promotion_index(values, (-82., -67., None, -60.).__getitem__), 1)

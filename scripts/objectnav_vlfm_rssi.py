@@ -13,6 +13,22 @@ MAX_VISUAL_GAP = .10
 CANDIDATES = 3
 
 
+def promotion_index(values, estimate):
+    """Apply the same promotion rule to either historical or queried RSSI."""
+    if len(values) < 2:
+        return None
+    weak = estimate(0)
+    if weak is None or weak >= SEVERE_DBM:
+        return None
+    for index in range(1, min(len(values), CANDIDATES)):
+        if values[0] - values[index] > MAX_VISUAL_GAP:
+            continue
+        strong = estimate(index)
+        if strong is not None and strong >= COVERED_DBM:
+            return index
+    return None
+
+
 class SignalFrontiers:
     def __init__(self):
         self.cells = {}
@@ -41,17 +57,12 @@ class SignalFrontiers:
 
     def promote(self, points, values):
         """Return a promotion and its evidence, or keep the original ordering."""
-        if len(points) < 2:
+        index = promotion_index(values, lambda i: self.estimate(points[i]))
+        if index is None:
             return None
-        weak = self.estimate(points[0])
-        if weak is None or weak >= SEVERE_DBM:
-            return None
-        for index in range(1, min(len(points), CANDIDATES)):
-            if values[0] - values[index] > MAX_VISUAL_GAP:
-                continue
-            strong = self.estimate(points[index])
-            if strong is not None and strong >= COVERED_DBM:
-                return index, {"original_xy": list(map(float, points[0])),
-                               "promoted_xy": list(map(float, points[index])),
-                               "original_dbm": weak, "promoted_dbm": strong}
-        return None
+        return index, promotion_evidence(points, index, self.estimate(points[0]), self.estimate(points[index]))
+
+
+def promotion_evidence(points, index, lead_dbm, promoted_dbm):
+    return {"original_xy": list(map(float, points[0])), "promoted_xy": list(map(float, points[index])),
+            "original_dbm": lead_dbm, "promoted_dbm": promoted_dbm}

@@ -28,12 +28,13 @@ class VLFM:
 
     requires_rgb = True
 
-    def __init__(self, camera=None, *, rssi_frontiers=False, rssi_diagnostics=False):
-        if rssi_diagnostics and not rssi_frontiers:
-            raise ValueError("RSSI diagnostics require the RSSI frontier policy")
+    def __init__(self, camera=None, *, rssi_frontiers=False, rssi_diagnostics=False, frontier_rssi=None):
+        if rssi_frontiers and frontier_rssi is not None:
+            raise ValueError("Choose one RSSI source for frontier decisions")
         self.camera = camera
         self.rssi_frontiers = rssi_frontiers
         self.rssi_diagnostics = rssi_diagnostics
+        self.frontier_rssi = frontier_rssi
 
     @staticmethod
     def metadata(camera=None):
@@ -56,12 +57,14 @@ class VLFM:
     def reset(self):
         env = {**os.environ, "PYTHONPATH": os.environ["WIFINAV_VLFM_PYTHONPATH"]}
         command = [env["WIFINAV_VLFM_PYTHON"], __file__]
-        if self.camera is not None or self.rssi_frontiers:
+        if self.camera is not None or self.rssi_frontiers or self.rssi_diagnostics or self.frontier_rssi is not None:
             command.append(json.dumps(self.camera if self.camera is not None else DEFAULT_CAMERA))
         if self.rssi_frontiers:
             command.append("--rssi-frontiers")
         if self.rssi_diagnostics:
             command.append("--rssi-diagnostics")
+        if self.frontier_rssi is not None:
+            command.append("--frontier-oracle")
         self.radio_events = []
         self.radio_decisions = []
         self.pointnav_targets = []
@@ -86,7 +89,14 @@ class VLFM:
             # its own local worker. No network request can supply a frame.
             pickle.dump(payload, self.process.stdin, protocol=5)
             self.process.stdin.flush()
-            action, self.target_observation = pickle.load(self.process.stdout)
+            response = pickle.load(self.process.stdout)
+            if self.frontier_rssi is not None and response[0] == "frontier_rssi":
+                _, robot_xy, points = response
+                readings = self.frontier_rssi(robot_xy, points)
+                pickle.dump(readings, self.process.stdin, protocol=5)
+                self.process.stdin.flush()
+                response = pickle.load(self.process.stdout)
+            action, self.target_observation = response
         except (BrokenPipeError, EOFError) as error:
             raise RuntimeError(f"VLFM worker closed early, status {self.process.poll()}") from error
         if action not in range(len(POLICY_ACTIONS)):
@@ -120,14 +130,14 @@ class VLFM:
                 process.wait()
 
 
-def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
+def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False, frontier_rssi=None):
     import torch
     from habitat_baselines.common.tensor_dict import TensorDict
     from vlfm.policy.habitat_policies import HabitatITMPolicyV2, VLFMConfig
 
     policy_type = HabitatITMPolicyV2
-    if rssi_frontiers:
-        from objectnav_vlfm_rssi import SignalFrontiers
+    if rssi_frontiers or rssi_diagnostics or frontier_rssi is not None:
+        from objectnav_vlfm_rssi import CANDIDATES, SignalFrontiers, promotion_evidence, promotion_index
 
         class RSSIFrontierPolicy(HabitatITMPolicyV2):
             def _pointnav(self, goal, stop=False):
@@ -147,11 +157,27 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
 
             def _sort_frontiers_by_value(self, observations, frontiers):
                 points, values = super()._sort_frontiers_by_value(observations, frontiers)
-                suggested = self.radio.promote(points, values)
+                suggested = None
+                robot_xy = list(map(float, self._observations_cache["robot_xy"]))
+                candidates = [{"xy": list(map(float, point)), "visual_score": float(value)}
+                              for point, value in zip(points[:CANDIDATES], values[:CANDIDATES])]
+                if rssi_frontiers:
+                    suggested = self.radio.promote(points, values)
+                    if rssi_diagnostics:
+                        candidates = self.radio.describe(points, values)
+                elif frontier_rssi is not None:
+                    readings = frontier_rssi(robot_xy, [c["xy"] for c in candidates])
+                    if len(readings) != len(candidates):
+                        raise ValueError("Expected one oracle reply per queried frontier")
+                    for candidate, reading in zip(candidates, readings):
+                        candidate["oracle_dbm"] = reading
+                    index = promotion_index(values, readings.__getitem__)
+                    if index is not None:
+                        suggested = index, promotion_evidence(points, index, readings[0], readings[index])
                 if rssi_diagnostics:
                     self.radio_decision = {
-                        "robot_xy": list(map(float, self._observations_cache["robot_xy"])),
-                        "candidates": self.radio.describe(points, values),
+                        "robot_xy": robot_xy,
+                        "candidates": candidates,
                         "promoted_index": suggested[0] if suggested is not None else None,
                     }
                 if suggested is None:
@@ -192,6 +218,7 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
         if rssi_frontiers:
             # GPS is [-z, x]; HabitatMixin flips its second axis for the map.
             policy.radio.observe((-z, -x), payload[6])
+        if rssi_frontiers or rssi_diagnostics or frontier_rssi is not None:
             policy.radio_event = None
             policy.radio_decision = None
             policy.pointnav_target = None
@@ -211,7 +238,7 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
         target_mask = policy._object_masks
         valid = depth[(target_mask > 0) & np.isfinite(depth) & (depth > 0)] if target_mask is not None else ()
         observation = {"pixels": len(valid), "depth_p25_m": float(np.quantile(valid, .25)) if len(valid) else None}
-        if rssi_frontiers and policy.radio_event is not None:
+        if (rssi_frontiers or frontier_rssi is not None) and policy.radio_event is not None:
             observation["radio_event"] = policy.radio_event
         if rssi_diagnostics and policy.radio_decision is not None:
             observation["radio_decision"] = policy.radio_decision
@@ -223,8 +250,15 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
 if __name__ == "__main__":
     camera = json.loads(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CAMERA
     protocol = sys.stdout.buffer
+
+    def query_frontier_rssi(robot_xy, points):
+        pickle.dump(("frontier_rssi", robot_xy, points), protocol, protocol=5)
+        protocol.flush()
+        return pickle.load(sys.stdin.buffer)
+
     with redirect_stdout(sys.stderr):
         for response in worker(camera, rssi_frontiers="--rssi-frontiers" in sys.argv[2:],
-                               rssi_diagnostics="--rssi-diagnostics" in sys.argv[2:]):
+                               rssi_diagnostics="--rssi-diagnostics" in sys.argv[2:],
+                               frontier_rssi=query_frontier_rssi if "--frontier-oracle" in sys.argv[2:] else None):
             pickle.dump(response, protocol, protocol=5)
             protocol.flush()

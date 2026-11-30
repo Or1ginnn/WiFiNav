@@ -89,3 +89,11 @@ VLFM 估计目标的水平位置为 `(9.0940, 1.0576)` m。将其投影到同层
 - 执行提交 `47e959b943d1be6e70fe35bcdc89679735090dec`，VLFM revision 与 5 cm 开发配置沿用上文。原诊断轨迹 SHA-256 为 `d24eb7d5b37d71e3337c72b3b1c18d952a056056a970b185caae815265666e1c`。
 - [复现入口](../../scripts/run_objectnav_vlfm_pursuit_probe.py) 使用 `capture` 捕获固定前缀及导航点，随后用 CPU 执行 `compare`，共同指定同一项目 runtime 下的 `--output`。本批产物在服务器 `runtime/diagnostics/objectnav_vlfm_pursuit_probe_20261130/results/`。
 - `capture.json` SHA-256 `7d53f2723a4a92b5688063a982bfbf79efcdf415530b76d512e2d0af25241fa9`，`snapshot.json` 为 `9aae90339d362b0e706941b336a10ab01f9549a1426ed5b8bdfe20f958ae17ef`，`summary.json` 为 `63e7d3cae9a23cf0172c7f22631b6db633437dca2609f54f7339849c5bc2ca47`，`routes.scored.json` 为 `b306142538b5fbac61d5ad5891254a321da85b184e82cf60d98c7ffe86f28bdb`。
+
+## 候选点 RSSI 对照
+
+按用户确认，在原六条固定开发任务上新增上帝视角候选点信号对照。每对复用相同 VLFM、AP、起点、朝向、网格、摄像机和动作预算。保留视觉前三名、首选低于 −75 dBm、备选不低于 −67 dBm、视觉分差上限 0.10 的原规则。原版先运行闭环并记录实际选点，随后用离线查询核对有多少换点机会。第二组现场查询 VLFM 此时提出的同层候选点。仿真侧复用已核对的坐标转换、就近投影和可达性检验，只回复候选点的标量或未知值。AP、完整信号场、官方目标位置与路线仍留在仿真和评估侧。查询值为模拟真值，供诊断上限。
+
+记录每步视觉候选列表、查询结果、调序及实际选点，核对两组共同动作前缀上的选择差异。两组轨迹都通过同一套 CPU 回放和独立无线评分。报告找物成功、SPL、路长、严重弱区总距离和最长连续距离，另报两组共同成功子集。找电视和找床已归档的 58 次选择中未发现满足原阈值的换点机会。固定样本和原规则在本对照中沿用。选点判据只描述落点，PointNav 和找到目标后的行为使用原策略。正式 957 条暂不参与。
+
+[执行入口](../../scripts/run_objectnav_vlfm_frontier_oracle.py) 分为 `prepare`、两组 `capture` 和 `score`，共享独立的 `--batch` 目录。运行记录及结果随后追加。

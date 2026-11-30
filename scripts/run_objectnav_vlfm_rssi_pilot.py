@@ -250,46 +250,51 @@ def capture(batch, manifest, name):
                   len(trace["radio_events"]), flush=True)
 
 
+def score_scene(batch, name, rows, tracks, diagnosis_hash, profile, inputs):
+    path, geometry, task, source, episode = inputs
+    with simulator(geometry, render=False, gpu_device=0, profile=profile) as sim:
+        rule, views = task_rules(sim, geometry, task, source, profile)
+        for row, track in zip(rows, tracks):
+            trace, score = row["trace"], row["navigation"]
+            if (row["scene"] != name or row["track"] != track or row["diagnosis_sha256"] != diagnosis_hash
+                    or trace["source_row"] != task["source_row"] or score["termination"] == "incomplete"):
+                raise ValueError(f"Invalid completed trajectory: {name}/{track}")
+            observed = trace["observed_rssi_samples"] + trace["observed_rssi_missing"]
+            if observed != (len(trace["actions"]) if track == "observed_rssi" else 0):
+                raise ValueError(f"RSSI telemetry disagrees with the designated track: {name}/{track}")
+            replay = execute(sim, episode, rule, task, actions=trace["actions"])
+            if (any(replay[k] != trace[k] for k in ("actions", "positions", "collisions"))
+                    or rule.score(episode["start_position"], views, task["reference_bounds"], replay) != score):
+                raise ValueError(f"CPU execution/score differs from closed loop: {name}/{track}")
+    prefixes = []
+    for row in rows:
+        prefix = row["navigation"]["scored_actions"]
+        prefixes.append({**row, "trace": {**row["trace"], "actions": row["trace"]["actions"][:prefix],
+                                        "positions": row["trace"]["positions"][:prefix + 1]}})
+    prefix_path = batch / f"{name}.prefixes.json"
+    radio_path = batch / f"{name}.scored.json"
+    write(prefix_path, prefixes)
+    run_radio("score_objectnav_trace.py", "--geometry", path, "--navigation", prefix_path,
+              "--rssi-step-m", RSSI_STEP_M, "--output", radio_path)
+    radio_rows = read(radio_path)
+    if len(radio_rows) != len(rows):
+        raise ValueError(f"Incomplete post-hoc radio profile: {name}")
+    for row, with_radio in zip(rows, radio_rows):
+        radio = with_radio["communication"]
+        if (with_radio["track"] != row["track"] or not radio["available"]
+                or abs(radio["length_m"] - row["navigation"]["length_m"]) > .002):
+            raise ValueError(f"Invalid post-hoc radio profile: {name}/{row['track']}")
+        row["communication"] = radio
+
+
 def score(batch, manifest):
     pairs = []
     all_rows = []
     diagnosis_hash = digest(batch / "diagnosis.json")
     for name in manifest["scenes"]:
-        path, geometry, task, source, episode = verification_inputs(batch, manifest, name)
         rows = [read(batch / f"{name}.{track}.json") for track in TRACKS]
-        with simulator(geometry, render=False, gpu_device=0, profile=manifest["profile"]) as sim:
-            rule, views = task_rules(sim, geometry, task, source, manifest["profile"])
-            for row, track in zip(rows, TRACKS):
-                trace, score = row["trace"], row["navigation"]
-                if (row["scene"] != name or row["track"] != track or row["diagnosis_sha256"] != diagnosis_hash
-                        or trace["source_row"] != task["source_row"] or score["termination"] == "incomplete"):
-                    raise ValueError(f"Invalid completed trajectory: {name}/{track}")
-                observed = trace["observed_rssi_samples"] + trace["observed_rssi_missing"]
-                if observed != (len(trace["actions"]) if track == "observed_rssi" else 0):
-                    raise ValueError(f"RSSI telemetry disagrees with the designated track: {name}/{track}")
-                replay = execute(sim, episode, rule, task, actions=trace["actions"])
-                if (any(replay[k] != trace[k] for k in ("actions", "positions", "collisions"))
-                        or rule.score(episode["start_position"], views, task["reference_bounds"], replay) != score):
-                    raise ValueError(f"CPU execution/score differs from closed loop: {name}/{track}")
-        prefixes = []
-        for row in rows:
-            prefix = row["navigation"]["scored_actions"]
-            prefixes.append({**row, "trace": {**row["trace"], "actions": row["trace"]["actions"][:prefix],
-                                            "positions": row["trace"]["positions"][:prefix + 1]}})
-        prefix_path = batch / f"{name}.prefixes.json"
-        radio_path = batch / f"{name}.scored.json"
-        write(prefix_path, prefixes)
-        run_radio("score_objectnav_trace.py", "--geometry", path, "--navigation", prefix_path,
-                  "--rssi-step-m", RSSI_STEP_M, "--output", radio_path)
-        radio_rows = read(radio_path)
-        if len(radio_rows) != len(rows):
-            raise ValueError(f"Incomplete post-hoc radio profile: {name}")
-        for row, with_radio in zip(rows, radio_rows):
-            radio = with_radio["communication"]
-            if (with_radio["track"] != row["track"] or not radio["available"]
-                    or abs(radio["length_m"] - row["navigation"]["length_m"]) > .002):
-                raise ValueError(f"Invalid post-hoc radio profile: {name}/{row['track']}")
-            row["communication"] = radio
+        score_scene(batch, name, rows, TRACKS, diagnosis_hash, manifest["profile"],
+                    verification_inputs(batch, manifest, name))
         all_rows.extend(rows)
         pairs.append(rows)
     common = [pair for pair in pairs if all(r["navigation"]["success"] for r in pair)]
