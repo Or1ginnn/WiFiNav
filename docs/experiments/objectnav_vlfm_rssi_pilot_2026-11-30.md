@@ -161,3 +161,16 @@ VLFM 估计目标的水平位置为 `(9.0940, 1.0576)` m。将其投影到同层
 本机 `runtime/reports/objectnav_vlfm_final_frontier_20261130/index.html` 含全部四对轨迹及找椅子 11482 的 1080p 视频 `video/wifinav-chair-11482.mp4`。两组实际动作以原 RGB 相机重放 184 与 115 帧，最大位姿误差 0，评分匹配。录像和图层的服务器源产物在 `runtime/diagnostics/objectnav_vlfm_final_frontier_video_20261130/`。视频 SHA-256 `b10901492bbc4a28a8dda315ae7fb0fc81a462cb1006212a07deac2ee218e346`，图层 SHA-256 `6205efbfff436e736a265a37f0788b5737237eba0c66fdd9747b6ab8a2f778fa`。
 
 地图按同层 0.10 m 网格展示模拟 RSSI，录像每一步的数值在实际位姿上重算。固定 AP-01 坐标为 `(0.01068, 0.13025, 2.60151)` m，安装高度 1.60 m。信号最优参考在固定起点与参考停车点之间，使用 1,686 节点、5,806 边的同层图，按 1.875 cm 采样经独立求解验收。最优参考长 2.68 m，严重弱区 0 m，最低 −68.21 dBm。参考路线 SHA-256 `cda245e443862627a32a9ad0cef65ec206aa5330513a981e786d4815d1e8dbfa`。
+
+#### 四条视频与可复用入口
+
+本机 `runtime/reports/objectnav_vlfm_final_frontier_20261130/index.html` 现包含全部四条视频。新增三条使用本机 `$wifinav-replay-video` skill 的 `prepare_replay.py` 和 `render_mp4.py`，动作来自上述冻结结果。共重放 1,563 帧，六条轨迹最大位姿误差均为 0，碰撞次数和导航结果一致。每条地图按原 AP 重算热力图和逐步读数，黄线为通往固定参考停车点的图上最优路线。三条参考线独立求解验收通过。视频为 1080p H.264，全部完整解码核验。
+
+| 任务 | 左 → 右 | 本机报告相对文件 | 时长 | MP4 SHA-256 |
+| --- | --- | --- | ---: | --- |
+| 找椅子 11482 | 原版 → 修正版 | `video/wifinav-chair-11482.mp4` | 34.17 s | `b10901492bbc4a28a8dda315ae7fb0fc81a462cb1006212a07deac2ee218e346` |
+| 找沙发 43038 | 原版 → 修正版 | `videos/43038/wifinav-sofa-43038.mp4` | 41.00 s | `9e5e5cd9c728dc3e9d198e3a80400a4e393a17eff811000b157b5819bc1c8b02` |
+| 找椅子 2666 | 原版 → 修正版 | `videos/2666/wifinav-chair-2666.mp4` | 73.83 s | `537d7ea267df546a0de705a7ef945da0dad279e7c1d98212df89c7595a4c0a9a` |
+| 找电视 30904 | 上一版 RSSI → 修正版 | `videos/30904/wifinav-tv-30904.mp4` | 44.17 s | `05394559be84fb0fb1c6db04618c6aab082bc7dd34549a087ac7782a42c11358` |
+
+新增三条的服务器素材、地图及归档 SHA-256 清单位于 `runtime/diagnostics/objectnav_vlfm_replay_video_remaining_20261130/`。重放使用提交 `ef97bb8d02598a7a8d8547e05144dc72bc056fd1`；服务锁在完成后已释放。
