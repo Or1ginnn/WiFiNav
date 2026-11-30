@@ -64,6 +64,7 @@ class VLFM:
             command.append("--rssi-diagnostics")
         self.radio_events = []
         self.radio_decisions = []
+        self.pointnav_targets = []
         self.steps = 0
         self.process = subprocess.Popen(
             command,
@@ -96,6 +97,9 @@ class VLFM:
         decision = self.target_observation.pop("radio_decision", None)
         if decision is not None:
             self.radio_decisions.append({"step": self.steps, "current_dbm": obs.rssi_dbm, **decision})
+        target = self.target_observation.pop("pointnav_target", None)
+        if target is not None:
+            self.pointnav_targets.append({"step": self.steps, **target})
         self.steps += 1
         return POLICY_ACTIONS[action]
 
@@ -126,6 +130,15 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
         from objectnav_vlfm_rssi import SignalFrontiers
 
         class RSSIFrontierPolicy(HabitatITMPolicyV2):
+            def _pointnav(self, goal, stop=False):
+                if rssi_diagnostics and stop:
+                    self.pointnav_target = {
+                        "target_xy": list(map(float, goal)),
+                        "robot_xy": list(map(float, self._observations_cache["robot_xy"])),
+                        "stop_radius_m": float(self._pointnav_stop_radius),
+                    }
+                return super()._pointnav(goal, stop=stop)
+
             def _explore(self, observations):
                 action = super()._explore(observations)
                 if rssi_diagnostics and self.radio_decision is None:
@@ -181,6 +194,7 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
             policy.radio.observe((-z, -x), payload[6])
             policy.radio_event = None
             policy.radio_decision = None
+            policy.pointnav_target = None
         distance = normalize_depth(depth, minimum, maximum)
         inputs = TensorDict({
             "objectgoal": torch.tensor([[goal]], dtype=torch.long),
@@ -201,6 +215,8 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
             observation["radio_event"] = policy.radio_event
         if rssi_diagnostics and policy.radio_decision is not None:
             observation["radio_decision"] = policy.radio_decision
+        if rssi_diagnostics and policy.pointnav_target is not None:
+            observation["pointnav_target"] = policy.pointnav_target
         yield int(previous.item()), observation
 
 
