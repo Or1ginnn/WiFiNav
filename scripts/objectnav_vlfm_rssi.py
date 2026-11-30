@@ -23,10 +23,21 @@ class SignalFrontiers:
             cell = tuple(math.floor(axis / CELL_M) for axis in point)
             self.cells[cell] = (point, float(rssi))
 
-    def estimate(self, xy):
+    def support(self, xy):
         supported = [signal for point, signal in self.cells.values()
                      if math.dist(xy, point) <= SUPPORT_RADIUS_M]
-        return median(supported) if len(supported) >= MIN_CELLS else None
+        return len(supported), median(supported) if len(supported) >= MIN_CELLS else None
+
+    def estimate(self, xy):
+        return self.support(xy)[1]
+
+    def describe(self, points, values):
+        candidates = []
+        for point, value in zip(points, values):
+            count, rssi = self.support(point)
+            candidates.append({"xy": list(map(float, point)), "visual_score": float(value),
+                               "measured_cells": count, "estimated_dbm": rssi})
+        return candidates
 
     def promote(self, points, values):
         """Return a promotion and its evidence, or keep the original ordering."""

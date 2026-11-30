@@ -32,3 +32,12 @@ class SignalFrontierTests(unittest.TestCase):
         self.history.observe((.3, 0.), None)
         self.history.observe((.3, 0.), float("nan"))
         self.assertEqual(self.history.estimate(self.points[0]), -71.)
+
+    def test_diagnostic_records_insufficient_support_without_changing_the_rule(self):
+        self.history.observe((.01, 0.), -83.)
+        self.history.observe((3.01, 0.), -62.)
+        self.history.observe((3.3, 0.), -64.)
+        first, second = self.history.describe(self.points[:2], self.values[:2])
+        self.assertEqual((first["measured_cells"], first["estimated_dbm"]), (1, None))
+        self.assertEqual((second["measured_cells"], second["estimated_dbm"]), (2, -63.))
+        self.assertIsNone(self.history.promote(self.points, self.values))

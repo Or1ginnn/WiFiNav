@@ -28,9 +28,12 @@ class VLFM:
 
     requires_rgb = True
 
-    def __init__(self, camera=None, *, rssi_frontiers=False):
+    def __init__(self, camera=None, *, rssi_frontiers=False, rssi_diagnostics=False):
+        if rssi_diagnostics and not rssi_frontiers:
+            raise ValueError("RSSI diagnostics require the RSSI frontier policy")
         self.camera = camera
         self.rssi_frontiers = rssi_frontiers
+        self.rssi_diagnostics = rssi_diagnostics
 
     @staticmethod
     def metadata(camera=None):
@@ -57,7 +60,10 @@ class VLFM:
             command.append(json.dumps(self.camera if self.camera is not None else DEFAULT_CAMERA))
         if self.rssi_frontiers:
             command.append("--rssi-frontiers")
+        if self.rssi_diagnostics:
+            command.append("--rssi-diagnostics")
         self.radio_events = []
+        self.radio_decisions = []
         self.steps = 0
         self.process = subprocess.Popen(
             command,
@@ -87,6 +93,9 @@ class VLFM:
         event = self.target_observation.pop("radio_event", None)
         if event is not None:
             self.radio_events.append({"step": self.steps, **event})
+        decision = self.target_observation.pop("radio_decision", None)
+        if decision is not None:
+            self.radio_decisions.append({"step": self.steps, "current_dbm": obs.rssi_dbm, **decision})
         self.steps += 1
         return POLICY_ACTIONS[action]
 
@@ -107,7 +116,7 @@ class VLFM:
                 process.wait()
 
 
-def worker(camera, *, rssi_frontiers=False):
+def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False):
     import torch
     from habitat_baselines.common.tensor_dict import TensorDict
     from vlfm.policy.habitat_policies import HabitatITMPolicyV2, VLFMConfig
@@ -117,9 +126,21 @@ def worker(camera, *, rssi_frontiers=False):
         from objectnav_vlfm_rssi import SignalFrontiers
 
         class RSSIFrontierPolicy(HabitatITMPolicyV2):
+            def _explore(self, observations):
+                action = super()._explore(observations)
+                if rssi_diagnostics and self.radio_decision is None:
+                    self.radio_decision = {"candidates": [], "selected_xy": None, "promoted_index": None}
+                return action
+
             def _sort_frontiers_by_value(self, observations, frontiers):
                 points, values = super()._sort_frontiers_by_value(observations, frontiers)
                 suggested = self.radio.promote(points, values)
+                if rssi_diagnostics:
+                    self.radio_decision = {
+                        "robot_xy": list(map(float, self._observations_cache["robot_xy"])),
+                        "candidates": self.radio.describe(points, values),
+                        "promoted_index": suggested[0] if suggested is not None else None,
+                    }
                 if suggested is None:
                     return points, values
                 index, self.radio_event = suggested
@@ -128,6 +149,8 @@ def worker(camera, *, rssi_frontiers=False):
 
             def _get_best_frontier(self, observations, frontiers):
                 point, value = super()._get_best_frontier(observations, frontiers)
+                if rssi_diagnostics:
+                    self.radio_decision["selected_xy"] = list(map(float, point))
                 if self.radio_event is not None:
                     self.radio_event["selected_xy"] = list(map(float, point))
                 return point, value
@@ -157,6 +180,7 @@ def worker(camera, *, rssi_frontiers=False):
             # GPS is [-z, x]; HabitatMixin flips its second axis for the map.
             policy.radio.observe((-z, -x), payload[6])
             policy.radio_event = None
+            policy.radio_decision = None
         distance = normalize_depth(depth, minimum, maximum)
         inputs = TensorDict({
             "objectgoal": torch.tensor([[goal]], dtype=torch.long),
@@ -175,6 +199,8 @@ def worker(camera, *, rssi_frontiers=False):
         observation = {"pixels": len(valid), "depth_p25_m": float(np.quantile(valid, .25)) if len(valid) else None}
         if rssi_frontiers and policy.radio_event is not None:
             observation["radio_event"] = policy.radio_event
+        if rssi_diagnostics and policy.radio_decision is not None:
+            observation["radio_decision"] = policy.radio_decision
         yield int(previous.item()), observation
 
 
@@ -182,6 +208,7 @@ if __name__ == "__main__":
     camera = json.loads(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CAMERA
     protocol = sys.stdout.buffer
     with redirect_stdout(sys.stderr):
-        for response in worker(camera, rssi_frontiers="--rssi-frontiers" in sys.argv[2:]):
+        for response in worker(camera, rssi_frontiers="--rssi-frontiers" in sys.argv[2:],
+                               rssi_diagnostics="--rssi-diagnostics" in sys.argv[2:]):
             pickle.dump(response, protocol, protocol=5)
             protocol.flush()
