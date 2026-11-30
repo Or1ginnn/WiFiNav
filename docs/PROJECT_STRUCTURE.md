@@ -40,6 +40,7 @@ WIFI+Nav/
 │   ├── run_objectnav_navmesh_medium.py         # 5 cm 网格、48 条开发闭环与双阈值评分
 │   ├── run_objectnav_dev.py                    # 冻结 train 样本的 NoSignal 闭环与失败诊断
 │   ├── run_objectnav_vlfm_rssi_holdout.py      # 独立开发集 24 对 VLFM 路线信号验证
+│   ├── run_objectnav_vlfm_rssi_prediction.py   # 历史 RSSI 与反推 AP 的离线比较
 │   ├── objectnav_vlfm_baseline.py              # 隔离 VLFM 原版策略、映射 RGB-D 观测与离散动作
 │   ├── audit_objectnav_dev_failures.py          # Habitat 重放核查越层和无效 STOP
 │   ├── objectnav_progress_baseline.py          # 开发用卡住恢复与提前停车对照
