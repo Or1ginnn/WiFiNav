@@ -38,3 +38,9 @@
 - 957 条的合法轨迹前缀均有有效的模拟 RSSI 回放，策略在线 RSSI 样本为 0。联合通信达标率等允许的连续严重弱区长度从开发集冻结后可离线重算。
 - 额外在 CPU 独立执行 957 条原始动作，动作序列、位姿、碰撞与导航评分逐条一致。核对场景分数和汇总分母时保留 372 条失败。服务器本次 12 个感知监听端口全部关闭，项目互斥锁可用。
 - 正式批次的 `summary.json` SHA-256 为 `1c55a04f8c6d9e1c3683ed859ac231ccc8bd17873ba5d47664390124314a6d01`，`results.json` 为 `6843dc58fd703283c50ba838d2b4ae2a7e0465e64940e6e35e820b944fe2b137`，`cpu_replay_acceptance.json` 为 `13f776f71fbac40b8e93c16f41529adc7b5fa0115341d3b5470fc71199540242`。逐场景产物保存在 `scenes/`，独立重放入口为 `replay_completed.py`，逐场景复验文件在 `cpu_replay/`。
+
+## 通信达标主指标补算
+
+2026-11-30 确定 `--max-continuous-severe-m 2` 后，使用冻结轨迹和原 −75 dBm 无线评分在 CPU 补算。957 条轨迹中有 **439 条通信达标成功（45.87%）**，146 条导航成功但最长连续严重弱信号路段超过 2 m，372 条导航失败，信号缺测 0。普通导航成功率为 585/957（61.13%），SPL 为 0.29856。
+
+补算前核对冻结 `results.json`、`metadata.json` 与清单哈希。逐条从归档连续弱区的起止距离复算最长路段并与原值核对。证据在服务器 `runtime/diagnostics/objectnav_communication_limits_20261130_verified/` 的 `score_frozen_baseline.py` 和 `val957_severe_2m.json`，后者 SHA-256 为 `4b5a57e41363d8100575d1e86412d4a355bb4d49d3939f94da1d3f1530c46316`。补算执行提交 `5d4634fa18f72d0664e19e4a20d2f3a10874cc51`，源运行、模型指纹与任务清单沿用上面的冻结登记。第二档 5 m 的试算限于开发集。

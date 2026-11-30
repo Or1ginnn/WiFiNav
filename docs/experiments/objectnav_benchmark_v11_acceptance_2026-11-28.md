@@ -21,7 +21,7 @@ SPL 的参考针对当前目标类别的所有同层官方视点。若 Habitat �
 
 通信达标成功要求在合法位置 STOP，并且实际执行轨迹上低于 −75 dBm 的最长连续路段小于或等于配置上限。使用已计算的 `longest_outage_m`，与导航 SR、SPL 并列。任务失败时联合判定为失败。导航成功但信号缺测时联合判定为未知，汇总保留该任务和未知计数，达标率留空。信号齐全时，以全部任务数为分母。
 
-在 `run_objectnav_eval.py` 的闭环评测或 `score_objectnav_trace.py --navigation` 的离线信号评分中，可传入 `--max-continuous-severe-m` 计算该指标。闭环评测把实际长度上限和信号阈值写入 `metadata.json`。省略此参数适用于复现既有批次。讨论中的 1 m 为演示值，正式上限在开发集核验后冻结。
+在 `run_objectnav_eval.py` 的闭环评测或 `score_objectnav_trace.py --navigation` 的离线信号评分中，可传入 `--max-continuous-severe-m` 计算该指标。闭环评测把实际长度上限和信号阈值写入 `metadata.json`。省略此参数适用于复现既有批次。早期回放使用 1 m 演示值。正式口径及后续复算见下节。
 
 以执行提交 `43f52dd` 对 VLFM 已保存的 20 条真实开发轨迹做 CPU 信号回放。使用原开发审阅的每层 `AP-01`，保持 RSSI 采样间距 1.875 cm，保留全部合法前缀和失败。20 条信号评分均有效，导航仍成功 6 条。1 m 演示上限下成功 4 条，另外两条导航成功轨迹的最长严重弱区分别约为 1.68 和 3.29 m。
 
@@ -30,6 +30,22 @@ SPL 的参考针对当前目标类别的所有同层官方视点。若 Habitat �
 | 通信达标成功（共 20 条） | 2 | 3 | 4 | 5 | 6 |
 
 原合法 STOP、提前停车、越层三条导航回归的结果与摘要逐字节一致。本机 84 项测试通过。服务器 `runtime/diagnostics/objectnav_communication_success_20261128/` 保存 `replay.py`、`metadata.json`、`results.json` 与 `summary.json`。复算可把 `replay.py` 复制到同级的新目录后运行。源轨迹是 `runtime/diagnostics/objectnav_vlfm_20261128_hab030_train20/`，策略版本 `584ed56008754fde7997d904983607def8328322`，`train` 清单 SHA-256 为 `3f3034ece428556e27134aa16363b39da052e724a03b88d5757dae2219a3c7f0`。评分摘要 SHA-256 为 `85c4fa1813c1f5cce123c041e1fcaa36dc85bf4c9fabe4595b2771fa424883b8`。正式 961 条未用于选择长度上限。
+
+
+### 主指标与双门槛开发复算
+
+2026-11-30 确定主指标为通信达标成功率。首版要求导航成功，且实际轨迹中 RSSI 严格低于 −75 dBm 的最长连续路段不超过 2 m，闭环或离线评分传 `--max-continuous-severe-m 2`。候选补充口径在这两个条件上再要求连续低于 −65 dBm 最长 5 m，低于 −75 dBm 的部分也计入其所在的低于 −65 dBm 连续路段。原 −67 dBm 仍用于弱区统计与参考路线。
+
+| 48 条冻结开发轨迹的计分口径 | 成功条数 |
+| --- | ---: |
+| 导航成功 | 32 |
+| 导航成功且低于 −75 dBm 最长不超过 2 m | 27 |
+| 再要求低于 −65 dBm 最长不超过 5 m | 27 |
+| 对照，第二档改用低于 −67 dBm 最长不超过 5 m | 27 |
+
+这 27 条里，低于 −65 dBm 的最长连续路段最大为 3.71 m。第二档在该开发批次未新增筛除，保留为补充诊断候选。使用 [5 cm 中批](objectnav_vlfm_navmesh5_medium_2026-11-29.md#版本与产物) 六个 train 场景、AP-01 和 1.875 cm 采样，同一批 RSSI 样本计算三个阈值。原 −75 dBm 轨迹指标逐条与已归档结果一致。服务器 `runtime/diagnostics/objectnav_communication_limits_20261130_verified/` 中有 CPU 复算脚本 `replay.py`、日志及 `results.json`。执行提交 `5d4634fa18f72d0664e19e4a20d2f3a10874cc51`，模型 revision `584ed56008754fde7997d904983607def8328322`，清单 SHA-256 `f574aa3a5b6c6cbcf8491acb87246e7d9ae811888534f397fc221057f7200ab7`，结果 SHA-256 `d766af66cbeeecaa2ec713f74bb529a471e96bbc97ded301cee9fd6b7e7c55ea`。初次草稿计入了清单内无本批任务的空场景，修正后复跑核验为六个场景，48 条逐条来源和达标计数一致。
+
+明确 2 m 后，使用已冻结的 957 条轨迹及原 RSSI 路段补算 VLFM NoSignal 的正式主指标，得到 **439 / 957（45.87%）**，通信分数缺测 0。正式集只应用已确定的主指标。[正式基线复算](objectnav_vlfm_val957_2026-11-29.md#通信达标主指标补算)
 
 ## 基线与信息边界
 
