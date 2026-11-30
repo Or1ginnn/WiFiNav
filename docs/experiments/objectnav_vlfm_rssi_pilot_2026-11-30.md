@@ -277,3 +277,16 @@ VLFM 估计目标的水平位置为 `(9.0940, 1.0576)` m。将其投影到同层
 本机 94 项既有测试通过。服务器合成探针验证无墙模型下可恢复已知 AP 坐标，拒绝共线样本，未来读数不会进入历史前缀，未知和严重弱区长度按段分别计算。
 
 四个场景和汇总另在同批 `replay_verification/` 复算，五个 JSON 逐字节一致。
+
+### 相关研究与预测方法选型
+
+历史 RadioFrontier 方案列过 GP/Kriging、对数距离和 AP 点估计，并引用了 Gordon 等的无线地图规划。Gordon 等在 INFOCOM 2026 的 NetRobiCS workshop 使用射线估计及服务风险规划，仿真中使用带材质的办公室和三个固定发射点。该设置用于参考如何把无线预测送给导航。本轮要解决的是已知查询位置的 RSSI 预测，在线输入为机器人经过的坐标和当时测到的同一 AP 的 RSSI。 [历史调研](../archive/radiofrontier/RadioFrontier-v2.1.md#11-基线) · [Gordon 等论文](https://www.tkn.tu-berlin.de/bib/gordon2026communication-aware/gordon2026communication-aware.pdf)
+
+| 研究 | 方法与输入 | WiFiNav 可复用部分 |
+| --- | --- | --- |
+| Ferris 等，RSS 2006 | 用带坐标的历史读数给每个 AP 拟合高斯过程，输出未测位置的均值和方差，模型以 AP 标识分组 | 直接查询候选点的 RSSI，AP 坐标可省略。[RSS 原论文](https://roboticsproceedings.org/rss02/p39.pdf) |
+| Miyagusuku 等，IROS 2016 / RAS 2018 | 由带坐标的样本拟合对数距离模型，包括 AP 坐标等参数，再用 GP 拟合读数相对距离模型的偏差 | 比较 AP 距离初值加历史读数修正。拟合坐标误差和最终路线判断分别评估。[IROS 原论文](https://www.robot.t.u-tokyo.ac.jp/~yamashita/paper/B/B161Final.pdf) · [2018 扩展](https://doi.org/10.1016/j.robot.2018.02.011) |
+| Parasuraman 等，Ad Hoc Networks 2023 | 仅凭过去轨迹的里程计和 RSS，使用离散卡尔曼滤波预测给定未来轨迹上的 RSS，模型包含路径损耗与遮蔽 | 这是在线历史输入最接近的对照。论文在三种环境中实测，公开摘要和章节预览可核对。多个分岔路线的相对排序需在 WiFiNav 另验。[期刊原文及摘要](https://doi.org/10.1016/j.adhoc.2022.103014) |
+| Clark 等，PropEM-L，RSS 2022 | 给定收发双方位置，用部分可见的三维占据地图检查可见性、反射、绕射等，结合学习预测 RSS | 用机器人已观测的几何处理遮挡有先例。论文采用三维 LiDAR 及学习模型，可作较复杂的参考。[RSS 原论文](https://superintelligence.jpl.nasa.gov/public/documents/papers/clark-et-al-RSS2022.pdf) |
+
+下一轮候选为普通 GP（位置与历史 RSSI）和带 AP 距离先验的 GP（用历史读数修正初始预测）。两组沿用固定候选和同一时刻可用的历史，先评估末端与沿途预测误差、预测覆盖和误换，补报共同覆盖的误差和按场景/任务的结果。AP 拟合达不到原样本条件时沿用普通 GP。GP 的不确定性用于决定是否换点。遮挡线索从已有 RGB-D 读取，完整几何只供固定路线诊断与标签。此前 24 条结果是附近中位读数与 AP 距离模型对照，GP 及分岔路线上的滤波器还属于待验证候选。路线风险收益以实际轨迹的通信达标率、导航 SR 和 SPL 复核。
