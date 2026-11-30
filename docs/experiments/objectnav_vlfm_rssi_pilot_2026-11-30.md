@@ -290,3 +290,9 @@ VLFM 估计目标的水平位置为 `(9.0940, 1.0576)` m。将其投影到同层
 | Clark 等，PropEM-L，RSS 2022 | 给定收发双方位置，用部分可见的三维占据地图检查可见性、反射、绕射等，结合学习预测 RSS | 用机器人已观测的几何处理遮挡有先例。论文采用三维 LiDAR 及学习模型，可作较复杂的参考。[RSS 原论文](https://superintelligence.jpl.nasa.gov/public/documents/papers/clark-et-al-RSS2022.pdf) |
 
 下一轮候选为普通 GP（位置与历史 RSSI）和带 AP 距离先验的 GP（用历史读数修正初始预测）。两组沿用固定候选和同一时刻可用的历史，先评估末端与沿途预测误差、预测覆盖和误换，补报共同覆盖的误差和按场景/任务的结果。AP 拟合达不到原样本条件时沿用普通 GP。GP 的不确定性用于决定是否换点。遮挡线索从已有 RGB-D 读取，完整几何只供固定路线诊断与标签。此前 24 条结果是附近中位读数与 AP 距离模型对照，GP 及分岔路线上的滤波器还属于待验证候选。路线风险收益以实际轨迹的通信达标率、导航 SR 和 SPL 复核。
+
+### AP 定位方法复用
+
+用户确认 AP 定位复用公开方法。采用 Miyagusuku 等 IROS 2016 与 RAS 2018 的 RSSI 路损拟合，即从已测位姿与同一个 AP 的 RSSI 联合估计 AP 平面坐标、参考信号强度和距离衰减。沿用作者公开仓库 `RMiyagusuku/wifi-localization`，参考提交 `34521c3654732cafa7d3d84fa10361ad412c282f`，许可 BSD-3-Clause。默认混合模型由 `hybrid.py` 调用 `classes_c.FLog` 拟合路损，再对残差做 GP。 [作者实现](https://github.com/RMiyagusuku/wifi-localization/tree/34521c3654732cafa7d3d84fa10361ad412c282f) · [IROS 实现入口](https://www.robot.t.u-tokyo.ac.jp/~miyagusuku/IROS2016/)
+
+当前开发脚本的固定衰减斜率、1 m 名义高度差和稳健损失是早期诊断设置，后续须对照原方法复验。作者实现依赖旧版 Python、GPy 和 levmar 扩展。实施时先以隔离环境核对或用项目 Python 3 复现核心数学步骤，注明输入归一化、参数、误差处理及适配差异，并用固定输入对照核验。AP 拟合属于外部模块，评估其预测路线信号和帮助 VLFM 选路的实际增量。

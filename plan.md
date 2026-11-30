@@ -38,7 +38,7 @@
 | 通信达标成功率为主指标 | 导航成功，且连续低于 −75 dBm 的最长路段不超过 2 m。原版 VLFM 离线补算达标 439/957（45.87%），信号缺测 0。正式判分使用这一档长度门槛，低于 −67 dBm 的累计路长作为辅助指标。[判分规则与证据](docs/experiments/objectnav_benchmark_v11_acceptance_2026-11-28.md#主指标与双门槛开发复算) |
 | 独立 RSSI 开发对照通过首轮门槛 | 四个此前未用于 RSSI 调参的 train 场景共 24 条、48 次闭环与独立 CPU 重放。通信达标 8→9，导航成功 12→14，SPL 0.2466→0.2717。共同成功的 11 条平均少走 0.65 m 严重弱区，多走 2.06 m。沿途风险来自仿真真值，为后续历史读数的离线验证提供参考。[结果和限制](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#独立开发集配对验证) |
 | 完成历史读数与反推 AP 诊断 | 四场景 24 条 NoSignal 轨迹有 2,054 次可比决策。局部读数建议换点 10 次，反推 AP 建议 113 次，其中 50 次减少至少 0.25 m 严重弱区，36 次使严重弱区增加。已知 AP 的距离对照也有误改，AP 距离模型暂作辅助线索。[结果与限制](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#历史读数与反推-ap-对照) |
-| 补齐 RSSI 位置预测文献 | 查证未知 AP 场景的空间 GP、AP 距离模型加残差 GP 和只用历史 RSS 的轨迹滤波。候选优先离线比较普通 GP 与带距离先验的 GP，保留附近读数和纯距离模型作对照。[输入条件与选型](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#相关研究与预测方法选型) |
+| 补齐 RSSI 位置预测文献 | 查证未知 AP 场景的空间 GP、AP 距离模型加残差 GP 和只用历史 RSS 的轨迹滤波。候选优先离线比较普通 GP 与带距离先验的 GP。AP 反推使用 Miyagusuku 等的公开方法作为复用模块，贡献验证放在候选路线信号预测与选路。[输入条件与选型](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#相关研究与预测方法选型) |
 
 首版以信号覆盖作为环境和评分变量，仿真中的模型服务全程可用。请求掉线、恢复、本地识别和通信感知导航器属于历史讨论，保存在 [范围收紧前的计划](https://github.com/Or1ginnn/WiFiNav/blob/e2615326f4f826d2826283542d5b799bfde0d029/plan.md)。
 
@@ -229,3 +229,4 @@ $\mathcal{P}_G(s,v^*)$ 是图上连接固定起终点的全部可行路径。阈
 - 2026-11-30，完成四场景 24 条独立开发任务的 VLFM 沿途信号配对。48 条独立 CPU 重放与 RSSI 判分通过，记录三条找回、一条丢失及换点前动作差异。 [复验记录](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#独立开发集配对验证)
 - 2026-11-30，完成局部历史读数、盲拟合 AP 和已知 AP 距离模型的离线对照，保留证据覆盖不足和误换路线的全部记录。[诊断结果](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#历史读数与反推-ap-对照)
 - 2026-11-30，核对室内已知查询位置的 RSSI 预测文献，记录可用输入、方法候选与当前离线证据边界。 [调研记录](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#相关研究与预测方法选型)
+- 2026-11-30，用户确认 AP 定位复用已有方法。选定 Miyagusuku 等 IROS 2016 / RAS 2018 的 AP 路损拟合作为复用入口，并固定作者代码版本。[复用记录](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#ap-定位方法复用)
