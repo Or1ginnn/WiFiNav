@@ -16,7 +16,10 @@ from audit_objectnav_ap_receiver import (
 from audit_objectnav_frontier_prediction import ROOT, SOURCE, commit, verified_json, write
 from audit_objectnav_wireless_reception import MAX_INTERACTIONS, serialize_observations
 from audit_objectnav_ap_reproduction import PINS
-from objectnav_receiver_v2 import localize
+from objectnav_receiver_v2 import (
+    AMBIGUITY_DISTANCE_M, DIRECTION_TOLERANCE, MIN_AGREEMENT, MIN_SCORE_GAP,
+    MIN_SUPPORT_DISTINCT_M, VERTEX_TOLERANCE_M, localize,
+)
 
 ARCHIVE = ROOT / "runtime/diagnostics"
 RANDOM20 = ARCHIVE / "objectnav_ap_random20_20261201/attempt01/manifest.json"
@@ -99,7 +102,16 @@ def summarize(cohort, folder):
     if len(cases) != 20 or {row["case"] for row in cases} != {row["case"] for row in manifest["cases"]}:
         raise ValueError("Missing or duplicated task")
     write(folder / "results.json", {"commit": commit(), "source": manifest["source"],
-                                    "manifest_sha256": COHORTS[cohort][1], "cases": cases})
+                                    "manifest_sha256": COHORTS[cohort][1],
+                                    "receiver_settings": {
+                                        "version": "v2", "backend_by_scene": {part["cases"][0]["scene"]: part["backend"]
+                                                                                for part in pieces},
+                                        "vertex_tolerance_m": VERTEX_TOLERANCE_M,
+                                        "direction_tolerance": DIRECTION_TOLERANCE,
+                                        "min_agreement": MIN_AGREEMENT, "min_score_gap": MIN_SCORE_GAP,
+                                        "min_support_distinct_m": MIN_SUPPORT_DISTINCT_M,
+                                        "ambiguity_distance_m": AMBIGUITY_DISTANCE_M,
+                                    }, "cases": cases})
 
 
 def main():

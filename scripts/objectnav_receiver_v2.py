@@ -4,7 +4,9 @@ import math
 
 import numpy as np
 
-VERTEX_TOLERANCE_M = .001
+# Approximately one fifth of a wavelength at 5.54 GHz. Treat these near-
+# coincident structural hits as one specular contribution in this proxy.
+VERTEX_TOLERANCE_M = .01
 DIRECTION_TOLERANCE = .12
 MIN_AGREEMENT = .55
 AMBIGUITY_DISTANCE_M = 2.

@@ -13,7 +13,7 @@ class ReceiverTests(unittest.TestCase):
     def test_consolidates_coincident_reflections_and_keeps_separate_paths(self):
         types = np.array([[0, 1, 1, 1, 3], [0, 0, 0, 0, 0]])
         vertices = np.zeros((2, 5, 3))
-        vertices[0, :, 0] = [0., 1., 1.0005, 1.002, 1.]
+        vertices[0, :, 0] = [0., 1., 1.005, 1.02, 1.]
         keep = unique_rays(types, vertices, np.array([1., 3., 2., 4., 5.]),
                            np.array([False, True, True, True, False]))
         self.assertEqual(keep.tolist(), [True, False, True, True, True])
