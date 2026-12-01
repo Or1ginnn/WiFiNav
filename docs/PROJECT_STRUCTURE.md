@@ -47,6 +47,7 @@ WIFI+Nav/
 │   ├── audit_objectnav_vlfm_maps.py           # 固定动作与深度回放，导出逐步建图快照
 │   ├── audit_objectnav_ap_local_map.py        # 同步比对 RSSI、局部图与完整墙图估计
 │   ├── audit_objectnav_frontier_prediction.py # 锁定候选和仿真标签、重放原动作并逐点评分
+│   ├── audit_objectnav_frontier_rssi_errors.py # 核对候选误判的历史读数、图权重与仿真损耗
 │   ├── objectnav_frontier_rssi.py            # 共用历史 RSSI 样本的候选预测和局部图权重
 │   ├── objectnav_vlfm_baseline.py              # 隔离 VLFM 原版策略、映射 RGB-D 观测与离散动作
 │   ├── audit_objectnav_dev_failures.py          # Habitat 重放核查越层和无效 STOP
