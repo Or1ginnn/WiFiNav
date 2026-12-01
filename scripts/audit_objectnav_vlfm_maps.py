@@ -114,8 +114,14 @@ def map_worker(wire):
         shape = (camera["height"], camera["width"])
         rgb_placeholder = torch.zeros((1, 1, 1, 3), dtype=torch.uint8)
         start_heading = torch.tensor([[0.]], dtype=torch.float32)
+        frontier = episode.get("frontier", False)
+        if frontier:
+            from audit_objectnav_ap_local_map import ObservedMap
+            from objectnav_frontier_rssi import predict_frontier_rssi
+
+        history = {}
         for expected in range(episode["last"] + 1):
-            step, raw, normalized, x, z, yaw = pickle.load(source)
+            step, raw, normalized, x, z, yaw, *receiver = pickle.load(source)
             if step != expected:
                 raise ValueError("Unexpected depth-frame order")
             state._observations_cache = {}
@@ -128,10 +134,21 @@ def map_worker(wire):
             depth = np.frombuffer(raw, dtype=np.float32).reshape(shape)
             update_depth_visibility(seen, mapper, depth, camera,
                                     state._observations_cache["robot_xy"], compass.item(), cv2)
-            if step in STEPS:
+            if frontier:
+                position, rssi, queries = receiver
+                key = tuple(math.floor(v / .25) for v in position)
+                history.setdefault(key, (position, rssi))
+                if queries is None:
+                    continue
+                view = snapshot(mapper, seen, episode["start_xz"], episode["heading"])
+                result = {"predictions": predict_frontier_rssi(list(history.values()), queries, ObservedMap(view)),
+                          "observed_cells": len(history)}
+            elif step in STEPS:
                 result = snapshot(mapper, seen, episode["start_xz"], episode["heading"])
-                pickle.dump((step,result), wire, protocol=4)
-                wire.flush()
+            else:
+                continue
+            pickle.dump((step,result), wire, protocol=4)
+            wire.flush()
 
 
 def capture(output, gpu):
