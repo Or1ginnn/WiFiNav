@@ -151,13 +151,16 @@ def prepare(finder, geometry, source, task, *, action_budget=MAX_ACTIONS):
             episode["start_rotation"] != task["start_rotation"] or
             math.dist(episode["start_position"], official_start) > 1e-4):
         raise ValueError(f"Official inputs differ for source row {row}")
+    cfg = geometry["config"]
     if "navmesh" in geometry:
+        max_shift = cfg.get("start_snap_max_xz_m", .002)
         projected = finder.snap_point(np.asarray(official_start, dtype=np.float32))
         if (math.dist(projected, task["route_xyz"][0]) > 1e-4
-                or math.hypot(projected[0] - official_start[0], projected[2] - official_start[2]) > .002):
+                or not math.isfinite(max_shift) or not 0. <= max_shift <= .05
+                or math.hypot(projected[0] - official_start[0], projected[2] - official_start[2]) > max_shift
+                or abs(projected[1] - geometry["floors"][task["floor"]]["y"]) > cfg["floor_tolerance_m"] + 1e-5):
             raise ValueError(f"Rebuilt start differs from the audited spawn for source row {row}")
         episode = {**episode, "start_position": task["route_xyz"][0]}
-    cfg = geometry["config"]
     rules = SingleFloor(finder, geometry["floors"][task["floor"]]["y"],
                         cfg["floor_tolerance_m"], cfg["stop_radius_m"], action_budget)
     goals = source["goals_by_category"][f'{Path(geometry["source_ref"]).name}_{task["category"]}']
