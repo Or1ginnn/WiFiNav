@@ -318,3 +318,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-01，候选点误判诊断复用原批次和 CPU 语义射线环境。物理 GPU 3 用于第 422 步案例的 423 帧深度回放，已回到 15 MiB、0% 利用率。项目锁已释放，无模型推理请求。服务器诊断结果位于 `runtime/diagnostics/objectnav_frontier_rssi_errors_20261201/attempt02/`。[误判诊断](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#候选点弱信号误判诊断)
 
 2026-12-01，普通 GP 与 WGPPL 在既有 Habitat 0.3.0 环境中用 Python 3.9.23、NumPy 1.26.4、SciPy 1.13.1 完成两次独立 CPU 预测，复用原样本及轨迹，未启动 Habitat 渲染、占用 GPU 或发送模型请求。产物 `runtime/diagnostics/objectnav_frontier_gp_20261201/`，逐点 HTML 留在本机同名报告目录。[结果和复现](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#固定候选的-gp-与-wgppl-对照)
+
+2026-12-01，10 条轨迹的模拟 CSI 方位定位复用项目 `runtime/envs/sionna_rt_2_2_0_py311` 和既有 CPU 结构射线。两次对照逐字节一致，无 GPU、模型请求或导航服务启动。服务器产物位于 `runtime/diagnostics/objectnav_ap_csi_20261201/prefix_v2/`，交互报告留在本机。[结果和复现](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#基于模拟-csi-方位的-ap-定位)
