@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Explain fixed-cohort RSSI errors without changing the predictor or navigation."""
 import argparse
+import json
 import math
 from pathlib import Path
+from collections import defaultdict
 
 import numpy as np
 
@@ -156,12 +158,16 @@ def audit_scene(source, scene, output):
     traces = {t["case"]: t["trace"]["positions"] for t in archived if t["track"] == "no_signal"}
     prepared = verified_json(inputs(source, scene), INPUTS_SHA256[scene])
     mapped = {t["case"]: t for t in frozen["tasks"] if t["scene"] == scene}
-    anchor, radio = trace_radio(manifest, prepared["tasks"], traces)
-    records, example = [], None
+    floors = defaultdict(list)
     for task in prepared["tasks"]:
-        task_rows, case_example = task_errors(task, mapped.pop(task["case"]), traces[task["case"]], radio, anchor)
-        records.extend(task_rows)
-        example = case_example or example
+        floors[task["floor"]].append(task)
+    records, example = [], None
+    for tasks in floors.values():
+        anchor, radio = trace_radio(manifest, tasks, traces)
+        for task in tasks:
+            task_rows, case_example = task_errors(task, mapped.pop(task["case"]), traces[task["case"]], radio, anchor)
+            records.extend(task_rows)
+            example = case_example or example
     if mapped or len(records) != frozen["per_scene"][scene]["points"]:
         raise ValueError("Scene cohort changed")
     write(output, {"scene": scene, "execution_commit": commit(), "input_sha256": INPUTS_SHA256[scene],
@@ -169,7 +175,7 @@ def audit_scene(source, scene, output):
 
 
 def inspect(source, gpu, output):
-    case, step, ordinal = EXAMPLE
+    case, step, _ = EXAMPLE
     scene = case.split(".")[0]
     replay(inputs(source, scene), output, gpu, inspection={
         "execution_commit": SOURCE_COMMIT, "dataset_sha256": INPUTS_SHA256[scene], "case": case, "step": step,
@@ -202,7 +208,7 @@ def diagnostics(rows):
 
 
 def summarize(batch, output):
-    scenes = [verified_json(batch / f"{scene}.json", digest(batch / f"{scene}.json")) for scene in SCENES]
+    scenes = [json.loads((batch / f"{scene}.json").read_bytes()) for scene in SCENES]
     if any(p["execution_commit"] != commit() or p["predictions_sha256"] != PREDICTIONS_SHA256
            or INPUTS_SHA256[p["scene"]] != p["input_sha256"] for p in scenes):
         raise ValueError("Incompatible diagnostic scene")
@@ -212,7 +218,6 @@ def summarize(batch, output):
         raise ValueError("Diagnostic aggregate changed")
     example, = [p["example"] for p in scenes if p["example"]]
     inspected = batch / "map_example.json"
-    import json
     mapped = json.loads(inspected.read_bytes())
     record, = mapped["tasks"]
     decision, = record["decisions"]
@@ -222,6 +227,8 @@ def summarize(batch, output):
         raise ValueError("Unexpected example replay identity")
     if any(evidence[k] != example["row"][k] for k in evidence if k != "support"):
         raise ValueError("Example replays different candidate or scores")
+    if len(evidence["support"]) != len(example["support"]):
+        raise ValueError("Example support count changed")
     for link, trace in zip(evidence["support"], example["support"]):
         if (link["xz"] != [trace["xyz"][0], trace["xyz"][2]] or link["rssi_dbm"] != trace["dbm"]
                 or abs(link["history_weight"] - trace["history_weight"]) > 1e-9):
