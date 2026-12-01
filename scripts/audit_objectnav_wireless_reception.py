@@ -14,6 +14,7 @@ from audit_objectnav_ap_receiver import (
 )
 from audit_objectnav_ap_reproduction import PINS
 from audit_objectnav_frontier_prediction import ROOT, SOURCE, commit, digest, verified_json, write
+from objectnav_receiver_v2 import VERTEX_TOLERANCE_M
 
 REFERENCE = ROOT / "runtime/diagnostics/objectnav_ap_receiver_full_20261201/attempt01"
 REFERENCE_PINS = {
@@ -26,12 +27,15 @@ CSI_SHAPE = (ANTENNAS, len(FREQUENCIES))
 CAPTURE_DBM = RX_NOISE_DBM + MIN_SNR_DB
 
 
-def freeze(out):
+def freeze(out, receiver_revision="v2"):
     reference = verified_json(REFERENCE / "manifest.json", REFERENCE_PINS["manifest.json"])
     baseline = reference_results()
     rows = {row["case"]: row for row in reference["cases"]}
     if len(rows) != 20 or rows.keys() != baseline.keys() or not reference["settings"]["full_trace"]:
         raise ValueError("Expected twenty pinned complete trajectories")
+    settings = {"receiver_revision": receiver_revision}
+    if receiver_revision == "v2":
+        settings["vertex_tolerance_m"] = VERTEX_TOLERANCE_M
     write(out, {
         "execution_commit": commit(),
         "reference": REFERENCE_PINS,
@@ -39,6 +43,7 @@ def freeze(out):
         "source_pins": PINS,
         "cases": [rows[key] for key in baseline],
         "settings": {
+            **settings,
             "max_interactions": MAX_INTERACTIONS, "antennas": ANTENNAS,
             "center_hz": FREQUENCY, "frequency_offsets_hz": FREQUENCIES.tolist(), "bandwidth_hz": 80e6,
             "tx_dbm": TX_DBM, "noise_dbm": RX_NOISE_DBM, "capture_dbm": CAPTURE_DBM,
@@ -78,6 +83,10 @@ def replay(manifest_path, scene, directory):
     manifest = json.loads(manifest_path.read_bytes())
     if manifest["execution_commit"] != commit() or manifest["reference"] != REFERENCE_PINS:
         raise ValueError("Unexpected manifest version")
+    settings = manifest["settings"]
+    revision = settings.get("receiver_revision", "v1")
+    if revision not in {"v1", "v2"} or (revision == "v2" and settings.get("vertex_tolerance_m") != VERTEX_TOLERANCE_M):
+        raise ValueError("Unknown receiver revision or specular tolerance")
     verified_json(PROFILE, manifest["source"]["profile_sha256"])
     baseline = reference_results()
     source = {row["case"]: row for row in verified_json(SOURCE / "results.json", PINS["results.json"])
@@ -100,8 +109,9 @@ def replay(manifest_path, scene, directory):
             raise ValueError(f"Scored trace changed for {case}")
         indexes, xyz, offsets, heading = sampled_receiver_poses(trace, geom, TURN_DEGREES, last)
         truth, packets, evidence = simulate(world, structure, geom, row, xyz, offsets,
-                                            max_interactions=manifest["settings"]["max_interactions"],
-                                            deterministic=manifest["settings"]["deterministic_ray_solver"])
+                                            max_interactions=settings["max_interactions"],
+                                            deterministic=settings["deterministic_ray_solver"],
+                                            consolidate_rays=revision == "v2")
         if len(indexes) != old_end["sample_count"] or truth != old_end["ap"]:
             raise ValueError(f"AP or sample membership changed for {case}")
         observations.append({
@@ -119,14 +129,16 @@ def replay(manifest_path, scene, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="stage", required=True)
-    commands.add_parser("freeze").add_argument("output", type=Path)
+    frozen = commands.add_parser("freeze")
+    frozen.add_argument("output", type=Path)
+    frozen.add_argument("--receiver-revision", choices=("v1", "v2"), default="v2")
     scene = commands.add_parser("scene")
     scene.add_argument("manifest", type=Path)
     scene.add_argument("scene")
     scene.add_argument("directory", type=Path)
     args = parser.parse_args()
     if args.stage == "freeze":
-        freeze(args.output)
+        freeze(args.output, args.receiver_revision)
     else:
         replay(args.manifest, args.scene, args.directory)
 
