@@ -112,7 +112,8 @@ def map_worker(wire):
                                 _camera_height=camera["height_m"], _min_depth=camera["depth_min_m"],
                                 _max_depth=camera["depth_max_m"], _camera_fov=fov, _fx=fx, _fy=fx)
         shape = (camera["height"], camera["width"])
-        rgb_placeholder = torch.zeros((1,1,1,3), dtype=torch.uint8)
+        rgb_placeholder = torch.zeros((1, 1, 1, 3), dtype=torch.uint8)
+        start_heading = torch.tensor([[0.]], dtype=torch.float32)
         for expected in range(episode["last"] + 1):
             step, raw, normalized, x, z, yaw = pickle.load(source)
             if step != expected:
@@ -120,7 +121,7 @@ def map_worker(wire):
             state._observations_cache = {}
             compass = torch.tensor([[yaw]], dtype=torch.float32)
             gps = torch.tensor([[-z,x]], dtype=torch.float32)
-            obs = {"rgb": rgb_placeholder, "gps": gps, "compass": compass,
+            obs = {"rgb": rgb_placeholder, "gps": gps, "compass": compass, "heading": start_heading,
                    "depth": torch.from_numpy(np.frombuffer(normalized, dtype=np.float32).copy().reshape(1,*shape,1))}
             # Invoke the frozen upstream path used by the original VLFM policy.
             HabitatMixin._cache_observations(state, obs)
