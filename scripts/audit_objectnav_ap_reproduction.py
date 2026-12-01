@@ -147,15 +147,21 @@ class StructuralRays:
         self.config = geometry["config"]
 
     def links(self, source, receiver):
+        ranges, groups = self.links_many([source], receiver)
+        return ranges[0], groups
+
+    def links_many(self, sources, receivers):
+        """Trace every source-to-receiver pair, in source-major order."""
         from run_objectnav_ap_radio import habitat_to_glb
         from run_rss_multiwall_pilot import merge_hits, mesh_hits
-        tx = habitat_to_glb([source], self.config["ap_height_above_floor_m"])
-        rx = habitat_to_glb(receiver, self.config["rx_height_above_floor_m"])
         cfg = self.config
-        hits, ranges = mesh_hits(self.scene, self.tags, np.broadcast_to(tx, rx.shape), rx,
-                                 cfg["ray_epsilon_m"], cfg["max_hits_per_ray"])
+        tx = habitat_to_glb(sources, cfg["ap_height_above_floor_m"])
+        rx = habitat_to_glb(receivers, cfg["rx_height_above_floor_m"])
+        hits, ranges = mesh_hits(self.scene, self.tags, np.repeat(tx, len(rx), axis=0),
+                                 np.tile(rx, (len(tx), 1)), cfg["ray_epsilon_m"],
+                                 cfg["max_hits_per_ray"])
         groups = [merge_hits(ray, cfg["merge_distance_m"]) for ray in hits]
-        return ranges, groups
+        return ranges.reshape(len(tx), len(rx)), groups
 
     def simulate(self, source, receiver):
         ranges, groups = self.links(source, receiver)
