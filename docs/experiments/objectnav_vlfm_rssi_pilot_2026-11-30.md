@@ -538,3 +538,17 @@ Sionna RT 2.2.0 在现有语义结构网格上模拟直达、一次镜面反射�
 最后检查点始终有结构遮挡的 7 条中只有 2 条返回坐标。CSI 两条误差分别为 0.31、4.22 m。至少一个测点直射线无遮挡的 13 条全部返回坐标，其中 CSI 有 6 条达标。任务 13 的第 50 步有 27 个可用包，26 个含反射。只用 CSI 偏 9.45 m，融合偏 0.42 m。该个例和总体融合排名一起保留。共 10 条在 25 与 50 步都给出坐标，同一批 CSI 中位误差是 1.66→1.66 m，6 条改善。不同步数的总表样本不同。综合来看，机载 CSI 提升了这批任务的定位精度，隔墙覆盖和长尾误差仍限制使用。准确位姿、已校准阵列和简化材质都是本次仿真假设。当前仅测 AP 水平坐标，实际设备精度及候选 RSSI 收益尚待验证。
 
 **复现。** 执行提交 `8f5b3a60b81207dc95957e4846c38ed1e132d8e1`，入口 `scripts/audit_objectnav_ap_receiver.py` 的 `freeze <manifest.json>`、`scene <manifest.json> <scene> <scene.json>` 和 `report <manifest.json> <batch-directory> <results.json>`。VLFM 固定 revision `584ed56008754fde7997d904983607def8328322`，推理资产收据 SHA-256 `a0a45fdb33b4ffbc982a8152934e97b47561c148e0fc2dbfa84b5e71dc8525a2`，配置 `configs/benchmark/objectnav_vlfm_apexnav_pilot.json` SHA-256 `1718faa869d63e2d579df916a76768b06a9e675014bd7e923d7bc383af86b81c`。服务器批次 `runtime/diagnostics/objectnav_ap_receiver_20261201/attempt02/`。清单 SHA-256 `a8d711b724685a9e1078c818b488a095b233fe5df7e447c04a46c543e60dcf41`，汇总 SHA-256 `014af0114795011a2e516b89486366babdafa07e705f3b5d34634e0272deb270`。本机单独复算 38 个检查点的坐标误差及分母。独立 `repeat02/` 的结果 SHA-256 `2d7fb2af7d5506f66964e3906a66b59a7ac4102abc36230b5e12ee5347c49ae5`。两次无线包计数、可定位状态和 2 m 达标判定逐条一致。两条任务的 5 个方法与检查点组合有微小差异，坐标偏差最大 0.2423 m，误差差值最大 0.2371 m。项目 94 项单元测试通过。HTML `runtime/reports/objectnav_ap_receiver_20261201/index.html` 留在本机，SHA-256 `250a132b27836efa094dbb21518af293cd49c2d62909caa386111ffad5638ae4`。Chrome 检查了全部 20 条任务、54 个可用切换视图及 6 个未到达视图和移动布局。
+
+## 20 条任务的完整轨迹 AP 定位复核
+
+2026-12-01，复核上一版的“最后可用”只到第 50 步或更早结束。保持同一批 20 条 NoSignal 轨迹、AP、机载四天线、Sionna 传播与定位配置，只将采样延长至原轨迹评分的真实结束步。15 条原轨迹超过 50 步，5 条在此前已结束。共 53 个不同检查点，保留原结果和报告。独立核对两批任务顺序和每条轨迹的共同位置前缀，逐点复算水平误差。完整轨迹批次共享同次仿真的历史前缀。由于射线重新计算，重新得到的早期数值有少量波动，但“第 50 步或提前结束”的报告可定位和 2 m 达标数在三种方法上都与原批一致。
+
+| 方法 | 真实结束时有坐标 | 误差 ≤ 2 m（全部 20 条） | 中位误差（有坐标） | 最大误差 |
+|---|---:|---:|---:|---:|
+| 只用 RSSI | 18/20 | 5/20 | 3.25 m | 20.29 m |
+| 只用 CSI | 18/20 | 12/20 | 1.04 m | 12.00 m |
+| CSI + RSSI | 18/20 | 11/20 | 1.23 m | 18.16 m |
+
+原 5 条无定位中，任务 01 和 11 分别在第 72、287 步结束，累计收到 16、31 个可用包，CSI 误差 0.90、0.05 m。任务 12 结束在第 169 步，收到 20 包，其中 18 包含反射，CSI 误差 12.00 m，融合误差 0.54 m。反射占比是该个例的观测记录，尚未做反射因果对照。任务 08 在 161 步全程 63 个采样点均有遮挡，仍为 0 包。任务 10 在第 13 步结束，只到访了一个采样格，为 0 包。完整轨迹的成绩来自同样的原始导航动作，改善并不意味着第 50 步的现场预测更准。
+
+**复现。** `scripts/audit_objectnav_ap_receiver.py freeze --full-trace <manifest.json>` 后按场景复用 `scene` 和 `report`。执行版本 `9c03519dc7011c0b9e1c552ee793505e4a5150b7`，沿用上节的配置、模型 revision、源码及模型收据。服务器批次 `runtime/diagnostics/objectnav_ap_receiver_full_20261201/attempt01/`，清单 SHA-256 `97ca71d38e8ced7726bd09115863571a11d3a319346b22258511ec6245b87aa3`，结果 SHA-256 `db998d866ae1b9879331f316df27ac2d7efcf579dc04fd6543fc2edf583b47a8`。独立 `repeat01/` 的坐标可用性和 2 m 达标判定逐条一致，个别误差最大差异 0.12 m。复跑结果 SHA-256 `7cbe2271da2abc35f375b4638b4f59c7f27d529680f64f13cb708eaef4fa838d`。94 项项目测试通过。本机 HTML `runtime/reports/objectnav_ap_receiver_full_20261201/index.html`，SHA-256 `a0f16e96ed3c5c16af04d9e118c3266fc51e06c4f3d375a54340a54b5f0da0d7`。Chrome 核对 20 条任务、54 个可用切换视图、6 个未到达视图及移动端，并检查原 5 条失败对照的跳转。

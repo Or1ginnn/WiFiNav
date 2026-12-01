@@ -322,3 +322,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-01，10 条轨迹的模拟 CSI 方位定位复用项目 `runtime/envs/sionna_rt_2_2_0_py311` 和既有 CPU 结构射线。两次对照逐字节一致，无 GPU、模型请求或导航服务启动。服务器产物位于 `runtime/diagnostics/objectnav_ap_csi_20261201/prefix_v2/`，交互报告留在本机。[结果和复现](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#基于模拟-csi-方位的-ap-定位)
 
 2026-12-01，复用 `runtime/envs/sionna_rt_2_2_0_py311`，用现有 LLVM 19 和系统 C++ 库运行 20 条机载 CSI 定位离线试验。四个场景在 CPU 并行，无 GPU、模型请求或新服务。首次预检出现脚本导入 Habitat 的依赖问题，移除误依赖后从独立目录运行。批次结果和复跑分别保存在 `runtime/diagnostics/objectnav_ap_receiver_20261201/attempt02/` 和 `repeat02/`，项目锁已释放，HTML 留在本机。[实验记录](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#20-条-vlfm-开发任务的机载-csi-定位)
+
+2026-12-01，20 条 AP 定位补算到真实结束步，在原 Sionna 环境用 CPU 并行完成，独立复跑可用性和 2 m 达标一致。产物 `runtime/diagnostics/objectnav_ap_receiver_full_20261201/`，项目锁已释放，HTML 留在本机。按用户要求，下次射线仿真有空闲卡时优先用 GPU，先用同一冻结样本核对 CPU/GPU 的观测覆盖和坐标误差。[完整轨迹复核](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#20-条任务的完整轨迹-ap-定位复核)
