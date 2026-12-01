@@ -23,7 +23,7 @@
 - 执行提交 `62b77070cc97ac3b8365af2976f722f36713fe86`，入口 `scripts/audit_objectnav_ap_random20.py <batch> freeze|scene|summarize`。服务器批次 `runtime/diagnostics/objectnav_ap_random20_20261201/`，CPU 和 GPU 结果分别保存在 `attempt01/` 和 `gpu01/`，含每场景日志、同包观测和逐检查点结果。
 - 清单 SHA-256 `f18d2045e8c15d9430303f5f56441dc6436e2ebd8118d20279d0f3603ab84527`。两份汇总 SHA-256 分别为 `c29529221eb167fe967a6749e8a692ea0a8d54dc11538841e5756abe7c94136a` 和 `ad09ecac7845f94379e87b35dfc973a18e2e82122e9ea9bf9c4f6cfcd039d74f`。
 - VLFM revision `584ed56008754fde7997d904983607def8328322`，模型收据 SHA-256 `a0a45fdb33b4ffbc982a8152934e97b47561c148e0fc2dbfa84b5e71dc8525a2`，执行配置 `configs/benchmark/objectnav_vlfm_apexnav_pilot.json` SHA-256 `1718faa869d63e2d579df916a76768b06a9e675014bd7e923d7bc383af86b81c`。源结果和网格校验值写入清单。
-- 交互 HTML 留在本机 `runtime/reports/objectnav_ap_random20_20261201/index.html`。Chrome 核对全部 20 条、57 个有效检查点、3 个未达到的检查点、7 个 Habitat 楼层底图、切换、筛选、结果跳转和移动布局。
+- 原版交互 HTML 已归档在本机 `runtime/reports/objectnav_ap_random20_20261201/index.v1.html`。Chrome 核对全部 20 条、57 个有效检查点、3 个未达到的检查点、7 个 Habitat 楼层底图、切换、筛选、结果跳转和移动布局。
 
 ## 三条 CSI 大误差诊断
 
@@ -40,3 +40,9 @@
 三条的估计均曾通过最少包数和位移跨度门槛。当前的已定位状态表示算法返回了一个坐标，尚无可靠度校验。应先复核异常强反射和近重合路径，再以不使用射线真值的观测筛选、方向一致性或低置信弃答做开发对照。去反射误差只用于定位问题来源。
 
 复验使用代码版本 `5602516eea6712e0c7b1f840a4913edcfaf33eb6` 以及本批原清单、模型 revision 和无线设置。服务器入口 `runtime/diagnostics/objectnav_ap_random20_20261201/outlier_replay_v4.py`，SHA-256 `a194b4a6854a9cfccf862e19ba141d3e64317a83e0cc8fbfe912f869bbd3f035`。完整证据位于同目录 `outlier04/results.json` 及逐任务子目录，汇总 SHA-256 `40ccd9e798c40f9a5f638d1945c1df299cd63c771e3a21ee45111ee2d41e63dd`。
+
+## 本机交互报告更新
+
+2026-12-02，原入口 `runtime/reports/objectnav_ap_random20_20261201/index.html` 更新为同批 20 条的 v1/v2 对照。保留原报告的第 25 步、第 50 步和真实结束步。地图支持 v1、v2 和两版叠加，分别展示实际输出的坐标。结束时 v2 返回 15 条，另 5 条可按低置信筛出。第 09 条单独展示三个补测站位、2.69 m 移动量和 0.37 m 补测确认。补测结果单列，v2 原检查点仍标作低置信。报告页的 5 条补测详情属于独立 8 条补测试验与本批的交集。[修复与补测记录](objectnav_receiver_v2_2026-12-01.md)
+
+新版 HTML SHA-256 `b43c9cb4658cead286048ae0e1be1a9243a47bbc85956b4aed2f4d3fbab4340b`，旧版 SHA-256 `57e07d2fdaa546093b38142ca080125a3bbd5d6a5ddd0b7dfc35b34c128c44d1`。本机生成入口为报告目录中的 `build_v2.py`。Chrome 验证 20 项任务、57 个有效检查点、5 条最终暂缓、7 个地图、任务筛选、地图叠加和第 09 条补测标记。桌面和移动尺寸均无脚本异常。HTML 和生成资产保存在本机。
