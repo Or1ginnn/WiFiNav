@@ -41,6 +41,23 @@ def grid_estimate(positions, rssi, bounds, floor_y, params, radio, previous):
             errors.extend(np.mean((predicted - rssi) ** 2, axis=1))
         return np.asarray(errors)
 
+    winner, residual, grid = search_grid(bounds, squared_residuals)
+    before_rmse = None
+    if previous is not None:
+        before_error = squared_residuals(np.asarray([previous]))[0]
+        before_rmse = math.sqrt(before_error)
+        if before_error <= residual:
+            winner, residual = np.asarray(previous), before_error
+    if not np.isfinite(residual):
+        raise ValueError("Nonfinite RSSI error during grid search")
+    return winner.tolist(), {
+        "status": "estimated", "before_rssi_rmse_db": before_rmse,
+        "after_rssi_rmse_db": math.sqrt(residual), **grid,
+    }
+
+
+def search_grid(bounds, squared_residuals):
+    """Score a coarse grid, then refine spatially distinct promising regions."""
     axes = [np.linspace(lo, hi, math.ceil((hi - lo) / COARSE_STEP_M) + 1)
             for lo, hi in zip(*bounds)]
     coarse = np.stack(np.meshgrid(*axes), axis=-1).reshape(-1, 2)
@@ -61,19 +78,8 @@ def grid_estimate(positions, rssi, bounds, floor_y, params, radio, previous):
     residuals = np.concatenate((coarse_errors, squared_residuals(fine)))
     best = int(np.argmin(residuals))
     winner, residual = candidates[best], residuals[best]
-    before_rmse = None
-    if previous is not None:
-        before_error = squared_residuals(np.asarray([previous]))[0]
-        before_rmse = math.sqrt(before_error)
-        if before_error <= residual:
-            winner, residual = np.asarray(previous), before_error
-    if not np.isfinite(residual):
-        raise ValueError("Nonfinite RSSI error during grid search")
-    return winner.tolist(), {
-        "status": "estimated", "before_rssi_rmse_db": before_rmse,
-        "after_rssi_rmse_db": math.sqrt(residual), "coarse_points": len(coarse),
-        "fine_points": len(fine), "refinement_centers_xz": np.asarray(centers).tolist(),
-    }
+    return winner, residual, {"coarse_points": len(coarse), "fine_points": len(fine),
+                               "refinement_centers_xz": np.asarray(centers).tolist()}
 
 
 def compare_case(archived, trace, geometry, radio, params):
