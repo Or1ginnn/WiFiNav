@@ -141,7 +141,9 @@ def map_worker(wire):
                 if queries is None:
                     continue
                 view = snapshot(mapper, seen, episode["start_xz"], episode["heading"])
-                result = {"predictions": predict_frontier_rssi(list(history.values()), queries, ObservedMap(view)),
+                forecasts = predict_frontier_rssi(list(history.values()), queries, ObservedMap(view),
+                                                  include_support=episode.get("include_support", False))
+                result = {"predictions": forecasts,
                           "observed_cells": len(history)}
             elif step in STEPS:
                 result = snapshot(mapper, seen, episode["start_xz"], episode["heading"])

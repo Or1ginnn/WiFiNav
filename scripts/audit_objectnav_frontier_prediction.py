@@ -140,7 +140,8 @@ def prepare(scene, output):
                    "pointnav_sha256": manifest["pointnav_sha256"], "tasks": tasks})
 
 
-def replay(dataset, output, gpu):
+def replay(dataset, output, gpu, *, inspection=None):
+    """Replay one prepared scene or a hash-verified archived task and decision."""
     import habitat_sim
     import quaternion
 
@@ -151,8 +152,16 @@ def replay(dataset, output, gpu):
     if habitat_sim.__version__ != "0.3.0":
         raise ValueError("Expected Habitat-Sim 0.3.0")
     prepared = json.loads(dataset.read_bytes())
-    if prepared["archive_sha256"] != SCENES[prepared["scene"]] or prepared["execution_commit"] != commit():
+    source_commit = commit() if inspection is None else inspection["execution_commit"]
+    if prepared["archive_sha256"] != SCENES[prepared["scene"]] or prepared["execution_commit"] != source_commit:
         raise ValueError("Prepared cohort and code are incompatible")
+    input_tasks = prepared["tasks"]
+    if inspection is not None:
+        if digest(dataset) != inspection["dataset_sha256"]:
+            raise ValueError("Inspection requires a frozen scene input")
+        task, = [t for t in input_tasks if t["case"] == inspection["case"]]
+        decision, = [d for d in task["decisions"] if d["step"] == inspection["step"]]
+        input_tasks = [{**task, "decisions": [decision]}]
     manifest, baseline, profile = frozen_inputs()
     _, _, scenes = development_inputs()
     camera = profile["camera"]
@@ -161,7 +170,7 @@ def replay(dataset, output, gpu):
     worker_args = [os.environ["WIFINAV_VLFM_PYTHON"], str(ROOT / "scripts/audit_objectnav_vlfm_maps.py"), "worker"]
     result_tasks = []
     with subprocess.Popen(worker_args, stdout=subprocess.PIPE, stdin=subprocess.PIPE, env=env) as worker:
-        for record in prepared["tasks"]:
+        for record in input_tasks:
             key = record["case"]
             decisions = {r["step"]: r for r in record["decisions"]}
             report = {k: record[k] for k in ("case", "scene", "floor", "category", "source_row")}
@@ -175,7 +184,8 @@ def replay(dataset, output, gpu):
                     initial = sim.get_agent(0).get_state()
                     heading = float(quaternion.as_rotation_vector(initial.rotation)[1])
                     pickle.dump({"last": last, "camera": camera, "heading": heading,
-                                 "start_xz": initial.position[[0, 2]].tolist(), "frontier": True},
+                                 "start_xz": initial.position[[0, 2]].tolist(), "frontier": True,
+                                 "include_support": inspection is not None},
                                 worker.stdin, protocol=4)
                     observations = sim.get_sensor_observations()
                     for step in range(last + 1):
