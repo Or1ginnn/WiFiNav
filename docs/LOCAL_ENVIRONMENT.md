@@ -326,3 +326,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-01，20 条 AP 定位补算到真实结束步，在原 Sionna 环境用 CPU 并行完成，独立复跑可用性和 2 m 达标一致。产物 `runtime/diagnostics/objectnav_ap_receiver_full_20261201/`，项目锁已释放，HTML 留在本机。按用户要求，下次射线仿真有空闲卡时优先用 GPU，先用同一冻结样本核对 CPU/GPU 的观测覆盖和坐标误差。[完整轨迹复核](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#20-条任务的完整轨迹-ap-定位复核)
 
 2026-12-01，空闲物理 GPU 1 和 CPU 分别复核两条无定位轨迹。GPU 诊断在导入 Sionna 前选择 CUDA 后端，避免 CPU 材料类在 GPU 后端复用。未升级依赖。GPU 诊断退出后显存回到 18 MiB，产物在 `runtime/diagnostics/objectnav_ap_receiver_missing_20261201/`。[逐点复核](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#两条完整轨迹无定位的逐点复核)
+
+2026-12-01，任务 08 多次穿透诊断首批使用 CPU，物理 GPU 2 空闲后按用户指定对照五档传播深度。GPU 2 结束后显存 15 MiB，沿用项目 Sionna 环境和锁。[诊断记录](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#任务-08-的多次穿透对照)
