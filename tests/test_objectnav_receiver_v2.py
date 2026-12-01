@@ -6,7 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from audit_objectnav_ap_receiver import FREQUENCIES, WAVELENGTH
-from objectnav_receiver_v2 import localize, unique_rays
+from objectnav_receiver_v2 import APTrack, localize, unique_rays
 
 
 class ReceiverTests(unittest.TestCase):
@@ -38,3 +38,48 @@ class ReceiverTests(unittest.TestCase):
         estimate, receipt = localize(position, points, [packets[0]] * len(packets), bounds)
         self.assertIsNone(estimate)
         self.assertEqual(receipt["status"], "low_confidence")
+
+
+    def test_requires_new_support_then_preserves_high_confidence(self):
+        track = APTrack()
+        point_a = (1., 2.)
+        weak = {"status": "low_confidence", "views": 7}
+        first = {"status": "estimated", "views": 8, "support": 5, "score_gap": .20}
+        second = {**first, "views": 9, "support": 6, "score_gap": .25}
+        self.assertIsNone(track.update(20, None, weak)["point_xz"])
+        self.assertIsNone(track.update(21, point_a, first)["point_xz"])
+        self.assertIsNone(track.update(22, point_a, first)["point_xz"])
+        result = track.update(24, point_a, second)
+        self.assertEqual((result["status"], result["source_step"]), ("confirmed", 24))
+        result = track.update(28, None, {**weak, "views": 10})
+        self.assertEqual((result["status"], result["point_xz"], result["age_steps"]), ("retained", point_a, 4))
+
+    def test_replaces_only_with_a_stronger_confirmed_position(self):
+        track = APTrack()
+        point_a, point_b = (1., 2.), (7., 8.)
+        def estimate(views, support, gap):
+            return {"status": "estimated", "views": views, "support": support, "score_gap": gap}
+
+        track.update(7, point_a, estimate(5, 4, .23))
+        track.update(9, point_a, estimate(6, 5, .27))
+        self.assertEqual(track.update(10, point_b, estimate(7, 5, .28))["point_xz"], point_a)
+        self.assertEqual(track.update(11, point_b, estimate(8, 6, .20))["point_xz"], point_a)
+        result = track.update(12, point_b, estimate(9, 7, .30))
+        self.assertEqual((result["point_xz"], result["source_step"]), (point_b, 12))
+        with self.assertRaises(ValueError):
+            track.update(12, point_a, estimate(10, 8, .40))
+
+    def test_one_isolated_fit_cannot_become_a_cached_position(self):
+        track = APTrack()
+        measurement = {"status": "estimated", "views": 5, "support": 4, "score_gap": .30}
+        track.update(11, (1., 1.), measurement)
+        self.assertIsNone(track.update(13, None, {"status": "low_confidence", "views": 6})["point_xz"])
+        self.assertIsNone(track.update(15, (1., 1.), {**measurement, "views": 7, "support": 5})["point_xz"])
+
+
+    def test_borderline_agreement_is_too_weak_to_cache(self):
+        track = APTrack()
+        borderline = {"status": "estimated", "views": 8, "support": 7, "score_gap": .065}
+        track.update(20, (1., 2.), borderline)
+        result = track.update(21, (1., 2.), {**borderline, "views": 9, "support": 8})
+        self.assertIsNone(result["point_xz"])

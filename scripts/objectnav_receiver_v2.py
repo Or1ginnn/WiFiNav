@@ -75,3 +75,47 @@ def localize(positions, offsets, packets, bounds):
         "score_gap": gap if math.isfinite(gap) else None,
         "proposal_xz": [float(proposal[0]), float(-proposal[1])],
     }
+
+
+class APTrack:
+    """Preserve a confirmed position for one fixed transmitter in one episode."""
+
+    AGREEMENT_M = .50
+    # A retained coordinate needs a stronger margin or broader support than
+    # a one-prefix fit. Normalize to twice the one-fit margin at six supports.
+    MIN_CONFIRMATION_SCORE = 2 * MIN_SCORE_GAP * math.sqrt(6)
+
+    def __init__(self):
+        self._best = None
+        self._previous_fit = None
+        self._last_step = -1
+        self._views = 0
+
+    def update(self, step, point_xz, evidence):
+        """Apply one cumulative-prefix fit and expose its accepted position's age."""
+        views = evidence["views"]
+        if step <= self._last_step or views < self._views:
+            raise ValueError("AP tracking requires chronological cumulative observations")
+        self._last_step = step
+        if views > self._views:
+            self._views = views
+            candidate = None
+            if evidence["status"] == "estimated" and point_xz is not None:
+                candidate = {"point_xz": tuple(point_xz), "source_step": step, "source_views": views,
+                             "source_support": evidence["support"], "source_score_gap": evidence["score_gap"],
+                             "source_strength": evidence["score_gap"] * math.sqrt(evidence["support"])}
+            previous = self._previous_fit
+            if (candidate is not None and previous is not None
+                    and candidate["source_strength"] >= self.MIN_CONFIRMATION_SCORE
+                    and candidate["source_support"] > previous["source_support"]
+                    and math.dist(candidate["point_xz"], previous["point_xz"]) <= self.AGREEMENT_M
+                    and (self._best is None
+                         or (candidate["source_strength"] > self._best["source_strength"]
+                             and candidate["source_support"] >= self._best["source_support"]))):
+                self._best = candidate
+            self._previous_fit = candidate
+
+        if self._best is None:
+            return {"point_xz": None, "source_step": None, "status": "awaiting_confirmation"}
+        return {**self._best, "status": "confirmed" if self._best["source_step"] == step else "retained",
+                "age_steps": step - self._best["source_step"]}
