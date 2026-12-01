@@ -219,9 +219,13 @@ def evaluate(world, structure, row, trajectory, full_trace):
     trace = trajectory["trace"]
     episode_end = trajectory["navigation"]["scored_actions"]
     last = episode_end if full_trace else min(CHECKPOINTS[-1], episode_end)
-    steps = sorted(set((last, *(i for i in CHECKPOINTS if i <= last))))
     indexes, xyz, offsets = receiver_poses(trace, geometry, TURN_DEGREES, last)
     truth, packets, evidence = simulate(world, structure, geometry, row, xyz, offsets)
+    return evaluate_packets(row, trace, episode_end, last, indexes, xyz, offsets, truth, packets, evidence)
+
+
+def evaluate_packets(row, trace, episode_end, last, indexes, xyz, offsets, truth, packets, evidence):
+    steps = sorted(set((last, *(i for i in CHECKPOINTS if i <= last))))
     results = {}
     for step in steps:
         use = int(np.searchsorted(indexes, step, side="right"))
