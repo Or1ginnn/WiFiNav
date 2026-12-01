@@ -304,3 +304,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-11-30，复用 Habitat-Sim 0.3.0、已有 NumPy/SciPy 与 CPU 多墙射线环境，对四场景的 24 条冻结原版轨迹逐决策复算历史 RSSI 与候选路线标签。四个 CPU 进程并行，无 GPU 或模型请求。产物 `runtime/diagnostics/objectnav_vlfm_rssi_prediction_20261130/`。[定位与信号预测诊断](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#历史读数与反推-ap-对照)
 
 2026-12-01，在现有 Habitat-Sim 0.3.0、SciPy 1.13.1 与 CPU 多墙射线环境中验证 FLog 位置拟合。两次独立运行各并行四个场景，逐场景结果和汇总逐字节一致。产物位于 `runtime/diagnostics/objectnav_ap_location_20261201/`。 [精度报告](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#ap-定位精度验证)
+
+2026-12-01，两种 AP 定位方法使用既有 `runtime/envs/sionna_rt_2_2_0_py311`、SciPy 1.17.1、NumPy 2.4.6，在 CPU 上复用原 Habitat 0.3.0 轨迹、导航网格和三维语义墙面。首次启动命中 Conda 旧版 C++ 库，按此前做法对单次进程设置 `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6` 后完成，原失败日志保留。两次成功结果哈希一致。本批无 GPU 与模型请求。服务器产物 `runtime/diagnostics/objectnav_ap_reproduction_20261201/`，审阅 HTML 置于本机项目 `runtime/reports/objectnav_ap_reproduction_20261201/index.html`。[复现验收](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#遮挡下两种-ap-定位方法的十条复现)

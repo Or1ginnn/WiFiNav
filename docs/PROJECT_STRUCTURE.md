@@ -42,6 +42,7 @@ WIFI+Nav/
 │   ├── run_objectnav_vlfm_rssi_holdout.py      # 独立开发集 24 对 VLFM 路线信号验证
 │   ├── run_objectnav_vlfm_rssi_prediction.py   # 历史 RSSI 与反推 AP 的离线比较
 │   ├── audit_objectnav_ap_location.py         # 冻结轨迹前缀的 AP 定位精度比较
+│   ├── audit_objectnav_ap_reproduction.py     # 10 条遮挡场景 AP 定位复现、校准和评分
 │   ├── objectnav_vlfm_baseline.py              # 隔离 VLFM 原版策略、映射 RGB-D 观测与离散动作
 │   ├── audit_objectnav_dev_failures.py          # Habitat 重放核查越层和无效 STOP
 │   ├── objectnav_progress_baseline.py          # 开发用卡住恢复与提前停车对照
