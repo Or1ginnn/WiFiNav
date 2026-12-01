@@ -552,3 +552,9 @@ Sionna RT 2.2.0 在现有语义结构网格上模拟直达、一次镜面反射�
 原 5 条无定位中，任务 01 和 11 分别在第 72、287 步结束，累计收到 16、31 个可用包，CSI 误差 0.90、0.05 m。任务 12 结束在第 169 步，收到 20 包，其中 18 包含反射，CSI 误差 12.00 m，融合误差 0.54 m。反射占比是该个例的观测记录，尚未做反射因果对照。任务 08 在 161 步全程 63 个采样点均有遮挡，仍为 0 包。任务 10 在第 13 步结束，只到访了一个采样格，为 0 包。完整轨迹的成绩来自同样的原始导航动作，改善并不意味着第 50 步的现场预测更准。
 
 **复现。** `scripts/audit_objectnav_ap_receiver.py freeze --full-trace <manifest.json>` 后按场景复用 `scene` 和 `report`。执行版本 `9c03519dc7011c0b9e1c552ee793505e4a5150b7`，沿用上节的配置、模型 revision、源码及模型收据。服务器批次 `runtime/diagnostics/objectnav_ap_receiver_full_20261201/attempt01/`，清单 SHA-256 `97ca71d38e8ced7726bd09115863571a11d3a319346b22258511ec6245b87aa3`，结果 SHA-256 `db998d866ae1b9879331f316df27ac2d7efcf579dc04fd6543fc2edf583b47a8`。独立 `repeat01/` 的坐标可用性和 2 m 达标判定逐条一致，个别误差最大差异 0.12 m。复跑结果 SHA-256 `7cbe2271da2abc35f375b4638b4f59c7f27d529680f64f13cb708eaef4fa838d`。94 项项目测试通过。本机 HTML `runtime/reports/objectnav_ap_receiver_full_20261201/index.html`，SHA-256 `a0f16e96ed3c5c16af04d9e118c3266fc51e06c4f3d375a54340a54b5f0da0d7`。Chrome 核对 20 条任务、54 个可用切换视图、6 个未到达视图及移动端，并检查原 5 条失败对照的跳转。
+
+### 两条完整轨迹无定位的逐点复核
+
+任务 08 `U3oQjwTuMX8.25241` 走了 17.12 m，在第 161 步无效 STOP。63 个采样位置的直射线都穿过 2 至 5 组结构交点。任务 10 `U3oQjwTuMX8.34734` 原地左转 12 次后在第 13 步无效 STOP，移动 0 m，只记录起点，起点直射线有 2 组结构交点。两条都与同一个冻结 AP 对照。保留原 1 次交互的传播配置，逐点输出求解器返回的有效路径数量与接收门槛前的信号功率。64 个采样位置均没有有效传播路径，也没有可比较的 dBm 读数。当前结果中放宽 −84 dBm 门槛不会恢复这两个任务的 CSI。更深的反射、穿透和绕射的效果未在这次诊断测量。
+
+复核执行时项目 HEAD `2b31ed9ee67f2f4f3f6292f29d91c79fbf17cc01`，复用上节清单和模型收据。产物在 `runtime/diagnostics/objectnav_ap_receiver_missing_20261201/`。CPU `cpu/result.json` SHA-256 `dc876f789066e986fd4aeadb6f4caf8fbe1a2bc4af3c844acc4d5e6868706bc6`，GPU 1 `gpu02/result.json` SHA-256 `60d00d4c18b0219dba8cccbee48af3c12ab0acefadc5de9e1643d3a4b299bb3f`。除后端名称外两份结果完全一致。首个 GPU 尝试遇到几何辅助脚本在导入时固定 CPU 后端，第二次由独立诊断入口在导入前选 CUDA，未修改原算法或共享依赖。

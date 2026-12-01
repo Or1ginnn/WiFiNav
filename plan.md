@@ -261,3 +261,4 @@ $\mathcal{P}_G(s,v^*)$ 是图上连接固定起终点的全部可行路径。阈
 - 2026-12-01，核对 LocAP、WAIS、P²SLAM 等固定 AP 定位工作，记录 AP 误差、实机数据、机载硬件与直达条件。未启动新实验。[固定 AP 的 CSI 定位调研](docs/references/objectnav_frontier_rssi_online_review_2026-12-01.md#用-csi-定位未知的固定-ap)
 - 2026-12-01，完成机载 CSI 的 20 条固定开发任务及 38 个定位检查点。按真实 AP 水平误差离线计分，独立复跑达标判断一致，个别误差最多变动 0.24 m。20 条本机交互报告验收通过。[实验记录](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#20-条-vlfm-开发任务的机载-csi-定位)
 - 2026-12-01，补算 20 条任务到真实结束步并独立复跑，53 个检查点的可定位与 2 m 判定一致。完整轨迹 HTML 可直接跳到原 5 条无定位任务。[完整轨迹复核](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#20-条任务的完整轨迹-ap-定位复核)
+- 2026-12-01，CPU 与空闲 GPU 1 逐点核对任务 08、10 的无定位原因。08 实走 17.12 m，10 原地转 12 次后无效 STOP。64 个采样点均无仿真有效传播路径，两个后端的证据一致。[逐点复核](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#两条完整轨迹无定位的逐点复核)
