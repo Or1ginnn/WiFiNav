@@ -51,6 +51,7 @@
 | 冷启动候选 RSSI 方法已调研 | 当前输入可复用 Miyagusuku 的路损模型加 GP 做任意候选坐标预测，也可适配 Parasuraman 的无地图轨迹滤波。逐步几何射线工作需要发射端参数，CSI 定位目前缺输入。本轮只完成调研，尚未开始新实验。[从空图开始的 RSSI 预测调研](docs/references/objectnav_frontier_rssi_online_review_2026-12-01.md) |
 | 候选 RSSI 的 GP 对照已完成 | 同批 5,522 条开发候选中，近邻、普通 GP 和 WGPPL 适配版的 MAE 为 7.77、7.02、7.35 dB，弱信号漏判分别 952、997、926 / 1,411。WGPPL 约半数使用普通 GP 回退，场景表现有升有降。固定 42 个点上，第 50 与 100 步 WGPPL 的 MAE 为 4.82 与 6.52 dB。本轮未接选路。[普通 GP 与 WGPPL 验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#固定候选的-gp-与-wgppl-对照) |
 | 模拟 CSI 定位 AP 已试验 | 固定原 10 条 VLFM 开发轨迹。第 50 步只用 RSSI 与带噪直达 CSI 的中位误差为 8.23、0.20 m。遮挡时关闭直达，只有 4/8 有定位，该 4 条的 RSSI 与 CSI 中位误差为 0.17、0.19 m。直线案例有左右歧义，转向后恢复。本轮未仿真反射或接入选路。[CSI 方位定位验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#基于模拟-csi-方位的-ap-定位) |
+| 固定 AP 的 CSI 定位文献已核对 | LocAP 有直接的 AP 坐标实测，WAIS/WiROS 有机载方向与未知 AP 地标的开源实现，P²SLAM 可作双端条件对照。优先复用方位交会与观测筛选，当前 HM3D 的隔墙和反射定位仍待验证。[固定 AP 的 CSI 定位调研](docs/references/objectnav_frontier_rssi_online_review_2026-12-01.md#用-csi-定位未知的固定-ap) |
 
 首版以信号覆盖作为环境和评分变量，仿真中的模型服务全程可用。请求掉线、恢复、本地识别和通信感知导航器属于历史讨论，保存在 [范围收紧前的计划](https://github.com/Or1ginnn/WiFiNav/blob/e2615326f4f826d2826283542d5b799bfde0d029/plan.md)。
 
@@ -255,3 +256,4 @@ $\mathcal{P}_G(s,v^*)$ 是图上连接固定起终点的全部可行路径。阈
 - 2026-12-01，完成从空图开始的候选 RSSI 文献调研，核对可复用开源点预测、无地图轨迹预测、在线几何传播和 CSI 定位的输入边界。[从空图开始的 RSSI 预测调研](docs/references/objectnav_frontier_rssi_online_review_2026-12-01.md)
 - 2026-12-01，完成 5,522 条候选的 GP 对照及 42 个固定候选的 25/50/100 步配对，CPU 两次逐字节一致，本机 HTML 通过筛选和移动布局核对。[普通 GP 与 WGPPL 验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#固定候选的-gp-与-wgppl-对照)
 - 2026-12-01，完成 Dijkstra 方位估计的原十条轨迹适配。第 25、50 步共 18 个检查点校验共用历史 CSI，带噪直达、遮挡观测缺失及 RSSI 融合对照复跑一致。[CSI 方位定位验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#基于模拟-csi-方位的-ap-定位)
+- 2026-12-01，核对 LocAP、WAIS、P²SLAM 等固定 AP 定位工作，记录 AP 误差、实机数据、机载硬件与直达条件。未启动新实验。[固定 AP 的 CSI 定位调研](docs/references/objectnav_frontier_rssi_online_review_2026-12-01.md#用-csi-定位未知的固定-ap)
