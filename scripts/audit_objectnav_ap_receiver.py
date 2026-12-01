@@ -63,9 +63,8 @@ def freeze(out, full_trace=False):
 def make_scene(geometry, scratch):
     import mitsuba as mi
     import trimesh
-    from sionna.rt import ITURadioMaterial, PlanarArray, Scene
-
     structure = StructuralRays(geometry)
+    from sionna.rt import ITURadioMaterial, PlanarArray, Scene
     params = mi.traverse(structure.scene.shapes()[0])
     vertices = np.asarray(params["vertex_positions"]).reshape(-1, 3)
     faces = np.asarray(params["faces"]).reshape(-1, 3)
@@ -81,6 +80,10 @@ def make_scene(geometry, scratch):
 
 
 def receiver_poses(trace, geom, turn_deg, last):
+    return sampled_receiver_poses(trace, geom, turn_deg, last)[:3]
+
+
+def sampled_receiver_poses(trace, geom, turn_deg, last):
     xyz = np.asarray(trace["positions"][:last+1])
     # Keep the first pose in each receiver grid cell using only the prefix.
     _, indexes = np.unique(np.floor(xyz[:, [0, 2]]/.25), axis=0, return_index=True)
@@ -96,10 +99,10 @@ def receiver_poses(trace, geom, turn_deg, last):
     sides = np.asarray([[-1, -1], [-1, 1], [1, -1], [1, 1]])
     offsets = (exchange[:, None, :] * sides[None, :, :1]
                + orthogonal[:, None, :] * sides[None, :, 1:]) * WAVELENGTH / 4
-    return indexes, xyz[indexes], offsets
+    return indexes, xyz[indexes], offsets, heading
 
 
-def simulate(world, structure, geometry, row, positions, offsets):
+def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1):
     """The complete scene and AP are used only to generate the observation and evaluation strata."""
     from sionna.rt import PathSolver, Receiver, Transmitter
     from sionna.rt.constants import InteractionType
@@ -114,13 +117,13 @@ def simulate(world, structure, geometry, row, positions, offsets):
     world.add(Transmitter(name="transmitter", position=tx.tolist(), power_dbm=TX_DBM))
     for idx, p in enumerate(rx):
         world.add(Receiver(name=f"rx-{idx}", position=p.tolist()))
-    paths = PathSolver()(world, max_depth=1, max_num_paths_per_src=RAY_SAMPLES,
+    paths = PathSolver()(world, max_depth=max_interactions, max_num_paths_per_src=RAY_SAMPLES,
                          samples_per_src=RAY_SAMPLES, los=True, specular_reflection=True,
                          refraction=True, diffuse_reflection=False, seed=86)
     a_real, a_imag = paths.a
     gains = np.asarray(a_real)[:, 0, 0, 0, :] + 1j * np.asarray(a_imag)[:, 0, 0, 0, :]
     valid = np.asarray(paths.valid)[:, 0, :]
-    interactions = np.asarray(paths.interactions)[0, :, 0, :] if valid.size else np.zeros(valid.shape, dtype=int)
+    interactions = np.asarray(paths.interactions)[:, :, 0, :] if valid.size else np.zeros((0, *valid.shape), dtype=int)
     delays = np.asarray(paths.tau)[:, 0, :]
     theta, phi = [np.asarray(p)[:, 0, :] for p in (paths.theta_r, paths.phi_r)]
     packets, evidence = [], []
@@ -145,8 +148,9 @@ def simulate(world, structure, geometry, row, positions, offsets):
         # RSSI is derived from the same noisy packet that the CSI estimator receives.
         packets.append((TX_DBM + 10*math.log10(float(np.mean(np.abs(measured)**2))), measured) if available else None)
         evidence.append({"blocked": bool(crossings[i]), "paths": int(kept.sum()), "available": available,
-                         "reflection": bool(np.any(interactions[i, kept] & InteractionType.SPECULAR)),
-                         "refraction": bool(np.any(interactions[i, kept] & InteractionType.REFRACTION))})
+                         "clean_dbm": dbm,
+                         "reflection": bool(np.any(interactions[:, i, kept] & InteractionType.SPECULAR)),
+                         "refraction": bool(np.any(interactions[:, i, kept] & InteractionType.REFRACTION))})
     for idx in range(len(rx)):
         world.remove(f"rx-{idx}")
     world.remove("transmitter")

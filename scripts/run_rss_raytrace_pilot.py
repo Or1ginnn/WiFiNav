@@ -5,6 +5,7 @@ from importlib.metadata import version
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -15,7 +16,7 @@ import mitsuba as mi
 import numpy as np
 import trimesh
 
-mi.set_variant("llvm_ad_mono_polarized")
+mi.set_variant(os.environ.get("WIFINAV_RAY_VARIANT", "llvm_ad_mono_polarized"))
 from sionna.rt import ITURadioMaterial, PlanarArray, RadioMapSolver, Scene, Transmitter
 
 ROOT = Path(__file__).resolve().parents[1]
