@@ -316,3 +316,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-01，候选点信号预测在四张空闲卡上用 Habitat 0.3.0 回放 3,289 帧原动作，冻结 VLFM 建图和 RSSI 加权在 CPU 上执行。预测与评分阶段无新模型请求。服务器保留 `runtime/diagnostics/objectnav_frontier_rssi_compare_20261201/` 及源哈希，本机保留同名 HTML 报告。四张卡均已回到 15 MiB、0% 利用率，项目锁已释放。[逐点预测验收](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#固定候选的-frontier-rssi-预测实测)
 
 2026-12-01，候选点误判诊断复用原批次和 CPU 语义射线环境。物理 GPU 3 用于第 422 步案例的 423 帧深度回放，已回到 15 MiB、0% 利用率。项目锁已释放，无模型推理请求。服务器诊断结果位于 `runtime/diagnostics/objectnav_frontier_rssi_errors_20261201/attempt02/`。[误判诊断](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#候选点弱信号误判诊断)
+
+2026-12-01，普通 GP 与 WGPPL 在既有 Habitat 0.3.0 环境中用 Python 3.9.23、NumPy 1.26.4、SciPy 1.13.1 完成两次独立 CPU 预测，复用原样本及轨迹，未启动 Habitat 渲染、占用 GPU 或发送模型请求。产物 `runtime/diagnostics/objectnav_frontier_gp_20261201/`，逐点 HTML 留在本机同名报告目录。[结果和复现](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#固定候选的-gp-与-wgppl-对照)
