@@ -33,7 +33,7 @@ def frozen_geometry(key, entry):
     return verified_json(SOURCE / key / "geometry.json", entry["geometry_sha256"])
 
 
-def freeze(out):
+def freeze(out, full_trace=False):
     source = verified_json(SOURCE / "manifest.json", PINS["manifest.json"])
     previous = verified_json(PRIOR / "manifest.json", MANIFEST_SHA)
     previous_keys = {row["case"] for row in previous["cases"]}
@@ -56,7 +56,8 @@ def freeze(out):
                 "cases": rows, "settings": {"frequency_hz": FREQUENCY, "bandwidth_hz": 80e6,
                 "tx_dbm": TX_DBM, "noise_dbm": RX_NOISE_DBM, "min_snr_db": MIN_SNR_DB, "rays": RAY_SAMPLES,
                 "max_interactions": 1, "checkpoints": CHECKPOINTS, "receiver_antennas": 4,
-                "ap_height_assumption_m": 1., "turn_degrees": TURN_DEGREES, "min_span_m": MIN_SPAN_M}})
+                "ap_height_assumption_m": 1., "turn_degrees": TURN_DEGREES, "min_span_m": MIN_SPAN_M,
+                             "full_trace": full_trace}})
 
 
 def make_scene(geometry, scratch):
@@ -208,10 +209,11 @@ def estimate(positions, offsets, packets, bounds):
     return estimates, fit_status
 
 
-def evaluate(world, structure, row, trajectory):
+def evaluate(world, structure, row, trajectory, full_trace):
     geometry = frozen_geometry(row["case"], row)
     trace = trajectory["trace"]
-    last = min(CHECKPOINTS[-1], trajectory["navigation"]["scored_actions"])
+    episode_end = trajectory["navigation"]["scored_actions"]
+    last = episode_end if full_trace else min(CHECKPOINTS[-1], episode_end)
     steps = sorted(set((last, *(i for i in CHECKPOINTS if i <= last))))
     indexes, xyz, offsets = receiver_poses(trace, geometry, TURN_DEGREES, last)
     truth, packets, evidence = simulate(world, structure, geometry, row, xyz, offsets)
@@ -233,7 +235,7 @@ def evaluate(world, structure, row, trajectory):
                               "estimates": estimate_xz, "ap": truth,
                               "errors_m": {m: None if p is None else math.dist(truth, p) for m, p in estimate_xz.items()}}
     return {"case": row["case"], "scene": row["scene"], "floor": row["floor"], "category": row["category"],
-            "checkpoints": results, "final_step": last}
+            "checkpoints": results, "final_step": last, "episode_end_step": episode_end}
 
 
 def run(manifest_path, scene, out):
@@ -251,7 +253,7 @@ def run(manifest_path, scene, out):
     world, structure = make_scene(frozen_geometry(rows[0]["case"], rows[0]), scratch)
     tasks = []
     for row in rows:
-        tasks.append(evaluate(world, structure, row, trace[row["case"]]))
+        tasks.append(evaluate(world, structure, row, trace[row["case"]], manifest["settings"].get("full_trace", False)))
         print(row["case"], tasks[-1]["final_step"], list(tasks[-1]["checkpoints"]), flush=True)
     write(out, {"manifest_sha256": digest(manifest_path), "execution_commit": commit(), "tasks": tasks})
 
@@ -298,10 +300,12 @@ def main():
             stage.add_argument("scene", choices=sorted({name.split("/")[0] for name in EXPECTED_LAYOUTS}))
         if name == "report":
             stage.add_argument("folder", type=Path)
+        if name == "freeze":
+            stage.add_argument("--full-trace", action="store_true", help="include the scored episode end")
         stage.add_argument("output", type=Path)
     a = parser.parse_args()
     if a.command == "freeze":
-        freeze(a.output)
+        freeze(a.output, a.full_trace)
     elif a.command == "scene":
         run(a.manifest, a.scene, a.output)
     else:
