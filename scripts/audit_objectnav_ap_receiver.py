@@ -102,7 +102,7 @@ def sampled_receiver_poses(trace, geom, turn_deg, last):
     return indexes, xyz[indexes], offsets, heading
 
 
-def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1):
+def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False):
     """The complete scene and AP are used only to generate the observation and evaluation strata."""
     from sionna.rt import PathSolver, Receiver, Transmitter
     from sionna.rt.constants import InteractionType
@@ -117,9 +117,10 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
     world.add(Transmitter(name="transmitter", position=tx.tolist(), power_dbm=TX_DBM))
     for idx, p in enumerate(rx):
         world.add(Receiver(name=f"rx-{idx}", position=p.tolist()))
-    paths = PathSolver()(world, max_depth=max_interactions, max_num_paths_per_src=RAY_SAMPLES,
-                         samples_per_src=RAY_SAMPLES, los=True, specular_reflection=True,
-                         refraction=True, diffuse_reflection=False, seed=86)
+    solver = PathSolver(deterministic=True) if deterministic else PathSolver()
+    paths = solver(world, max_depth=max_interactions, max_num_paths_per_src=RAY_SAMPLES,
+                   samples_per_src=RAY_SAMPLES, los=True, specular_reflection=True,
+                   refraction=True, diffuse_reflection=False, seed=86)
     a_real, a_imag = paths.a
     gains = np.asarray(a_real)[:, 0, 0, 0, :] + 1j * np.asarray(a_imag)[:, 0, 0, 0, :]
     valid = np.asarray(paths.valid)[:, 0, :]

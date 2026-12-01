@@ -2,6 +2,7 @@
 """Produce paired CSI and RSSI observations at every frozen receiver sampling point."""
 import argparse
 import base64
+import json
 import math
 from pathlib import Path
 
@@ -42,7 +43,7 @@ def freeze(out):
             "center_hz": FREQUENCY, "frequency_offsets_hz": FREQUENCIES.tolist(), "bandwidth_hz": 80e6,
             "tx_dbm": TX_DBM, "noise_dbm": RX_NOISE_DBM, "capture_dbm": CAPTURE_DBM,
             "samples_per_source": RAY_SAMPLES, "sample_grid_m": .25,
-            "csi_format": "complex64-le",
+            "csi_format": "complex64-le", "deterministic_ray_solver": True,
             "shape_per_packet": CSI_SHAPE,
         },
     })
@@ -74,7 +75,7 @@ def replay(manifest_path, scene, directory):
     import mitsuba as mi
 
     dr.set_thread_count(2)
-    manifest = verified_json(manifest_path, digest(manifest_path))
+    manifest = json.loads(manifest_path.read_bytes())
     if manifest["execution_commit"] != commit() or manifest["reference"] != REFERENCE_PINS:
         raise ValueError("Unexpected manifest version")
     verified_json(PROFILE, manifest["source"]["profile_sha256"])
@@ -99,7 +100,8 @@ def replay(manifest_path, scene, directory):
             raise ValueError(f"Scored trace changed for {case}")
         indexes, xyz, offsets, heading = sampled_receiver_poses(trace, geom, TURN_DEGREES, last)
         truth, packets, evidence = simulate(world, structure, geom, row, xyz, offsets,
-                                            max_interactions=manifest["settings"]["max_interactions"])
+                                            max_interactions=manifest["settings"]["max_interactions"],
+                                            deterministic=manifest["settings"]["deterministic_ray_solver"])
         if len(indexes) != old_end["sample_count"] or truth != old_end["ap"]:
             raise ValueError(f"AP or sample membership changed for {case}")
         observations.append({
