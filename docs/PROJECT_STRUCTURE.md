@@ -44,6 +44,8 @@ WIFI+Nav/
 │   ├── audit_objectnav_ap_location.py         # 冻结轨迹前缀的 AP 定位精度比较
 │   ├── audit_objectnav_ap_reproduction.py     # 10 条遮挡场景 AP 定位复现、校准和评分
 │   ├── audit_objectnav_ap_grid.py             # Ma 网格搜索，复用原十条轨迹比较修正前后
+│   ├── audit_objectnav_vlfm_maps.py           # 固定动作与深度回放，导出逐步建图快照
+│   ├── audit_objectnav_ap_local_map.py        # 同步比对 RSSI、局部图与完整墙图估计
 │   ├── objectnav_vlfm_baseline.py              # 隔离 VLFM 原版策略、映射 RGB-D 观测与离散动作
 │   ├── audit_objectnav_dev_failures.py          # Habitat 重放核查越层和无效 STOP
 │   ├── objectnav_progress_baseline.py          # 开发用卡住恢复与提前停车对照

@@ -310,3 +310,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-01，Ma 定位长尾对照复用已有 CPU 射线环境，逐点复算 240 个采样格并完成统一墙损下的离线扫描。源轨迹使用既有 Habitat 0.3.0 记录和同一批模型哈希，无新推理请求。服务器产物 `runtime/diagnostics/objectnav_ap_ma_outliers_20261201/nominal_height/`；独立复跑摘要及四份扫描相同。[诊断记录](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#ma-定位长尾的成因复核)
 
 2026-12-01，复用既有 CPU 射线环境重跑 Ma 网格搜索。四场景的 10 条原 Habitat 轨迹与 36 个检查点均通过旧定位和原 RSSI 一致性核验，两次结果逐字节相同。服务器保存 `runtime/diagnostics/objectnav_ap_ma_grid_20261201/`，审阅 HTML 保存在本机 `runtime/reports/objectnav_ap_ma_grid_20261201/index.html`。[复跑验收](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#ma-网格搜索修正与十条复跑)
+
+2026-12-01，局部地图定位对照在物理 GPU 1 用 Habitat 0.3.0 重放 10 条原轨迹。调用冻结 VLFM 地图函数，CPU 完成 18 个检查点的定位对照，未提交模型推理请求。两次地图和定位结果逐字节相同。GPU 1 已回到 15 MiB、0% 利用率，项目锁释放。服务器保留 `runtime/diagnostics/objectnav_ap_vlfm_maps_20261201/`，HTML 留在本机同名报告目录。[复现记录](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#vlfm-局部图的早期-ap-定位对照)
