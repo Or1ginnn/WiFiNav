@@ -49,6 +49,8 @@ WIFI+Nav/
 │   ├── audit_objectnav_ap_csi.py              # 合成 CSI 方位及冻结轨迹 AP 定位验收
 │   ├── audit_objectnav_ap_receiver.py         # 用 20 条冻结轨迹验收机载多径 CSI 定位
 │   ├── audit_objectnav_wireless_reception.py  # 冻结轨迹的同包 RSSI、CSI 及缺测记录
+│   ├── objectnav_receiver_v2.py                # 近重合反射合并和 CSI 定位置信判定
+│   ├── audit_objectnav_receiver_v2.py          # 两组开发轨迹的新旧接收器配对验收
 │   ├── audit_objectnav_frontier_prediction.py # 锁定候选和仿真标签、重放原动作并逐点评分
 │   ├── audit_objectnav_frontier_rssi_errors.py # 核对候选误判的历史读数、图权重与仿真损耗
 │   ├── audit_objectnav_frontier_gp.py         # 普通 GP、WGPPL 和固定候选步数对照
