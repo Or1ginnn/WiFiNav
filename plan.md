@@ -52,6 +52,7 @@
 | 候选 RSSI 的 GP 对照已完成 | 同批 5,522 条开发候选中，近邻、普通 GP 和 WGPPL 适配版的 MAE 为 7.77、7.02、7.35 dB，弱信号漏判分别 952、997、926 / 1,411。WGPPL 约半数使用普通 GP 回退，场景表现有升有降。固定 42 个点上，第 50 与 100 步 WGPPL 的 MAE 为 4.82 与 6.52 dB。本轮未接选路。[普通 GP 与 WGPPL 验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#固定候选的-gp-与-wgppl-对照) |
 | 模拟 CSI 定位 AP 已试验 | 固定原 10 条 VLFM 开发轨迹。第 50 步只用 RSSI 与带噪直达 CSI 的中位误差为 8.23、0.20 m。遮挡时关闭直达，只有 4/8 有定位，该 4 条的 RSSI 与 CSI 中位误差为 0.17、0.19 m。直线案例有左右歧义，转向后恢复。本轮未仿真反射或接入选路。[CSI 方位定位验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#基于模拟-csi-方位的-ap-定位) |
 | 固定 AP 的 CSI 定位文献已核对 | LocAP 有直接的 AP 坐标实测，WAIS/WiROS 有机载方向与未知 AP 地标的开源实现，P²SLAM 可作双端条件对照。优先复用方位交会与观测筛选，当前 HM3D 的隔墙和反射定位仍待验证。[固定 AP 的 CSI 定位调研](docs/references/objectnav_frontier_rssi_online_review_2026-12-01.md#用-csi-定位未知的固定-ap) |
+| 20 条机载 CSI 定位试验完成 | 固定原 10 条并补齐 10 条，用 VLFM 已走位姿和模拟机载接收。按第 50 步或提前结束，RSSI、CSI、融合的中位误差为 5.39、2.79、4.15 m，2 m 内为 3、7、6 / 20。全程遮挡的 7 条里只有 2 条有坐标。当前结果只支持将 CSI 作为 AP 定位的候选观测，后续若评估其对 frontier RSSI 的价值，仍须独立检查低置信情况、候选点 dB 误差和弱信号漏判。[机载 CSI 定位验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#20-条-vlfm-开发任务的机载-csi-定位) |
 
 首版以信号覆盖作为环境和评分变量，仿真中的模型服务全程可用。请求掉线、恢复、本地识别和通信感知导航器属于历史讨论，保存在 [范围收紧前的计划](https://github.com/Or1ginnn/WiFiNav/blob/e2615326f4f826d2826283542d5b799bfde0d029/plan.md)。
 
@@ -257,3 +258,4 @@ $\mathcal{P}_G(s,v^*)$ 是图上连接固定起终点的全部可行路径。阈
 - 2026-12-01，完成 5,522 条候选的 GP 对照及 42 个固定候选的 25/50/100 步配对，CPU 两次逐字节一致，本机 HTML 通过筛选和移动布局核对。[普通 GP 与 WGPPL 验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#固定候选的-gp-与-wgppl-对照)
 - 2026-12-01，完成 Dijkstra 方位估计的原十条轨迹适配。第 25、50 步共 18 个检查点校验共用历史 CSI，带噪直达、遮挡观测缺失及 RSSI 融合对照复跑一致。[CSI 方位定位验收](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#基于模拟-csi-方位的-ap-定位)
 - 2026-12-01，核对 LocAP、WAIS、P²SLAM 等固定 AP 定位工作，记录 AP 误差、实机数据、机载硬件与直达条件。未启动新实验。[固定 AP 的 CSI 定位调研](docs/references/objectnav_frontier_rssi_online_review_2026-12-01.md#用-csi-定位未知的固定-ap)
+- 2026-12-01，完成机载 CSI 的 20 条固定开发任务及 38 个定位检查点。按真实 AP 水平误差离线计分，独立复跑达标判断一致，个别误差最多变动 0.24 m。20 条本机交互报告验收通过。[实验记录](docs/experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#20-条-vlfm-开发任务的机载-csi-定位)
