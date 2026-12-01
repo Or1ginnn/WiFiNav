@@ -297,6 +297,8 @@ def assemble_benchmark(manifest_path, review_count=None):
             "stop_radius_m": config["stop_radius_m"],
             "retained_aps": ap_counts["retained"],
             "reselected_aps": ap_counts["reselected"],
+            "new_floor_aps": ap_counts["new_floor"],
+            "start_snap_max_xz_m": config.get("start_snap_max_xz_m"),
         }
     return {
         "geometry": geom, "radio": radio, "radio_commit": commits.pop(), "models_called": 0,

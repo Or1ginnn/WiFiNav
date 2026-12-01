@@ -562,7 +562,12 @@ if (benchmarkReview?.migration) {
   document.querySelector("h1").textContent = `WiFiNav ${grid} cm 网格审阅`;
   document.title = `WiFiNav · ${grid} cm 网格审阅`;
   $("baseline").checked = true;
-  $("scope").textContent += ` 本版使用 ${grid} cm 垂直网格、${stop} cm 停车阈值。全量保留 ${migration.retained_aps} 个 AP，重选 ${migration.reselected_aps} 个。`;
+  if (migration.new_floor_aps) {
+    const floors = migration.retained_aps + migration.reselected_aps;
+    $("scope").textContent += ` 采用 ${grid} cm 网格和 ${stop} cm 停车阈值。沿用上一版 ${floors} 个楼层 AP，新增 ${migration.new_floor_aps} 个。起点同层贴地上限 ${Math.round(migration.start_snap_max_xz_m * 100)} cm。`;
+  } else {
+    $("scope").textContent += ` 本版使用 ${grid} cm 垂直网格、${stop} cm 停车阈值。全量保留 ${migration.retained_aps} 个 AP，重选 ${migration.reselected_aps} 个。`;
+  }
 }
 if (severeFirst) $("scope").textContent += " 蓝线优先避开低于 " + format(config.outage_threshold_dbm, "dBm", 0) + " 的严重弱信号区。";
 $("overview").textContent = tasks.length + " 条任务 · " + scope + " · " + Object.keys(floors).length +

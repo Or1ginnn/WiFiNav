@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-主线采用 **Habitat HM3D ObjectNav v2**。冻结的正式集包括 36 个场景、74 个楼层、961 条任务。v1.1 评测通过单层轨迹回归、全量参考审计及固定 20 条的闭环配对验收。[数据安装记录](docs/DATASETS.md) · [v1.1 评测与复跑](docs/experiments/objectnav_benchmark_v11_acceptance_2026-11-28.md)
+主线采用 **Habitat HM3D ObjectNav v2**。5 cm 正式集已验收全部 1,000 条官方 `val` 任务，覆盖 36 个场景和 75 个楼层。VLFM NoSignal 已完成前一版的 957 条，新纳入的 43 条待补基线评测。[正式集构建与审查](docs/experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [957 条基线](docs/experiments/objectnav_vlfm_val957_2026-11-29.md)
 
 ## 文档入口
 
