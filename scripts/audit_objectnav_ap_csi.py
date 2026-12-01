@@ -48,12 +48,12 @@ def synthesize(arc, xyz, ap, radio, seed):
     phase = -2 * np.pi * ranges / WAVELENGTH_M
     forward = np.exp(1j * (phase + clock)) / ranges
     backward = np.exp(1j * (phase - clock)) / ranges
-    rng = np.random.default_rng(seed)
-    def noise():
-        return (rng.standard_normal(len(xyz)) + 1j * rng.standard_normal(len(xyz))) / (
-            ranges * math.sqrt(2 * 10**(SNR_DB/10)))
+    gaussian = np.random.default_rng(seed).standard_normal((len(xyz), 4))
+    scale = ranges * math.sqrt(2 * 10**(SNR_DB/10))
+    noise_forward = (gaussian[:, 0] + 1j * gaussian[:, 1]) / scale
+    noise_backward = (gaussian[:, 2] + 1j * gaussian[:, 3]) / scale
     ideal = forward * backward
-    measured = (forward + noise()) * (backward + noise())
+    measured = (forward + noise_forward) * (backward + noise_backward)
     present = np.asarray([not line for line in crossings])
     # Use the same noisy observations when available. No reflected signal is generated.
     return dict(zip(CHANNELS, (ideal, measured, np.where(present, measured, 0j))))
@@ -112,6 +112,7 @@ def evaluate_task(row, archive, geometry, trace, radio, calibration):
     ap, = geometry["floors"][row["floor"]]["candidates"]
     truth = ap["xyz"][::2]
     results = {}
+    previous_sensor = None
     for step in STEPS:
         if str(step) not in archive["checkpoints"]:
             continue
@@ -125,8 +126,13 @@ def evaluate_task(row, archive, geometry, trace, radio, calibration):
         positions = xyz[:, [0, 2]]
         _, ids = np.unique(np.floor(positions / CELL_M), axis=0, return_index=True)
         rssi = np.asarray(archive["rssi_dbm"][:step+1])[ids]
-        seed = int.from_bytes(hashlib.sha256(f"csi-ap-20261201:{key}:{step}".encode()).digest()[:8], "big")
+        seed = int.from_bytes(hashlib.sha256(f"csi-ap-20261201:{key}".encode()).digest()[:8], "big")
         sensor = synthesize(arc, samples, ap["xyz"], radio, seed)
+        if previous_sensor is not None and any(
+                not np.allclose(sensor[k][:len(previous_sensor[k])], previous_sensor[k], rtol=0., atol=1e-10)
+                for k in CHANNELS):
+            raise ValueError(f"CSI observations changed in the common prefix: {key}")
+        previous_sensor = sensor
         bounds = (positions.min(axis=0) - SEARCH_MARGIN_M, positions.max(axis=0) + SEARCH_MARGIN_M)
         estimates = {m: prior["estimated_xz"][m] for m in METHODS[:2]}
         metadata = {}
