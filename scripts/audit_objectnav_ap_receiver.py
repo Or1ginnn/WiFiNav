@@ -102,7 +102,7 @@ def sampled_receiver_poses(trace, geom, turn_deg, last):
     return indexes, xyz[indexes], offsets, heading
 
 
-def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False):
+def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False, consolidate_rays=False):
     """The complete scene and AP are used only to generate the observation and evaluation strata."""
     from sionna.rt import PathSolver, Receiver, Transmitter
     from sionna.rt.constants import InteractionType
@@ -125,13 +125,22 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
     gains = np.asarray(a_real)[:, 0, 0, 0, :] + 1j * np.asarray(a_imag)[:, 0, 0, 0, :]
     valid = np.asarray(paths.valid)[:, 0, :]
     interactions = np.asarray(paths.interactions)[:, :, 0, :] if valid.size else np.zeros((0, *valid.shape), dtype=int)
+    vertices = np.asarray(paths.vertices)[:, :, 0, :, :] if consolidate_rays and valid.size else None
     delays = np.asarray(paths.tau)[:, 0, :]
     theta, phi = [np.asarray(p)[:, 0, :] for p in (paths.theta_r, paths.phi_r)]
     packets, evidence = [], []
     seed = int.from_bytes(hashlib.sha256(row["case"].encode()).digest()[:8], "big")
     rng = np.random.default_rng(seed)
     for i, gain in enumerate(gains):
-        kept = valid[i]
+        kept = valid[i].copy()
+        duplicates = 0
+        if vertices is not None and kept.any():
+            from objectnav_receiver_v2 import unique_rays
+            types = interactions[:, i, kept]
+            reflected = np.any(types & InteractionType.SPECULAR, axis=0)
+            distinct = unique_rays(types, vertices[:, i, kept, :], delays[i, kept], reflected)
+            kept[np.flatnonzero(kept)[~distinct]] = False
+            duplicates = int((~distinct).sum())
         ch = gain[kept]
         t, p = theta[i][kept], phi[i][kept]
         directions = np.column_stack((np.sin(t)*np.cos(p), np.sin(t)*np.sin(p)))
@@ -152,6 +161,8 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
                          "clean_dbm": dbm,
                          "reflection": bool(np.any(interactions[:, i, kept] & InteractionType.SPECULAR)),
                          "refraction": bool(np.any(interactions[:, i, kept] & InteractionType.REFRACTION))})
+        if consolidate_rays:
+            evidence[-1]["duplicate_rays_removed"] = duplicates
     for idx in range(len(rx)):
         world.remove(f"rx-{idx}")
     world.remove("transmitter")
