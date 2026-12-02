@@ -77,6 +77,16 @@ def localize(positions, offsets, packets, bounds):
     }
 
 
+def select_ap_position(confirmed, evidence):
+    """Use a retained position or the current best CSI candidate with its status."""
+    if confirmed["point_xz"] is not None:
+        return {"point_xz": confirmed["point_xz"], "status": "confirmed"}
+    proposal = evidence.get("proposal_xz")
+    if proposal is not None:
+        return {"point_xz": proposal, "status": "provisional"}
+    return {"point_xz": None, "status": "unavailable"}
+
+
 class APTrack:
     """Preserve a confirmed position for one fixed transmitter in one episode."""
 

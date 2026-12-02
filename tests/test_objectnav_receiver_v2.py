@@ -6,7 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from audit_objectnav_ap_receiver import FREQUENCIES, WAVELENGTH
-from objectnav_receiver_v2 import APTrack, localize, unique_rays
+from objectnav_receiver_v2 import APTrack, localize, select_ap_position, unique_rays
 
 
 class ReceiverTests(unittest.TestCase):
@@ -76,6 +76,23 @@ class ReceiverTests(unittest.TestCase):
         self.assertIsNone(track.update(13, None, {"status": "low_confidence", "views": 6})["point_xz"])
         self.assertIsNone(track.update(15, (1., 1.), {**measurement, "views": 7, "support": 5})["point_xz"])
 
+
+    def test_provisional_position_is_available_without_polluting_confirmation(self):
+        track = APTrack()
+        weak = {"status": "low_confidence", "views": 4, "proposal_xz": [5., 6.]}
+        state = track.update(5, None, weak)
+        self.assertEqual(select_ap_position(state, weak), {"point_xz": [5., 6.], "status": "provisional"})
+        self.assertIsNone(state["point_xz"])
+
+        no_candidate = {"status": "insufficient_angle_observations", "views": 2}
+        self.assertEqual(select_ap_position({"point_xz": None}, no_candidate),
+                         {"point_xz": None, "status": "unavailable"})
+
+        good = {"status": "estimated", "views": 5, "support": 4, "score_gap": .24, "proposal_xz": [1., 2.]}
+        track.update(6, (1., 2.), good)
+        track.update(7, (1., 2.), {**good, "views": 6, "support": 5})
+        state = track.update(8, None, {**weak, "views": 7})
+        self.assertEqual(select_ap_position(state, weak), {"point_xz": (1., 2.), "status": "confirmed"})
 
     def test_borderline_agreement_is_too_weak_to_cache(self):
         track = APTrack()
