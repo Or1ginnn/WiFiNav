@@ -25,7 +25,7 @@
 
 ## 下一步
 
-先在开发数据上验收更稳定的 ObjectNav 基线，再用冻结的正式清单做导航与模拟 RSSI 的闭环配对。原 R2R-Conn B3 的 No-Go 记录供复现。
+先在开发集的固定候选上验证 CSI 定位能否改善前方 RSSI 和路线弱区预测，再决定是否做小批闭环。当前问题、数据与基线覆盖见 [项目复核](docs/experiments/wifinav_project_audit_2026-12-02.md)。原 R2R-Conn B3 的 No-Go 记录供复现。
 
 模型部署细节、实际请求结果和服务器资源见 [部署现场记录](docs/experiments/server_bootstrap_2026-11-04.md)。
 

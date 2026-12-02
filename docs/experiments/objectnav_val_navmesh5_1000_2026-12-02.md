@@ -29,7 +29,7 @@
 
 - 构建提交 `94952b7851dd938924a21452fae5fa09d4e044bf`。入口 `scripts/expand_objectnav_val_navmesh5.py <batch> prepare|build|finish`，采用服务器现有 Habitat 0.3.0 与 CPU 无线射线环境，场景增量构建并发 14，每场景图验证最多 4 个任务工作进程。以前版 957 条快照和独立审计网格为基础，校验并保留旧任务结果，新任务重新生成两套无线参考。
 - 服务器批次 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`，日志和独立核验位置为同级 `objectnav_val_navmesh5_1000_20261201_run/`。配置来源及哈希在 `inputs.json`，SHA-256 `9e518aabcc13c51793f97deadd632cdcfefd715b9cc0a940c0b3be333b532c63`。
-- 完整 manifest SHA-256 `e371003526a719352fcee6b572ac5c0149fe20adfeb8bbfda3fe2f51a4951107`，独立审核 `audit.json` SHA-256 `0cbf2d021d8f7c7c2f0d53d848beba83df9e5f0a104f078aa70ae77b8be0f8f8`。正式入口核对的 1,000 条 `normal_entry/results.json` SHA-256 `ff57953ba58746a4b2fb269012d4ef81e90844fad40c6e27c2be0437c48ff8dd`。质量统计为 `quality.json`，SHA-256 `f0036121933c09913bdaae054ccb2377378f770217bc09f9fcbd4aeeb9c66eb1`。
+- 完整 manifest SHA-256 `e371003526a719352fcee6b572ac5c0149fe20adfeb8bbfda3fe2f51a4951107`，独立审核 `audit.json` SHA-256 `0cbf2d021d8f7c7c2f0d53d848beba83df9e5f0a104f078aa70ae77b8be0f8f8`。正式入口在独立核验目录核对的 1,000 条 `normal_entry/results.json` SHA-256 `ff57953ba58746a4b2fb269012d4ef81e90844fad40c6e27c2be0437c48ff8dd`。质量统计在同一独立核验目录的 `quality.json`，SHA-256 `f0036121933c09913bdaae054ccb2377378f770217bc09f9fcbd4aeeb9c66eb1`。
 - 本机交互审阅 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`，按通信类型等分抽查 20 条，覆盖 16 个场景和 20 个楼层。Chrome 核对全部任务、图层、计算方法切换及手机宽度，无脚本异常。HTML SHA-256 `51f802eff52387b00c168c159cf1e3a206e984efdfe8d6375c7cecee686c37e1`。本机仓库 96 项测试通过。
 
 ## 105 条参考路线的连续弱区复核

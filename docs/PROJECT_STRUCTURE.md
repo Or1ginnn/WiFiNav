@@ -156,6 +156,7 @@ WIFI+Nav/
 | 正式迁移审计 | [5 cm 资格和路线审计](experiments/objectnav_val_navmesh5_audit_2026-11-29.md) | 1,000 条资格、SPL、原 AP 和双采样无线参考 |
 | 正式集 5 cm | [957 条正式迁移](experiments/objectnav_val_navmesh5_957_2026-11-29.md) | 36 场景、74 层、SPL 和 RSSI 审核、20 条本机 HTML |
 | 1,000 条正式集 | [全量构建与复核](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) | 43 条增量、1 个新楼层 AP、SPL 与无线参考、质量限制 |
+| 当前项目复核 | [WiFiNav 全链路复核](experiments/wifinav_project_audit_2026-12-02.md) | 正式集与基线覆盖、CSI 时点复算、预测和闭环缺口 |
 | 正式基线 | [VLFM NoSignal 957 条](experiments/objectnav_vlfm_val957_2026-11-29.md) | 冻结口径、预检、资源状态与正式评测产物 |
 | RSSI 开发对照 | [六对 VLFM 闭环](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md) | 冻结的开发任务、离线路线见证、历史读数对照与候选点读数对照 |
 | 原 benchmark 制作 | [R2R-Conn制作计划v0](design/r2r_conn_benchmark_plan_v0.md) | 原 R2R-CE 路线与冻结开发实验的制作依据 |
