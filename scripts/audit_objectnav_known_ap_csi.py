@@ -10,7 +10,8 @@ import numpy as np
 
 from audit_objectnav_ap_local_map import ObservedMap
 from audit_objectnav_ap_receiver import WAVELENGTH, frozen_geometry, make_scene, simulate
-from audit_objectnav_frontier_prediction import ROOT, commit, digest, verified_json, write
+from audit_objectnav_ap_reproduction import PINS
+from audit_objectnav_frontier_prediction import ROOT, SOURCE, commit, digest, verified_json, write
 from audit_objectnav_receiver_v2 import COHORTS
 from audit_objectnav_wireless_reception import MAX_INTERACTIONS
 
@@ -113,6 +114,8 @@ def score(scene, label_folder, output):
     labels = read(labels_file)
     if labels["input_hashes"] != pins:
         raise ValueError("Inputs changed since label generation")
+    traces = {row["case"]: row["trace"]["positions"] for row in
+              verified_json(SOURCE / "results.json", PINS["results.json"]) if row["track"] == "no_signal"}
     results = []
     for spec, observation, receipt, decisions in cases:
         case = spec["case"]
@@ -128,6 +131,7 @@ def score(scene, label_folder, output):
             channel = np.frombuffer(base64.b64decode(observation["csi_base64"], validate=True),
                                     dtype="<c8").reshape(-1, 4, 64)
             history = PacketHistory(observation["samples"], channel)
+            walked = np.asarray(traces[case])[:, ::2]
             with gzip.open(path, "rt") as maps:
                 for step, candidates in decisions:
                     map_step, snapshot = json.loads(next(maps))
@@ -136,14 +140,17 @@ def score(scene, label_folder, output):
                     xyz = np.asarray([point for point, _ in candidates])
                     result = predict(history, step, np.asarray(floor["ap_xyz"])[::2], floor["height_m"],
                                      xyz[:, ::2], ObservedMap(snapshot))
+                    previous_visit = np.linalg.norm(xyz[:, None, ::2] - walked[None, :step + 1, :],
+                                                    axis=-1).min(axis=1)
                     for index, (point, multiwall_dbm) in enumerate(candidates):
                         item = by_xyz[point]
                         rows.append({
                             "step": step, "ordinal": index + 1, "xyz": point,
                             "truth_csi_dbm": item["clean_dbm"], "truth_multiwall_dbm": multiwall_dbm,
                             "paths": item["paths"], "blocked": item["blocked"],
+                            "previous_visit_distance_m": float(previous_visit[index]),
                             "packets": result["packets"], "virtual_sources": result["virtual_sources"],
-                            "neural_trained": result["neural_trained"],
+                            "field_fitted": result["field_fitted"],
                             "predictions": {key: float(result[key][index]) for key in METHODS},
                         })
         results.append({"case": case, "floor": spec["floor"], "rows": rows})
