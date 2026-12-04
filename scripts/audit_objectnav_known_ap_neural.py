@@ -98,7 +98,8 @@ class PrefixLoader:
         return self.bearings[ids]
 
     def get_freq(self):
-        return np.float32(FREQUENCY + FREQUENCIES[32])
+        # The author synthesizer converts its carrier from GHz to Hz internally.
+        return np.float32((FREQUENCY + FREQUENCIES[32]) / 1e9)
 
     def get_cfr_batch(self, _tx, ids):
         return self.cfr[ids]
@@ -122,7 +123,6 @@ def newrf_core(history, n, ap_xyz, height, packet_xyz, candidates, vendor, devic
     cfg.sampling.doa_noise = 0.
     cfg.sampling.far = 15.
     channel = history.csi[:n, 0, 32]
-    scale = np.sqrt(np.mean(np.abs(channel)**2))
     angles = ANGLES[history.strongest[:n]]
     measured = np.column_stack((np.cos(angles), np.sin(angles), np.zeros(n)))
 
@@ -134,7 +134,7 @@ def newrf_core(history, n, ap_xyz, height, packet_xyz, candidates, vendor, devic
     query = in_radio_frame(candidates) - origin
     ap = in_radio_frame(ap_xyz[None, :])[0] - origin + [0., 0., height]
     past_directions = np.stack((normalized(ap - past), measured), axis=1)
-    loader = PrefixLoader(past, channel / scale, past_directions)
+    loader = PrefixLoader(past, channel, past_directions)
     torch.manual_seed(SEED)
     rng = np.random.default_rng(SEED)
     model, fine, encode, encode_dirs, optimizer, _, synth = init_models(cfg, device)
@@ -157,9 +157,9 @@ def newrf_core(history, n, ap_xyz, height, packet_xyz, candidates, vendor, devic
         origins, rays = generator.get_rays()
         _, predicted = author_eval.pipeline_eval(cfg, frequency, model, fine, origins, rays,
                                                  encode, encode_dirs, synth)
-        power = predicted.abs().square().item() * scale**2
-        forecast.append(float(TX_DBM + 10. * np.log10(max(power, 1e-20))))
-    return np.asarray(forecast)
+        power = predicted.abs().square().item()
+        forecast.append(float(TX_DBM + 10. * np.log10(power)) if power > 0 else None)
+    return forecast, float(error)
 
 
 def run(score, labels, vendor, output):
@@ -179,13 +179,14 @@ def run(score, labels, vendor, output):
         height = floor["height_m"]
         endpoints = np.asarray([row["xyz"] for row in candidates])
         predictions = neural_fields(history, n, ap[::2], height, endpoints[:, ::2], device)
-        predictions["newrf_core"] = newrf_core(history, n, ap, height,
+        predictions["newrf_core"], final_nmse = newrf_core(history, n, ap, height,
                                                np.array([s["position_xyz"] for s in prefix]),
                                                endpoints, vendor, device)
         for index, row in enumerate(candidates):
             rows.append({"scene": scene, "case": case["case"], **row, "new_predictions":
-                         {m: float(est[index]) for m, est in predictions.items()}})
-        print(scene, case["case"], step, n, len(candidates), flush=True)
+                         {m: None if est[index] is None else float(est[index])
+                          for m, est in predictions.items()}, "newrf_final_train_nmse": final_nmse})
+        print(scene, case["case"], step, n, len(candidates), "NeWRF last batch NMSE", final_nmse, flush=True)
     write(output, {"commit": commit(), "base_scores_sha256": digest(score / "summary.json"),
                    "min_packets": MIN_PACKETS, "fit_steps": STEPS,
                    "seed": SEED, "conditions": "earliest eligible scene step then case key", "rows": rows})
