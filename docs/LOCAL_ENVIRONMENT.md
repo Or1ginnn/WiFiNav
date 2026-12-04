@@ -342,3 +342,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-04，PropEM 线性适配复用 Habitat 0.3.0、原 5 cm NavMesh 和归档地图快照，在 CPU 完成两次一致的回放。服务器直连 GitHub 超时，改用既有 bundle 快进流程。产物位于 `runtime/diagnostics/objectnav_frontier_propem_20261204/`。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#propem-线性适配和-frontier-坐标复核)
 
 2026-12-04，局部图匹配历史 RSSI 两次使用 Habitat 0.3.0 环境的 CPU 复算，产物位于 `runtime/diagnostics/objectnav_frontier_neighbors_20261204/`。测试沿用项目 Python 3.11 环境，服务和 GPU 无需调用。服务器直连 GitHub 检查超时，采用 bundle 快进。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#用局部图匹配历史测点)
+
+2026-12-04，弱信号七组对照与四场景复核均用 CPU，在 `runtime/diagnostics/objectnav_frontier_risk_accuracy_20261204/` 保存协议与报告。四场景复核沿用 Habitat 0.3.0 和项目既有 LLVM 无线后端重采样，VLFM 推理与渲染依赖均无需调用。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#弱信号判断七组对照与跨场景复核)
