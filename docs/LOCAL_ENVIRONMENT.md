@@ -332,3 +332,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-01，空闲 GPU 2 增量导出一个 4×64 模拟 CSI 包，复用项目锁及现有 Sionna 环境，显存复核 15 MiB，无 GPU 服务残留。逐值样例位于 `runtime/diagnostics/objectnav_ap_csi_sample_20261201/`。[样例](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#模拟-csi-接收包样例与接入范围)
 
 2026-12-01，原 20 条统一接收批次与独立复跑使用空闲物理 GPU 1、2。复用 Sionna 环境，通过 `WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized` 和 `CUDA_VISIBLE_DEVICES` 选择后端及显卡。项目锁已释放，两卡显存均回到 15 MiB。产物 `runtime/diagnostics/objectnav_wireless_reception_20261201/`，HTML 留在本机。[验收](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#20-条完整轨迹的统一-rssi-与-csi-接收验收)
+
+2026-12-04，复用 Habitat 0.3.0 与冻结 VLFM 地图工作进程，在空闲物理 GPU 2 重放 2,695 帧深度。结束后 GPU 2 回到 15 MiB、0%。两次评分均在 CPU 上完成，产物在 `runtime/diagnostics/objectnav_frontier_obstruction_20261204/`。[复现记录](experiments/objectnav_frontier_obstruction_2026-12-04.md)
