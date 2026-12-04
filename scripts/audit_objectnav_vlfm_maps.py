@@ -115,6 +115,7 @@ def map_worker(wire):
         rgb_placeholder = torch.zeros((1, 1, 1, 3), dtype=torch.uint8)
         start_heading = torch.tensor([[0.]], dtype=torch.float32)
         frontier = episode.get("frontier", False)
+        map_steps = frozenset(episode.get("map_steps", STEPS))
         if frontier:
             from audit_objectnav_ap_local_map import ObservedMap
             from objectnav_frontier_rssi import predict_frontier_rssi
@@ -145,7 +146,7 @@ def map_worker(wire):
                                                   include_support=episode.get("include_support", False))
                 result = {"predictions": forecasts,
                           "observed_cells": len(history)}
-            elif step in STEPS:
+            elif step in map_steps:
                 result = snapshot(mapper, seen, episode["start_xz"], episode["heading"])
             else:
                 continue
