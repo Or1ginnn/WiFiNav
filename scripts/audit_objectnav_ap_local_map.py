@@ -33,7 +33,7 @@ class ObservedMap:
         axis = np.asarray([data["column_step_xz"], data["row_step_xz"]])
         self.project = np.linalg.inv(axis)
 
-    def trace(self, sources, receivers):
+    def trace(self, sources, receivers, *, occupied_length=False):
         sx = (sources - self.origin) @ self.project
         rx = (receivers - self.origin) @ self.project
         widths = np.linalg.norm(sources[:, None, :] - receivers[None, :, :], axis=-1)
@@ -51,7 +51,11 @@ class ObservedMap:
         previous[...,1:] = np.maximum.accumulate(np.where(obstacle, index, -count), axis=-1)[...,:-1]
         length = widths / count
         starts = obstacle & ((previous < 0) | ((index - previous - 1) * length[...,None] > MERGE_OBSTACLE_GAP_M))
-        return np.count_nonzero(starts,axis=-1), np.count_nonzero(state == 0,axis=-1) * length
+        crossings = np.count_nonzero(starts,axis=-1)
+        unknown = np.count_nonzero(state == 0,axis=-1) * length
+        if occupied_length:
+            return crossings, unknown, np.count_nonzero(obstacle,axis=-1) * length
+        return crossings, unknown
 
 
 def unknown_marginal_loss(residual_db, attenuation_span_db):
