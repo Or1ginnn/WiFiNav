@@ -134,7 +134,8 @@ def capture_features(output, gpu):
     meta, selected = sources()
     manifest = json.loads((output / "manifest.json").read_bytes())
     manifest_sha = digest(output / "manifest.json")
-    assert manifest["commit"] == commit() and set(selected) == set(manifest["cases"])
+    assert manifest["archive_sha256"] == ARCHIVE_SHA and manifest["metadata_sha256"] == METADATA_SHA
+    assert set(selected) == set(manifest["cases"])
     assert habitat_sim.__version__ == meta["habitat_sim_version"]
     profile = verified_json(VLFM_APEXNAV_PROFILE, meta["execution_profile_sha256"])
     capture = capture_module()
@@ -156,7 +157,7 @@ def capture_features(output, gpu):
             geometry = verified_json(geometry_path, spec["geometry_sha256"])
             radio_receipt = output / f"receiver_{scene}/receipt.json"
             radio = json.loads(radio_receipt.read_bytes())
-            assert radio["manifest_sha256"] == manifest_sha and radio["commit"] == commit()
+            assert radio["manifest_sha256"] == manifest_sha and radio["commit"] == manifest["commit"]
             timeline = radio["cases"][case]["timeline"]
             frames = np.asarray(trace["positions"])
             assert len(frames) == len(trace["actions"]) + 1
@@ -170,8 +171,12 @@ def capture_features(output, gpu):
                                profile["stop_radius_m"], profile["max_actions"])
             steps = range(0, spec["scored_actions"], STRIDE)
             path = output / f"{case}.map.jsonl.gz"
+            # Replay used the official mesh that Habitat loads with the scene, not a rebuilt snapshot.
+            native = (ROOT / "data/scene_datasets" / geometry["source_ref"]).with_suffix(".navmesh")
+            assert mesh == native
+            render_geometry = {k: v for k, v in geometry.items() if k != "navmesh"}
             frame_count, drift = capture.capture_map({"case": case, "decisions": [{"step": s} for s in steps]},
-                                                     (geometry_path, geometry, {}, None, episode),
+                                                     (geometry_path, render_geometry, {}, None, episode),
                                                      trace, profile, gpu, worker, path)
             cells, cursor, no_ap, accepted = {}, 0, 0, 0
             with PointRSSI(RADIO_PYTHON, geometry_path, radio_env()) as sensor, gzip.open(path, "rt") as stream:
