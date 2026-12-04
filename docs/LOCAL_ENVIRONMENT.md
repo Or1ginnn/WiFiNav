@@ -338,3 +338,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-04，复用已归档的地图快照与 RSSI，以 Habitat 0.3.0 环境的 Python 3.9 在 CPU 上独立重算两次候选末端，产物位于 `runtime/diagnostics/objectnav_frontier_wall_fit_20261204/`。本次无需渲染、GPU 或模型服务。Python 3.9 缺少既有 CSI 单测使用的 `zip(strict=True)`，全仓测试改用项目既有 `runtime/envs/sionna_rt_2_2_0_py311/bin/python`，101 项通过。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#用历史读数拟合局部遮挡损耗)
 
 2026-12-04，候选点不确定判断用归档 JSON 与 CSV 在 CPU 重算。本机两次与服务器项目现有 Python 3.11 环境一次复算一致，服务器产物位于 `runtime/diagnostics/objectnav_frontier_uncertainty_20261204/attempt02/`。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#证据不足时暂缓判断)
+
+2026-12-04，PropEM 线性适配复用 Habitat 0.3.0、原 5 cm NavMesh 和归档地图快照，在 CPU 完成两次一致的回放。服务器直连 GitHub 超时，改用既有 bundle 快进流程。产物位于 `runtime/diagnostics/objectnav_frontier_propem_20261204/`。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#propem-线性适配和-frontier-坐标复核)
