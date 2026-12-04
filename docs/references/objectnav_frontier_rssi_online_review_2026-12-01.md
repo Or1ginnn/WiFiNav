@@ -72,3 +72,20 @@
 **结论。** 已有研究足以支撑复用 AP 定位算法，将论文主问题继续放在从局部观测预测未到达处 RSSI。WiFiNav 的 AP 定位目前仍只完成直达模型以及有墙交点时移除直达观测的对照。第 50 步带噪直达为 8/8 有输出、中位误差 0.20 m。遮挡组仅 4/8 有定位，该组还没有生成穿透或反射后的 CSI。不能以文献精度代替本项目的可用率验收。[WiFiNav 定位试验](../experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md#基于模拟-csi-方位的-ap-定位)
 
 **建议的复用顺序。** 以 LocAP 的多位置方位交会和观测拒绝、WAIS 的机器人侧在线更新为首选参考。由机器人实际收到的信号，配合同一时刻位姿生成带可信度的 AP 估计。机器人走廊直行或多解无法区分时保留候选区域。完整地图与真实 AP 留给信道生成和评分。真实或回放的遮挡验证要分开有直达成分、直达被挡但有反射、观测不足三类，同一轨迹同时报告定位覆盖率、中位及长尾误差。只有在同一批候选上带来的弱信号误判下降经验证后，才确认 AP 模块对最终任务有用。
+
+## 2026-12-04 候选路线弱信号风险补充调研
+
+固定 20 条开发任务的对照中，估计 AP 加距离修正将超限路线漏判由 233 降至 195／459。加固定障碍损耗后增至 232／459。估计 AP 的 4,275 条候选连线均有未知段，其中 3,162 条至少一半未知。单点预测和连续弱段判断需分别验收。[固定候选试验](../experiments/objectnav_frontier_obstruction_2026-12-04.md)
+
+| 正式发表工作 | 论文的设定和可借鉴部分 |
+|---|---|
+| Visser 与 Slamet，WiOPT 2008，*Including Communication Success in the Estimation of Information Gain for Multi-Robot Exploration* | 把候选探索点的通信成功概率纳入信息增益。基站广播坐标，机器人用历史的距离、信号读数和距离衰减估计候选信号。仿真讨论明确指出，室内向前几米就可能遇到突降。是无线信息参与 frontier 选择的直接先例，使用已知基站位置，目标是多机器人共享探索信息。[作者论文](https://staff.fnwi.uva.nl/a.visser/publications/wmcnr2008.pdf) |
+| Ghaffarkhah 与 Mostofi，IEEE TAC 2011，*Communication-Aware Motion Planning in Mobile Networks* | 用少量已测信号、基站距离趋势和空间相关的遮挡波动，给未访问位置估计信号分布。可复用沿路线共同建模的思路。固定站链路及追踪任务和 WiFiNav 不同，早期估计 AP 与未知墙的影响需要另验。[作者论文](https://web.ece.ucsb.edu/~ymostofi/papers/TAC11.pdf) |
+| Muralidharan 与 Mostofi，*Autonomous Robots* 2020，*Statistics of the Distance Traveled until Successful Connectivity for Unmanned Vehicles* | 研究机器人沿路线走多远才能首次恢复连接，考虑遮挡相关和多径。可借鉴用距离描述连续失联的思路。论文的首次连通距离与 WiFiNav 的全路线最长连续弱段是两个量，解析结果有路径和信道模型条件。[期刊论文](https://doi.org/10.1007/s10514-019-09850-7) |
+| Feng 等，IEEE *Communications Magazine* 2026，*Active Outage Mapping for Emergency Communications with Uncertainty-Aware Radio Environment Maps* | 用稀疏读数和高斯过程估计阈值边界，优先在判断不准的地方补采。论文用应急覆盖仿真验证，给出了围绕服务门槛验收的先例。主动补采需要动作，原冻结 VLFM 回放只能借鉴阈值判断部分。[IEEE 原文](https://ieeexplore.ieee.org/abstract/document/11613105) |
+| Bjorndahl 等，IEEE DySPAN 2026，*PropSplat* | 用现场的带坐标信号样本拟合场地模型，无需建筑图。论文中 5.38 dB RMSE 来自室外路测划分，室内例子是 BLE。当前无相同场地的预采样点，保留为场地建模对照。[IEEE 论文](https://doi.org/10.1109/DySPAN69846.2026.11571104) |
+| *Bridging Visual and Wireless Sensing via a Unified Radiation Field for 3D Radio Map Construction*，*npj Wireless Technology* 2026 | 用场地图像与阵列信道测量预建无线场，再规划避开弱区的路线。论文的零样本新发射端试验在已训练场地内，标准训练设定中一个发射端位置使用 2,560 个训练样本。与新场景的轨迹前缀条件有区别，适合用于对照预先建图假设。[期刊论文](https://www.nature.com/articles/s44459-026-00067-6) |
+
+上一轮的两篇直接参考继续保留。Parasuraman 等用位姿及历史 RSS 做沿未来轨迹的在线预测，无需预先给定 AP 坐标，可做无坐标阶段的对照。PropEM-L 从稀疏 3D 点云、发收坐标和无线配置提取传播特征再拟合，提供局部几何的参考。当前回放只测试了按二维可见挡段扣固定损耗，尚未复现 PropEM-L 的学习模型。[在线轨迹预测](https://doi.org/10.1016/j.adhoc.2022.103014) · [PropEM-L](https://www.roboticsproceedings.org/rss18/p014.html)
+
+**待验收的优先方案。** 保留 AP 距离版为对照，在相同候选路线估计“最长连续低于 −75 dBm 的路段超过 2 m”的风险。先检查路径预测、AP 当步置信度、历史观测离候选的距离和未知段比例是否能区分风险。用按场景隔离的开发数据校准，比较相同可判覆盖率下的误报、漏报及前 25 步表现。对证据不足的路线保留不确定。若用模型生成多条可能的沿途信号，需保留相邻位置的空间相关性。既有 GP 的名义 90% 区间在原对照上覆盖约 53%，使用新置信区间前须核查实际覆盖率。固定候选离线验证完成后再考虑导航接入。真实 AP、完整地图和未来读数继续只用于离线评分或诊断。本次只完成文献核对和方案记录。[前期 GP 试验](../experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md)
