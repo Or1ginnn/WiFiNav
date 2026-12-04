@@ -190,7 +190,7 @@ def predictions(row):
     rule = float(row["same_side_dbm"]) if support else legacy
     return {"legacy": (legacy, not matched), "propem": (float(row["propem_dbm"]), not matched),
             "same_side": (rule, not support),
-            **{name: (rule if support else float(row[name + "_dbm"]), not support) for name in MATCH_MODES}}
+            **{name: (rule if support else float(row["wall_" + name + "_dbm"]), not support) for name in MATCH_MODES}}
 
 
 def measure(rows, method):

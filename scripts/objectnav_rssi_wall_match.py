@@ -85,6 +85,6 @@ def wall_match(cells, targets, ap, observed):
         for name, (cost, estimates) in penalties.items():
             ids = np.argsort(cost[i], kind="stable")[:24]
             weight = np.exp(-(cost[i, ids] - cost[i, ids[0]]))
-            row[name + "_dbm"], row[name + "_mass"] = interval_peak(estimates[i, ids], weight)
+            row["wall_" + name + "_dbm"], row["wall_" + name + "_mass"] = interval_peak(estimates[i, ids], weight)
         rows.append(row)
     return rows

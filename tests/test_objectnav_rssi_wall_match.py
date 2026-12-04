@@ -37,12 +37,12 @@ class WallMatchTests(unittest.TestCase):
     def test_unknown_bridge_remains_insufficient(self):
         result, = wall_match(self.cells, self.target, self.ap, LocalMap(gap=1.0))
         self.assertIsNone(result["same_side_dbm"])
-        self.assertAlmostEqual(result["ray_dbm"], self.clear)
+        self.assertAlmostEqual(result["wall_ray_dbm"], self.clear)
 
     def test_relative_crossing_adjustment_only_applies_difference(self):
         result, = wall_match(self.cells, self.target, self.ap, LocalMap(crossings=(1, 0, 0)))
         self.assertIsNone(result["same_side_dbm"])
-        self.assertAlmostEqual(result["ray_relative_dbm"], self.clear - 8.0)
+        self.assertAlmostEqual(result["wall_ray_relative_dbm"], self.clear - 8.0)
 
     def test_separate_modes_are_not_averaged(self):
         estimate, mass = interval_peak(np.array([-60.0, -59.0, -68.0]), np.array([2.0, 2.0, 1.0]))
