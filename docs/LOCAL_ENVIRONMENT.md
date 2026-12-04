@@ -340,3 +340,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-04，候选点不确定判断用归档 JSON 与 CSV 在 CPU 重算。本机两次与服务器项目现有 Python 3.11 环境一次复算一致，服务器产物位于 `runtime/diagnostics/objectnav_frontier_uncertainty_20261204/attempt02/`。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#证据不足时暂缓判断)
 
 2026-12-04，PropEM 线性适配复用 Habitat 0.3.0、原 5 cm NavMesh 和归档地图快照，在 CPU 完成两次一致的回放。服务器直连 GitHub 超时，改用既有 bundle 快进流程。产物位于 `runtime/diagnostics/objectnav_frontier_propem_20261204/`。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#propem-线性适配和-frontier-坐标复核)
+
+2026-12-04，局部图匹配历史 RSSI 两次使用 Habitat 0.3.0 环境的 CPU 复算，产物位于 `runtime/diagnostics/objectnav_frontier_neighbors_20261204/`。测试沿用项目 Python 3.11 环境，服务和 GPU 无需调用。服务器直连 GitHub 检查超时，采用 bundle 快进。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#用局部图匹配历史测点)
