@@ -21,7 +21,8 @@ TOLERANCE = 3.
 TARGET = .70
 SEED = 20261204
 BASE = ("distance_dbm", "propem_dbm", "nearest_dbm", "modal_dbm", "gp_dbm", "ray_dbm", "matched_dbm")
-TRAINED = ("bias", "huber", "extra_trees", "boosted_median", "modal_residual")
+TRAINED = ("bias", "huber", "extra_trees", "boosted_median", "modal_residual", "learned_selector")
+HYBRID = "local_support_selector"
 FEATURES = (*BASE, "anchor_spread", "nearest_m", "nearest_bridge_hits", "nearest_bridge_unknown_m",
             "matched_count", "observed_hits", "unknown_m", "occupied_m", "ap_distance_m", "robot_distance_m")
 
@@ -50,9 +51,26 @@ def train_features(matrix):
 def predict(method, rows, matrix, truth, train, test_matrix):
     if method in BASE:
         return test_matrix[:, BASE.index(method)]
+    if method == HYBRID:
+        index = {name: i for i, name in enumerate(FEATURES)}
+        close_clear = ((test_matrix[:, index["nearest_m"]] <= 1.5)
+                       & (test_matrix[:, index["nearest_bridge_hits"]] == 0)
+                       & (test_matrix[:, index["nearest_bridge_unknown_m"]] <= .25))
+        result = np.where(close_clear, test_matrix[:, index["nearest_dbm"]], test_matrix[:, index["modal_dbm"]])
+        return np.where(test_matrix[:, index["matched_count"]] >= 2, test_matrix[:, index["matched_dbm"]], result)
     residual = truth[train] - matrix[train, 0]
     weight = fit_weights(rows, train) * len(train)
     train_x, test_x = train_features(matrix[train]), train_features(test_matrix)
+    if method == "learned_selector":
+        # Regress each fixed predictor's chance of hitting ±3 dB using only other scenes.
+        order = [BASE.index(m) for m in ("modal_dbm", "nearest_dbm", "gp_dbm", "propem_dbm",
+                                         "distance_dbm", "ray_dbm", "matched_dbm")]
+        hit = np.abs(matrix[train][:, order] - truth[train, None]) <= TOLERANCE
+        model = ExtraTreesRegressor(n_estimators=96, max_depth=5, min_samples_leaf=20,
+                                    random_state=SEED, n_jobs=1)
+        model.fit(train_x, hit.astype(float), sample_weight=weight)
+        best = np.asarray(order)[np.argmax(model.predict(test_x), axis=1)]
+        return test_matrix[np.arange(len(test_matrix)), best]
     if method == "bias":
         trial = np.arange(-8., 8.01, .25)
         hits = np.abs(residual[:, None] - trial[None, :]) <= TOLERANCE
@@ -140,7 +158,7 @@ def development(source, output):
     assert len(rows) == 4275
     scenes = np.array([r["scene"] for r in rows])
     assert len(set(scenes)) == 4
-    methods = (*BASE, *TRAINED)
+    methods = (*BASE, HYBRID, *TRAINED)
     output.mkdir()
     protocol = {**identity(source), "methods": methods, "coverage": 1.,
                 "split": "Leave one entire scene out. Reweight repeat task coordinates and scenes in fits.",

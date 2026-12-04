@@ -217,6 +217,7 @@ def holdout(output, gpu):
             mesh = MEDIUM / f"{scene}.navmesh"
             assert digest(mesh) == manifest[case]["mesh_sha256"]
             geometry["navmesh"] = str(mesh.relative_to(ROOT))
+            geometry["source_sha256"][geometry["navmesh"]] = manifest[case]["mesh_sha256"]
             path, config, scene_spec = inputs[scene]
             _, episodes, _ = load_scene(path, scene_spec, config, split="train")
             episode = {**episodes["episodes"][traces[case]["source_row"]], "start_position": trace["positions"][0]}
