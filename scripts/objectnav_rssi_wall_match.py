@@ -29,7 +29,7 @@ def interval_peak(values, weights):
     )
 
 
-def wall_match(cells, targets, ap, observed):
+def wall_match(cells, targets, ap, observed, *, audit=False):
     """Compare AP rays without treating unobserved cells as free space."""
     ap = np.asarray(ap)
     anchors = np.array([p for p, _ in cells.values()])
@@ -67,8 +67,15 @@ def wall_match(cells, targets, ap, observed):
         "ray_hidden": (ray_cost + shape_cost + 0.55 * np.abs(drift), hidden),
     }
 
-    same = ((distance <= 2.5) & (bridge_hits == 0) & (bridge_unknown <= 0.65)
-            & (drift == 0) & (np.abs(unknown_gap) <= 0.8) & (thickness_gap <= 0.25))
+    tests = {
+        "distance": distance <= 2.5,
+        "bridge_obstacle": bridge_hits == 0,
+        "bridge_unknown": bridge_unknown <= 0.65,
+        "ap_crossings": drift == 0,
+        "ap_unknown": np.abs(unknown_gap) <= 0.8,
+        "ap_thickness": thickness_gap <= 0.25,
+    }
+    same = np.logical_and.reduce(list(tests.values()))
     rows = []
     for i in range(n):
         candidates = np.flatnonzero(same[i])
@@ -86,5 +93,50 @@ def wall_match(cells, targets, ap, observed):
             ids = np.argsort(cost[i], kind="stable")[:24]
             weight = np.exp(-(cost[i, ids] - cost[i, ids[0]]))
             row["wall_" + name + "_dbm"], row["wall_" + name + "_mass"] = interval_peak(estimates[i, ids], weight)
+        if audit:
+            row.update(match_audit(i, tests, ranges, unknown, distance, bridge_unknown,
+                                   bridge_hits, values, ray_gap, penalties))
         rows.append(row)
     return rows
+
+
+def match_audit(index, tests, ranges, unknown, distance, gaps, obstacles, values, ray_gap, penalties):
+    """Record filter eliminations and additional causal candidates for offline comparison."""
+    masks = {key: matrix[index] for key, matrix in tests.items()}
+    d = distance[index]
+    value = values[index]
+    blocked = obstacles[index]
+    gap = gaps[index]
+    ray_offset = ray_gap[index]
+    count = len(d)
+    n_targets = len(ranges) - count
+    corridor = masks["distance"] & masks["bridge_obstacle"]
+    base = {
+        "history_count": count,
+        "target_ray_unknown_fraction": float(unknown[index] / max(ranges[index], 1e-9)),
+        "close_known_boundary_m": float(gap[np.argmin(d)]),
+        "closest_clear_bridge_m": float(np.min(d[blocked == 0])) if (blocked == 0).any() else None,
+    }
+    eligible = np.ones(count, dtype=bool)
+    for name, mask in masks.items():
+        eligible &= mask
+        base["after_" + name] = int(eligible.sum())
+        others = [other for label, other in masks.items() if label != name]
+        base["without_" + name] = int(np.logical_and.reduce(others).sum())
+    base["target_ray_known_m"] = float(ranges[index] - unknown[index])
+    base["far_candidates"] = int((~masks["distance"]).sum())
+    closest = np.argsort(d, kind="stable")[:6]
+    local_gap = gap[closest]
+    weights = np.exp(-(d[closest] - d[closest[0]]) / 0.85 - 2.0 * blocked[closest] - local_gap)
+    base["near_peak_dbm"], base["near_peak_mass"] = interval_peak(value[closest], weights)
+    cost = penalties["bridge"][0][index]
+    anchor = int(cost.argmin())
+    base["bridge_anchor_distance_m"] = float(d[anchor])
+    base["bridge_anchor_unknown_m"] = float(gap[anchor])
+    base["bridge_anchor_min_n"] = float(np.min(d))
+    base["bridge_anchor_delta_db"] = float(value[anchor] - value[np.argmin(d)])
+    base["bridge_anchor_dbm"] = float(value[anchor])
+    base["soft_ray_gap_m"] = float(ray_offset[anchor])
+    base["best_bridge_unknown_m"] = float(np.min(gap[corridor])) if corridor.any() else None
+    base["ap_prefix_known_m"] = float((ranges[n_targets:] - unknown[n_targets:])[anchor])
+    return base
