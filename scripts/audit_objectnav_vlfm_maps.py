@@ -81,7 +81,7 @@ def snapshot(mapper, seen, start_xz, heading):
     }
 
 
-def map_worker(wire):
+def map_worker(wire, *, export_frontiers=False):
     import cv2
     import torch
     import vlfm
@@ -148,6 +148,8 @@ def map_worker(wire):
                           "observed_cells": len(history)}
             elif step in map_steps:
                 result = snapshot(mapper, seen, episode["start_xz"], episode["heading"])
+                if export_frontiers:
+                    result["frontier_xy"] = mapper.frontiers.tolist()
             else:
                 continue
             pickle.dump((step,result), wire, protocol=4)
@@ -232,7 +234,8 @@ def capture(output, gpu):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     jobs = parser.add_subparsers(dest="mode", required=True)
-    jobs.add_parser("worker")
+    worker = jobs.add_parser("worker")
+    worker.add_argument("--export-frontiers", action="store_true")
     replay = jobs.add_parser("capture")
     replay.add_argument("output", type=Path)
     replay.add_argument("--gpu", type=int, default=0)
@@ -240,6 +243,6 @@ if __name__ == "__main__":
     if args.mode == "worker":
         wire = sys.stdout.buffer
         with redirect_stdout(sys.stderr):
-            map_worker(wire)
+            map_worker(wire, export_frontiers=args.export_frontiers)
     else:
         capture(args.output,args.gpu)

@@ -108,7 +108,7 @@ def numeric_features(cells, points, ap, observed, robot):
     return result
 
 
-def extract(case, decisions, positions, readings, maps_path, receipt, references):
+def extract(case, decisions, positions, readings, maps_path, receipt, references, feature_fn=numeric_features):
     if not decisions:
         assert receipt["maps"] == 0
         return []
@@ -125,7 +125,7 @@ def extract(case, decisions, positions, readings, maps_path, receipt, references
             if ap["point_xz"] is None:
                 continue
             points = np.array([row["endpoint_xz"] for row in candidates])
-            estimates = numeric_features(cells, points, ap["point_xz"], ObservedMap(snapshot), positions[step, [0, 2]])
+            estimates = feature_fn(cells, points, ap["point_xz"], ObservedMap(snapshot), positions[step, [0, 2]])
             for row, values in zip(candidates, estimates):
                 key = case, step, row["ordinal"]
                 ref = references.pop(key)
@@ -139,7 +139,7 @@ def extract(case, decisions, positions, readings, maps_path, receipt, references
     return output
 
 
-def development():
+def development(feature_fn=numeric_features):
     csi = verified_json(DIAG / "objectnav_csi_frontier20_20261202/attempt01/protocol.json", SOURCE_PROTOCOL_SHA)
     parent = verified_json(OBSTRUCTION / "attempt01/protocol.json", OBSTRUCTION_PROTOCOL_SHA)
     capture = OBSTRUCTION / "capture01"
@@ -161,7 +161,7 @@ def development():
             ]} for d in task["decisions"]]
             rows.extend(extract(case, decisions, np.array(traces[case]["trace"]["positions"]),
                                 prepared[case]["samples_dbm"], capture / f"{case}.map.jsonl.gz",
-                                receipt[case], references))
+                                receipt[case], references, feature_fn))
     assert len(rows) == 4275 and not references
     return rows, {"input_csv_sha256": PROPEM_SHA, "map_receipt_sha256": parent["capture_receipt_sha256"],
                   "profile_sha256": csi["profile_sha256"], "vlfm_revision": csi["model_revision"], "cases": csi["cases"]}
