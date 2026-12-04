@@ -348,3 +348,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-04，RSSI 数值验收的开发特征在服务器 CPU 生成，独立四场景的 723 帧深度由空闲物理 GPU 3 重放，复用 Habitat 0.3.0。GPU 3 完成后回到 15 MiB、0% 利用率。拟合和评分使用本机现有 CommAI Python 3.11 及 scikit-learn 1.8.0，源特征、冻结清单和结果复制到服务器 `runtime/diagnostics/objectnav_frontier_numeric_20261204/`。[结果及复现](experiments/objectnav_frontier_obstruction_2026-12-04.md#具体-rssi-的-3-db-命中率)
 
 2026-12-04，遮挡匹配开发复算使用 Habitat 0.3.0 的 Python 3.9 和 CPU。独立深度回放使用物理 GPU 1，开始时空余 22,052 MiB，渲染只在回放进程期间运行；沿用项目原 VLFM 地图工作进程和已有环境，无需模型服务。代码通过 GitHub 发布，服务器直连超时的一次改用 bundle 快进。产物在 `runtime/diagnostics/objectnav_rssi_wall_match_20261204/`。[结果](experiments/objectnav_frontier_obstruction_2026-12-04.md#按遮挡条件借用历史读数)
+
+2026-12-04，RSSI 匹配退步诊断复用 Habitat 0.3.0 与归档地图，CPU 重算。五场景的 CSI 使用项目现有 LLVM 19 和 Sionna RT 环境，接收进程显式加载系统 libstdc++，保留缺库与 ABI 失败日志。原生 NavMesh 的深度回放使用启动时空闲的 GPU 3，完成后回到 15 MiB、0%。产物位于 `runtime/diagnostics/objectnav_rssi_wall_repair_20261204/`。[记录](experiments/objectnav_frontier_obstruction_2026-12-04.md#证据不足与预测退步复核)
