@@ -42,7 +42,7 @@ def freeze(out):
     pins = {key: val for val, key in map(str.split, trace_pins.read_text().splitlines())}
     if len(fine) != 48 or len(pairs) != 100 or fine_meta["split"] != "train":
         raise ValueError("Unexpected source cohort")
-    layouts = {s["scene"]: (path, config, s) for path, config, s, _ in scene_inputs(old_meta)}
+    layouts = {s["scene"]: (path, s, config) for path, config, s, _ in scene_inputs(old_meta)}
     profiles = {".05": (VLFM_APEXNAV_PROFILE, fine_meta), "native": (VLFM_OFFICIAL_PROFILE, old_meta)}
     for profile, metadata in profiles.values():
         verified_json(profile, metadata["execution_profile_sha256"])
