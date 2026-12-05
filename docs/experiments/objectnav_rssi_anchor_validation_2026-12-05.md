@@ -52,5 +52,5 @@
 
 - 原百条批次归因复现位于 ~/WiFiNav/runtime/diagnostics/objectnav_rssi_anchor_audit_20261205/diagnose02，提交 bc95739，原清单 SHA256 为 8d73cd70a6b346e0fbe69f9a6fbd6b10df99acb5d4a05f69253c3f9b5915524e，逐条归因汇总 SHA256 为 1595c4033bbfe09992db7d04411d51dec51c7ab9130337c2c1f4a08d8d92fb4d。
 - 同目录 frozen_rule.json 的 SHA256 为 3443dbdbb11ff3433dc9599723c18a1c6422255ea3548018ddb19de88782d012。开发阶段的重加权在 15 场景独立重跑，除代码登记字段外逐条一致。摘要 reweight_dev_repeat02_summary.json 的 SHA256 为 9494ceba27461bd1913927230c3dd78eb393c87245a4d2e3d55b9195a78beb75。
-- 独立回放提交 7d57475，holdout02/manifest.json SHA256 为 3871a518fe0f34d30f767430178519cb753f8efc48c98bb524a4a1b1d7ae8，包含原轨迹、AP 布局、VLFM revision 和配置指纹。独立预测汇总 reweight_holdout02_summary.json SHA256 为 8b99c78d9a051a561a283c1d8a3425b167050663ae837f56f1c9f5489c397be4，再算六个场景的逐点结果和汇总字节一致。
+- 独立回放提交 7d57475，holdout02/manifest.json SHA256 为 3871a518fe0f34d30f767430178519cb753f8bb49015689e12647e706fef1ab0，包含原轨迹、AP 布局、VLFM revision 和配置指纹。独立预测汇总 reweight_holdout02_summary.json SHA256 为 8b99c78d9a051a561a283c1d8a3425b167050663ae837f56f1c9f5489c397be4，再算六个场景的逐点结果和汇总字节一致。
 - GPU 管理库和内核驱动版本仍不一致。沿用已有 Mesa CPU 回放和 Sionna 2.2.0 CPU 环境。服务器和本机各通过 50 项 ObjectNav 测试。
