@@ -59,6 +59,8 @@ WIFI+Nav/
 │   ├── audit_objectnav_rssi_unknown_map.py  # 同批核验未知段禁止提升 RSSI 的规则
 │   ├── audit_objectnav_rssi_unknown_transfer.py # 五场景冻结轨迹与同源接收器独立复验
 │   ├── audit_objectnav_rssi_unknown_scale.py # 百条归档轨迹的候选 RSSI 规模对照
+│   ├── audit_objectnav_rssi_anchor_failures.py # 百条批次的地图未知与历史读数借用归因
+│   ├── audit_objectnav_rssi_anchor_proxy.py # 本机旧 RSSI 归档的最近读数对照
 │   ├── mesa_egl_software.c                   # 仅在 CPU 渲染进程选择 Mesa 软件 EGL
 │   ├── audit_objectnav_known_ap_neural.py     # 固定前缀的神经网络与 NeWRF 核心小样
 │   ├── audit_objectnav_frontier_gp.py         # 普通 GP、WGPPL 和固定候选步数对照
