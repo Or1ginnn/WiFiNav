@@ -141,8 +141,10 @@ def capture(out, scene, gpu):
                 if not finder.load_nav_mesh(str(navigation_mesh_path(geometry))):
                     raise ValueError("Unable to load frozen NavMesh")
                 floor = geometry["floors"][spec["floor"]]
-                rule = SingleFloor(finder, floor["y"], geometry["config"]["floor_tolerance_m"],
-                                   profile["stop_radius_m"], profile["max_actions"])
+                config = geometry["config"]
+                radius = profile.get("stop_radius_m", config["stop_radius_m"])
+                rule = SingleFloor(finder, floor["y"], config["floor_tolerance_m"],
+                                   radius, profile["max_actions"])
                 with gzip.open(path, "rt") as stream:
                     for index, line in enumerate(stream):
                         step, snapshot = json.loads(line)
