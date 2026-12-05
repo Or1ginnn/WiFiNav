@@ -354,3 +354,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 ### 2026-12-05 已知 AP 的同包 CSI 数值小试
 
 复用项目内 Sionna RT 2.2.0 Python 3.11 环境做 CPU 多径标签和配对评分。原作者 NeWRF 与固定前缀神经小试复用 QSVD 的 PyTorch 2.6.0+cu124，临时使用物理 GPU 1。源码归档、作者检查点、运行批次与日志均留在项目 runtime。记录固定版本、标签复核和产物入口见[同包 CSI 对照](experiments/objectnav_known_ap_csi_2026-12-05.md#可复核性)。
+
+2026-12-05，未知遮挡限制 RSSI 加分试验复用 Habitat-Sim 0.3.0 CPU PathFinder 恢复候选坐标，沿用项目 Sionna RT 2.2.0 Python 3.11、LLVM 19 和系统 libstdc++ 并行复算五个场景。没有调用 GPU 或 VLFM 服务。产物在 ~/WiFiNav/runtime/diagnostics/objectnav_known_ap_csi_20261205/unknown_guard01。[协议与结果](experiments/objectnav_known_ap_csi_2026-12-05.md#未知遮挡下禁止提高-rssi)。

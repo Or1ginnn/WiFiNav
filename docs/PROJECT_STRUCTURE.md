@@ -56,6 +56,8 @@ WIFI+Nav/
 │   ├── audit_objectnav_frontier_rssi_errors.py # 核对候选误判的历史读数、图权重与仿真损耗
 │   ├── audit_objectnav_known_ap_csi.py        # 同包 RSSI/CSI 的已知 AP 候选点配对评估
 │   ├── audit_objectnav_csi_false_safe.py     # 拆解已知 AP 下弱信号判成达标的逐点误差
+│   ├── audit_objectnav_rssi_unknown_map.py  # 同批核验未知段禁止提升 RSSI 的规则
+│   ├── audit_objectnav_rssi_unknown_transfer.py # 五场景冻结轨迹与同源接收器独立复验
 │   ├── audit_objectnav_known_ap_neural.py     # 固定前缀的神经网络与 NeWRF 核心小样
 │   ├── audit_objectnav_frontier_gp.py         # 普通 GP、WGPPL 和固定候选步数对照
 │   ├── objectnav_frontier_rssi.py            # 共用历史 RSSI 样本的候选预测和局部图权重
