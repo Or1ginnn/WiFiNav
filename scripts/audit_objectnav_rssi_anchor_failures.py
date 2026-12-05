@@ -92,7 +92,7 @@ def run_scene(batch, output, scene):
         if digest(path) != capture["cases"][case]["map_sha256"]:
             raise ValueError("Observed map changed")
         candidates = sorted({tuple(r["xyz"]) for group in steps.values() for r in group})
-        _, rays = structure.links(ap[None], np.concatenate((samples, np.asarray(candidates))))
+        _, rays = structure.links(ap, np.concatenate((samples, np.asarray(candidates))))
         counts = np.array([len(ray) for ray in rays])
         target_by_pos = dict(zip(candidates, counts[len(history):], strict=True))
         with gzip.open(path, "rt") as stream:
