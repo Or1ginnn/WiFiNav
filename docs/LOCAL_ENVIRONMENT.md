@@ -358,3 +358,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-05，未知遮挡限制 RSSI 加分试验复用 Habitat-Sim 0.3.0 CPU PathFinder 恢复候选坐标，沿用项目 Sionna RT 2.2.0 Python 3.11、LLVM 19 和系统 libstdc++ 并行复算五个场景。没有调用 GPU 或 VLFM 服务。产物在 ~/WiFiNav/runtime/diagnostics/objectnav_known_ap_csi_20261205/unknown_guard01。[协议与结果](experiments/objectnav_known_ap_csi_2026-12-05.md#未知遮挡下禁止提高-rssi)。
 
 2026-12-05，百条 RSSI 开发轨迹规模复验时，服务器 NVML 报告 Driver/library version mismatch，用户态 595.112.07 与内核模块 595.99.02 不一致。通过独立进程使用 Mesa llvmpipe 和已有 Habitat 0.3.0，校验后并行回放 15 个 train 场景。标签沿用 Sionna RT CPU 环境。系统驱动和共享依赖未改动，服务器结果在 ~/WiFiNav/runtime/diagnostics/objectnav_rssi_unknown_scale_20261205/attempt04。[对照和软件渲染校验](experiments/objectnav_rssi_unknown_scale_2026-12-05.md)。
+
+2026-12-05，服务器 SSH 恢复，百条 RSSI 归因和独立六场景的 24 条轨迹使用 CPU 完成。GPU 用户态与内核版本不一致仍在，复用 Mesa EGL 软件渲染及 Sionna RT 2.2.0。产物在 ~/WiFiNav/runtime/diagnostics/objectnav_rssi_anchor_audit_20261205。[执行回执与版本](experiments/objectnav_rssi_anchor_validation_2026-12-05.md#执行与复核)。

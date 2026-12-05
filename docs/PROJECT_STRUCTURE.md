@@ -61,6 +61,8 @@ WIFI+Nav/
 │   ├── audit_objectnav_rssi_unknown_scale.py # 百条归档轨迹的候选 RSSI 规模对照
 │   ├── audit_objectnav_rssi_anchor_failures.py # 百条批次的地图未知与历史读数借用归因
 │   ├── audit_objectnav_rssi_anchor_proxy.py # 本机旧 RSSI 归档的最近读数对照
+│   ├── audit_objectnav_rssi_anchor_reweight.py # 根据已观测遮挡和方向重加权历史 RSSI
+│   ├── freeze_objectnav_rssi_anchor_holdout.py  # 按 ID 固定独立归档轨迹
 │   ├── mesa_egl_software.c                   # 仅在 CPU 渲染进程选择 Mesa 软件 EGL
 │   ├── audit_objectnav_known_ap_neural.py     # 固定前缀的神经网络与 NeWRF 核心小样
 │   ├── audit_objectnav_frontier_gp.py         # 普通 GP、WGPPL 和固定候选步数对照
@@ -169,6 +171,7 @@ WIFI+Nav/
 | CSI 到前方 RSSI | [20 条开发对照](experiments/objectnav_csi_frontier20_2026-12-02.md) | 历史 RSSI、估计 AP 和真实 AP 同候选配对与独立复跑 |
 | 已知 AP 的 CSI 数值预测 | [同包对照](experiments/objectnav_known_ap_csi_2026-12-05.md) | 固定候选、同源多径真值、轻量 CSI 与神经方法对照 |
 | RSSI 数值扩大验证 | [百条规模对照](experiments/objectnav_rssi_unknown_scale_2026-12-05.md) | 15 场景、固定同包 RSSI、三组配对与独立场景复核 |
+| RSSI 高估归因 | [逐点与独立场景](experiments/objectnav_rssi_anchor_validation_2026-12-05.md) | 657 条漏判的地图和历史权重诊断、独立 24 条试验 |
 | 可见遮挡到前方 RSSI | [20 条遮挡修正对照](experiments/objectnav_frontier_obstruction_2026-12-04.md) | 同轨迹深度恢复、候选与沿途弱信号风险 |
 | 正式基线 | [VLFM NoSignal 957 条](experiments/objectnav_vlfm_val957_2026-11-29.md) | 冻结口径、预检、资源状态与正式评测产物 |
 | RSSI 开发对照 | [六对 VLFM 闭环](experiments/objectnav_vlfm_rssi_pilot_2026-11-30.md) | 冻结的开发任务、离线路线见证、历史读数对照与候选点读数对照 |
