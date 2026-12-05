@@ -57,16 +57,20 @@ def update_depth_visibility(seen, obstacle_map, depth, camera, position, yaw, cv
         cv2.line(seen, tuple(origin), tuple(pixel), color=1, thickness=1)
 
 
-def snapshot(mapper, seen, start_xz, heading):
+def snapshot(mapper, seen, start_xz, heading, *, allow_empty=False):
     # VLFM navigation padding and inferred explored pixels do not prove radio visibility.
     occupied = mapper._map & (seen != 0)
     clear = mapper.explored_area & (seen != 0) & ~occupied
     state = np.where(occupied, 2, clear).astype(np.uint8)
     rows, cols = np.nonzero(state)
-    if not len(rows):
+    if len(rows):
+        row, col = int(rows.min()), int(cols.min())
+        view = state[row:rows.max()+1, col:cols.max()+1]
+    elif allow_empty:
+        row, col = (size // 2 for size in state.shape)
+        view = state[row:row+1, col:col+1]
+    else:
         raise ValueError("No depth-supported map cells to export")
-    row, col = int(rows.min()), int(cols.min())
-    view = state[row:rows.max()+1, col:cols.max()+1]
     # Upstream pixel coordinate order is (column, row).
     uv = mapper._px_to_xy(np.array([[col,row], [col+1,row], [col,row+1]]))
     c, s = math.cos(heading), math.sin(heading)
@@ -81,7 +85,7 @@ def snapshot(mapper, seen, start_xz, heading):
     }
 
 
-def map_worker(wire, *, export_frontiers=False):
+def map_worker(wire, *, export_frontiers=False, allow_empty_map=False):
     import cv2
     import torch
     import vlfm
@@ -147,9 +151,11 @@ def map_worker(wire, *, export_frontiers=False):
                 result = {"predictions": forecasts,
                           "observed_cells": len(history)}
             elif step in map_steps:
-                result = snapshot(mapper, seen, episode["start_xz"], episode["heading"])
+                result = snapshot(mapper, seen, episode["start_xz"], episode["heading"],
+                                  allow_empty=allow_empty_map)
                 if export_frontiers:
-                    result["frontier_xy"] = mapper.frontiers.tolist()
+                    has_depth = result["known_free"] or result["known_obstacle"]
+                    result["frontier_xy"] = mapper.frontiers.tolist() if has_depth else []
             else:
                 continue
             pickle.dump((step,result), wire, protocol=4)
@@ -236,6 +242,7 @@ if __name__ == "__main__":
     jobs = parser.add_subparsers(dest="mode", required=True)
     worker = jobs.add_parser("worker")
     worker.add_argument("--export-frontiers", action="store_true")
+    worker.add_argument("--allow-empty-map", action="store_true")
     replay = jobs.add_parser("capture")
     replay.add_argument("output", type=Path)
     replay.add_argument("--gpu", type=int, default=0)
@@ -243,6 +250,6 @@ if __name__ == "__main__":
     if args.mode == "worker":
         wire = sys.stdout.buffer
         with redirect_stdout(sys.stderr):
-            map_worker(wire, export_frontiers=args.export_frontiers)
+            map_worker(wire, export_frontiers=args.export_frontiers, allow_empty_map=args.allow_empty_map)
     else:
         capture(args.output,args.gpu)

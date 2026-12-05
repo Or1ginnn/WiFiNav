@@ -105,7 +105,7 @@ def scene_cases(out, scene):
             yield case, spec, data["geometry"], data["trace"]
 
 
-def capture(out, scene, gpu):
+def capture(out, scene, gpu, *, allow_empty_map=False):
     import habitat_sim
 
     from audit_objectnav_frontier_numeric_inputs import capture_module
@@ -124,6 +124,8 @@ def capture(out, scene, gpu):
     env.pop("LD_PRELOAD", None)
     argv = [os.environ["WIFINAV_VLFM_PYTHON"], str(ROOT / "scripts/audit_objectnav_vlfm_maps.py"),
             "worker", "--export-frontiers"]
+    if allow_empty_map:
+        argv.append("--allow-empty-map")
     records = {}
     with subprocess.Popen(argv, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as worker:
         for case, spec, geometry, trace in cases:
@@ -135,7 +137,7 @@ def capture(out, scene, gpu):
             path = directory / f"{case}.map.jsonl.gz"
             count, drift = replay_map({"case": case, "decisions": steps},
                                       (None, geometry, None, None, episode), trace, profile, gpu, worker, path)
-            options = []
+            options, empty_maps = [], 0
             if count:
                 finder = habitat_sim.PathFinder()
                 if not finder.load_nav_mesh(str(navigation_mesh_path(geometry))):
@@ -150,10 +152,12 @@ def capture(out, scene, gpu):
                         step, snapshot = json.loads(line)
                         if step != steps[index]["step"]:
                             raise ValueError("Captured map steps differ from protocol")
+                        if not (snapshot["known_free"] or snapshot["known_obstacle"]):
+                            empty_maps += 1
                         points = candidates_at(step, snapshot, frames, episode, rule)
                         if points:
                             options.append((step, points))
-            records[case] = {"frames": count, "pose_drift_m": drift, "options": options,
+            records[case] = {"frames": count, "pose_drift_m": drift, "empty_maps": empty_maps, "options": options,
                              "map_sha256": digest(path) if count else None}
             print(case, "frames", count, "decisions", len(options), flush=True)
         pickle.dump(None, worker.stdin, protocol=4)
@@ -227,11 +231,12 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--scene")
     parser.add_argument("--gpu", default=-1, type=int)
+    parser.add_argument("--allow-empty-map", action="store_true")
     args = parser.parse_args()
     if args.stage == "freeze":
         freeze(args.output)
     elif args.stage == "capture":
-        capture(args.output, args.scene, args.gpu)
+        capture(args.output, args.scene, args.gpu, allow_empty_map=args.allow_empty_map)
     elif args.stage == "score":
         score(args.output, args.scene)
     else:
