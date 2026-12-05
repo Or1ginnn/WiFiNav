@@ -19,7 +19,7 @@ from audit_objectnav_rssi_unknown_transfer import score_task
 from objectnav_known_ap_csi import WEAK_DBM
 
 OLDER = ROOT / "runtime/diagnostics/objectnav_vlfm_20261129_version100"
-OLDER_META_SHA = "ab967fa7c576d241d620c8ec2d577f6cb8c6d94bb5c392b3fc143"
+OLDER_META_SHA = "ab967fa7c576d241d620c8ec2d577f6cb8c6d94bb5f7d0d882545c392b3fc143"
 OLDER_PAIRS_SHA = "f6c6338bd14b3362d3869a6b051236dce3e084d2e9809a275dbdc0758990d327"
 OLDER_TRACES_SHA = "3024ab414273b9e47bf8d2c87aa780c3127b39c183b209d14945fa36a0ebb9be"
 PRIOR_SCENES = ("DBBESbk4Y3k", "GsQBY83r3hb", "U3oQjwTuMX8", "g7hUFVNac26",
