@@ -90,6 +90,37 @@ def prepare(target):
                    "protocol_sha256": PROTOCOL_SHA, "decisions": prepared})
 
 
+def score_task(world, structure, case, spec, geometry, trace, decisions, map_path):
+    if not decisions:
+        return [], []
+    floor = geometry["floors"][spec["floor"]]
+    ap, = floor["candidates"]
+    row = {**spec, "case": case}
+    steps, positions, offsets, _ = sampled_receiver_poses(
+        trace, geometry, TURN_DEGREES, spec["scored_actions"])
+    _, history, _ = simulate(world, structure, geometry, row, positions, offsets,
+                             max_interactions=MAX_INTERACTIONS, deterministic=True, consolidate_rays=True)
+    samples = [{"step": int(step), "received": packet is not None, "position_xyz": xyz.tolist(),
+                "rssi_dbm": packet[0] if packet is not None else None}
+               for step, xyz, packet in zip(steps, positions, history, strict=True)]
+    points = sorted({tuple(xyz) for _, options in decisions for xyz in options})
+    labels = []
+    for start in range(0, len(points), 96):
+        xyz = np.array(points[start:start + 96])
+        fixed_yaw = np.broadcast_to(SIDES * WAVELENGTH / 4, (len(xyz), 4, 2))
+        _, _, evidence = simulate(world, structure, geometry, row, xyz, fixed_yaw,
+                                 max_interactions=MAX_INTERACTIONS, deterministic=True, consolidate_rays=True)
+        labels.extend(evidence)
+    by_xyz = {point: label for point, label in zip(points, labels, strict=True)}
+    floor_settings = {"ap_xyz": ap["xyz"], "height_m": geometry["config"]["ap_height_above_floor_m"]
+                      - geometry["config"]["rx_height_above_floor_m"]}
+    options = [(step, [{"xyz": xyz, "truth_dbm": by_xyz[tuple(xyz)]["clean_dbm"],
+                        "blocked": by_xyz[tuple(xyz)]["blocked"]} for xyz in points])
+               for step, points in decisions]
+    rows = prediction_rows(case, case.split(".")[0], floor_settings, options, samples, map_path)
+    return rows, samples
+
+
 def score(prepared_path, scene, target):
     import drjit as dr
 
@@ -113,34 +144,11 @@ def score(prepared_path, scene, target):
         decisions = prepared["decisions"][case]
         if not decisions:
             continue
-        floor = geometry["floors"][spec["floor"]]
-        ap, = floor["candidates"]
-        row = {**spec, "case": case}
-        steps, positions, offsets, _ = sampled_receiver_poses(
-            original["trace"], geometry, TURN_DEGREES, spec["scored_actions"])
-        _, history, _ = simulate(world, structure, geometry, row, positions, offsets,
-                                 max_interactions=MAX_INTERACTIONS, deterministic=True, consolidate_rays=True)
-        samples = [{"step": int(step), "received": packet is not None, "position_xyz": xyz.tolist(),
-                    "rssi_dbm": packet[0] if packet is not None else None}
-                   for step, xyz, packet in zip(steps, positions, history, strict=True)]
-        points = sorted({tuple(xyz) for _, options in decisions for xyz in options})
-        labels = []
-        for start in range(0, len(points), 96):
-            xyz = np.array(points[start:start + 96])
-            fixed_yaw = np.broadcast_to(SIDES * WAVELENGTH / 4, (len(xyz), 4, 2))
-            _, _, evidence = simulate(world, structure, geometry, row, xyz, fixed_yaw,
-                                     max_interactions=MAX_INTERACTIONS, deterministic=True, consolidate_rays=True)
-            labels.extend(evidence)
-        by_xyz = {point: label for point, label in zip(points, labels, strict=True)}
-        floor_settings = {"ap_xyz": ap["xyz"], "height_m": geometry["config"]["ap_height_above_floor_m"]
-                          - geometry["config"]["rx_height_above_floor_m"]}
-        options = [(step, [{"xyz": xyz, "truth_dbm": by_xyz[tuple(xyz)]["clean_dbm"],
-                            "blocked": by_xyz[tuple(xyz)]["blocked"]} for xyz in points])
-                   for step, points in decisions]
-        results.extend(prediction_rows(case, scene, floor_settings, options, samples, path))
+        rows, samples = score_task(world, structure, case, spec, geometry, original["trace"], decisions, path)
+        results.extend(rows)
         poses[case] = samples
-        print(case, "candidate positions", len(points), "received packets", sum(s["received"] for s in samples),
-              flush=True)
+        print(case, "candidate positions", len({tuple(r["xyz"]) for r in rows}),
+              "received packets", sum(sample["received"] for sample in samples), flush=True)
     write(target, {"commit": commit(), "prepared_sha256": digest(prepared_path), "tasks": tasks,
                    "manifest_sha256": MANIFEST_SHA, "script_sha256": digest(Path(__file__)),
                    "guard_sha256": digest(Path(GUARD_SCRIPT)),
