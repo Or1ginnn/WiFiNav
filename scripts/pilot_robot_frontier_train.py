@@ -102,9 +102,24 @@ def load_data(out, specs, split):
     return rows,torch.tensor(np.asarray(xs)),torch.tensor(np.asarray(auxs)),indexes
 
 
-def labeled(data):
+def select_training_rows(rows, indexes, specs, count):
+    """Retain every eligible pilot row; sample extras without inspecting signal magnitude."""
+    eligible = [i for i,j in enumerate(indexes) if rows[j]["truth"] is not None]
+    prior = [i for i in eligible if specs[rows[indexes[i]]["case"]].get("reused")]
+    if not len(prior) <= count <= len(eligible):
+        raise ValueError(f"Need {count} training rows, found {len(eligible)} including {len(prior)} pilot rows")
+    prior_set = set(prior)
+    def rank(i):
+        r = rows[indexes[i]]
+        key = f'frontier-5k-01/{r["case"]}/{r["step"]}/{r["ordinal"]}'
+        return hashlib.sha256(key.encode()).digest()
+    extra = sorted((i for i in eligible if i not in prior_set), key=rank)
+    return sorted(prior + extra[:count-len(prior)])
+
+
+def labeled(data, selected=None):
     rows,x,aux,idx = data
-    valid = [i for i,j in enumerate(idx) if rows[j]["truth"] is not None]
+    valid = [i for i,j in enumerate(idx) if rows[j]["truth"] is not None] if selected is None else selected
     if not valid:
         raise ValueError("No scoreable predictions on split")
     return x[valid],aux[valid],torch.tensor([rows[idx[i]]["truth"] for i in valid],dtype=torch.float32)
@@ -133,13 +148,20 @@ def first_per_cell(rows):
 def main(out):
     target = out/"model"
     target.mkdir()
-    specs = read(out/"manifest.json")["cases"]
+    manifest = read(out/"manifest.json")
+    specs = manifest["cases"]
     torch.manual_seed(SEED)
     torch.set_num_threads(3)
     torch.use_deterministic_algorithms(True)
     train = load_data(out,specs,"train")
     calib = load_data(out,specs,"calibration")
-    x,a,y = labeled(train)
+    selected = None
+    if "training_count" in manifest:
+        rows, _, _, indexes = train
+        selected = select_training_rows(rows, indexes, specs, manifest["training_count"])
+        keys = [(rows[indexes[i]]["case"], rows[indexes[i]]["step"], rows[indexes[i]]["ordinal"]) for i in selected]
+        save(target/"fit_rows.json", keys)
+    x,a,y = labeled(train, selected)
     vx,va,vy = labeled(calib)
     model = Predictor()
     optim = torch.optim.AdamW(model.parameters(),lr=.001)
@@ -166,19 +188,42 @@ def main(out):
                "weights_sha256":hashlib.sha256((target/"best.pt").read_bytes()).hexdigest(),
                "seed":SEED,"torch":torch.__version__,"best_epoch":best_epoch,"calibration_mae":epochs,
                "cases":{k:v["split"] for k,v in specs.items()},"splits":{}}
-    for name,data in [("train",train),("calibration",calib),("test",load_data(out,specs,"test"))]:
+    splits = {"train": train, "calibration": calib, "test": load_data(out,specs,"test")}
+    pilot = None
+    if any(s["split"] == "fresh" for s in specs.values()):
+        splits["fresh"] = load_data(out,specs,"fresh")
+        pilot_path = Path(__file__).resolve().parents[1]/"runtime/diagnostics/robot_frontier_cnn_20261208/run01/model/best.pt"
+        digest = hashlib.sha256(pilot_path.read_bytes()).hexdigest()
+        if digest != "9cec39204c324b098a78e8070894b0cf8f404229d4a385cf1f0babdf887861f5":
+            raise ValueError("Unexpected pilot weights")
+        pilot = Predictor()
+        pilot.load_state_dict(torch.load(pilot_path,map_location="cpu"))
+        pilot.eval()
+        summary["pilot_sha256"] = digest
+        summary["fit_rows_sha256"] = hashlib.sha256((target/"fit_rows.json").read_bytes()).hexdigest()
+    summary["fitted_rows"] = len(y)
+    for name,data in splits.items():
         rows,xx,aa,idx = data
         with torch.no_grad():
             preds = torch.cat([model(i,j) for i,j in zip(xx.split(64),aa.split(64))]).tolist()
         for j,p in zip(idx,preds):
             rows[j]["cnn"] = p
+        methods = ["baseline","cnn"]
+        if pilot is not None and name in ("test","fresh"):
+            with torch.no_grad():
+                old_preds = torch.cat([pilot(i,j) for i,j in zip(xx.split(64),aa.split(64))]).tolist()
+            for row in rows:
+                row["pilot_cnn"] = None
+            for j,prediction in zip(idx,old_preds):
+                rows[j]["pilot_cnn"] = prediction
+            methods.append("pilot_cnn")
         after_warmup = [row for row in rows if row["step"] >= 20]
         scopes = {"after_warmup": after_warmup, "after_warmup_first_per_20cm": first_per_cell(after_warmup),
                   "all": rows, "first_per_20cm": first_per_cell(rows),
                   "first25": [row for row in rows if row["step"] < 25]}
         for scene in sorted({r["scene"] for r in rows}):
             scopes[scene] = [r for r in rows if r["scene"]==scene]
-        summary["splits"][name] = {s:{m:metrics(group,m) for m in ["baseline","cnn"]} for s,group in scopes.items()}
+        summary["splits"][name] = {s:{m:metrics(group,m) for m in methods} for s,group in scopes.items()}
         save(target/f"{name}.predictions.json",rows)
     save(target/"summary.json",summary)
     print(json.dumps(summary["splits"]["test"]["after_warmup"],indent=2))

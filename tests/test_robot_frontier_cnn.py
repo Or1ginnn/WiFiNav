@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from pilot_robot_frontier_train import features, metrics
+from pilot_robot_frontier_train import features, metrics, select_training_rows
 
 
 class FrontierCNNTest(unittest.TestCase):
@@ -28,6 +28,23 @@ class FrontierCNNTest(unittest.TestCase):
         self.assertGreater(x[3,32,33],0)
         _,a,b,status = features([0,0],[0,0],self.view,h,0)
         self.assertEqual((a,b,status),(None,None,"insufficient"))
+
+    def test_training_draw_preserves_old_rows_and_ignores_signal_values(self):
+        rows = [dict(case="old" if i < 2 else "new", step=i, ordinal=0, truth=-60-i)
+                for i in range(8)]
+        rows[2]["truth"] = None
+        specs = {"old": {"reused": True}, "new": {}}
+        eligible_indexes = list(range(7))
+        chosen = select_training_rows(rows, eligible_indexes, specs, 4)
+        self.assertEqual(len(chosen), 4)
+        self.assertTrue({0, 1}.issubset(chosen))
+        self.assertFalse({2, 7}.intersection(chosen))
+        for row in rows:
+            if row["truth"] is not None:
+                row["truth"] = -110
+        self.assertEqual(chosen, select_training_rows(rows, eligible_indexes, specs, 4))
+        with self.assertRaises(ValueError):
+            select_training_rows(rows, eligible_indexes, specs, 7)
 
     def test_denominators(self):
         rows = [dict(truth=t,cnn=p,reason="ok" if t is not None else "off_mesh",status="rough")
