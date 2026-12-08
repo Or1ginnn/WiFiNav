@@ -1,0 +1,37 @@
+"""Prefix, frame, abstention and denominator regressions for the robot-only pilot."""
+import base64
+import sys
+from pathlib import Path
+import unittest
+
+import numpy as np
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+from pilot_robot_frontier_train import features, metrics
+
+
+class FrontierCNNTest(unittest.TestCase):
+    def setUp(self):
+        state = np.array([[0,1],[2,0]],dtype=np.uint8)
+        self.view = dict(shape=[2,2],state_b64=base64.b64encode(state).decode(),
+                         first_center_xz=[0,0],column_step_xz=[0,-.2],row_step_xz=[-.2,0])
+
+    def test_same_frame_and_prefix(self):
+        h = [[0,[0,.2],None],[3,[.2,0],-80],[6,[0,0],-55]]
+        x,a,b,_ = features([0,0],[0,.2],self.view,h,3)
+        old = features([0,0],[0,.2],self.view,h[:2],3)
+        np.testing.assert_array_equal(x,old[0])
+        np.testing.assert_array_equal(a,old[1])
+        self.assertEqual(b,-80)
+        self.assertEqual(x[0,32,33],1)
+        self.assertEqual(x[1,33,32],1)
+        self.assertGreater(x[4,33,32],0)
+        self.assertGreater(x[3,32,33],0)
+        _,a,b,status = features([0,0],[0,0],self.view,h,0)
+        self.assertEqual((a,b,status),(None,None,"insufficient"))
+
+    def test_denominators(self):
+        rows = [dict(truth=t,cnn=p,reason="ok" if t is not None else "off_mesh",status="rough")
+                for t,p in [(-80,-75),(-80,None),(-75,-78),(None,-50)]]
+        result = metrics(rows,"cnn")
+        self.assertEqual([result[k] for k in ("scoreable","emitted","hit3","hit5","weak",
+                                               "false_safe","false_weak","weak_abstain")],[3,2,1,2,2,1,1,1])
