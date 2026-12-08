@@ -30,7 +30,7 @@ def unique_rays(interactions, vertices, delays, reflected):
     return keep
 
 
-def localize(positions, offsets, packets, bounds):
+def fit_planar(positions, offsets, packets, bounds):
     """Return a coordinate only if several separated observations support it."""
     from audit_objectnav_ap_grid import search_grid
     from audit_objectnav_ap_receiver import WAVELENGTH, covariance
@@ -73,8 +73,17 @@ def localize(positions, offsets, packets, bounds):
         "status": "estimated" if adequate else "low_confidence",
         "views": len(observed), "support": len(supporters), "support_span_m": span,
         "score_gap": gap if math.isfinite(gap) else None,
-        "proposal_xz": [float(proposal[0]), float(-proposal[1])],
+        "proposal_xy": proposal.tolist(),
     }
+
+
+def localize(positions, offsets, packets, bounds):
+    """Historical Sionna XY fitter with a Habitat XZ diagnostic field."""
+    point, evidence = fit_planar(positions, offsets, packets, bounds)
+    proposal = evidence.pop("proposal_xy", None)
+    if proposal is not None:
+        evidence["proposal_xz"] = [proposal[0], -proposal[1]]
+    return point, evidence
 
 
 def select_ap_position(confirmed, evidence):
