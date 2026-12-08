@@ -10,8 +10,8 @@ radio=runtime/envs/sionna_rt_2_2_0_py311/bin/python
 shim="$PWD/runtime/diagnostics/objectnav_rssi_unknown_scale_20261205/mesa_egl_software.so"
 out=${1:?supply a new project runtime directory}
 script=scripts/pilot_robot_frontier_data.py
-"$py" "$script" freeze "$out"
-mapfile -t scenes < <(python3 -c 'import json,sys; print(*sorted({r["scene"] for r in json.load(open(sys.argv[1]))["cases"].values()}),sep="\n")' "$out/manifest.json")
+"$py" "$script" "${2:-freeze}" "$out"
+mapfile -t scenes < <(python3 -c 'import json,sys; print(*sorted({r["scene"] for r in json.load(open(sys.argv[1]))["cases"].values() if not r.get("reused")}),sep="\n")' "$out/manifest.json")
 scene_job() {
   LD_PRELOAD="$shim" "$py" -u "$script" capture "$out" "$1" &&
   LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 "$radio" -u "$script" radio "$out" "$1"
@@ -21,7 +21,7 @@ failed=0
 for scene in "${scenes[@]}"; do
   scene_job "$scene" >"$out/$scene.log" 2>&1 &
   pids+=("$!")
-  if (( ${#pids[@]} >= 4 )); then
+  if (( ${#pids[@]} >= ${WIFINAV_CAPTURE_JOBS:-4} )); then
     for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
     (( failed == 0 )) || exit 1
     pids=()

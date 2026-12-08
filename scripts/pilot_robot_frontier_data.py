@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import pickle
+import shutil
 import subprocess
 
 import numpy as np
@@ -45,6 +46,41 @@ def freeze(out):
           dev_sha=MANIFEST_SHA, external_sha=digest(external_manifest), cases=cases))
 
 
+PILOT = ROOT / "runtime/diagnostics/robot_frontier_cnn_20261208/run01"
+PILOT_SHA = "39829d4a5b61889ec765c3ae40da34ab0e0a0da4d33bda2524fed360da7e4068"
+
+
+def freeze_scale(out):
+    out.mkdir()
+    previous = verified_json(PILOT / "manifest.json", PILOT_SHA)
+    cases = {}
+    for case, spec in previous["cases"].items():
+        hashes = {}
+        for suffix in ("rx.json", "labels.json", "maps.gz", "eval.json"):
+            name = f"{case}.{suffix}"
+            shutil.copyfile(PILOT / name, out / name)
+            hashes[name] = digest(out / name)
+        cases[case] = dict(spec, reused=True, artifact_sha256=hashes)
+    held = {v["scene"] for v in cases.values() if v["split"] != "train"}
+    dev = verified_json(DEVELOPMENT, MANIFEST_SHA)
+    for case, spec in sorted(dev["cases"].items()):
+        if case not in cases and spec["scene"] not in held:
+            asset = DEVELOPMENT.parent / "assets" / f"{case}.json"
+            cases[case] = dict(spec, split="train", limit=180, asset=str(asset.relative_to(ROOT)))
+    external = out / "external"
+    external.mkdir()
+    freeze_external(external, excluded=set(PREVIOUS_TEST) | held, scene_count=4,
+                    task_count=3, seed="robot-frontier-scale-5k-external-v1")
+    fresh_manifest = external / "manifest.json"
+    for case, spec in json.loads(fresh_manifest.read_text())["cases"].items():
+        if case in cases or spec["scene"] in {v["scene"] for v in cases.values() if v["split"] != "fresh"}:
+            raise ValueError("External scene overlaps a previous split")
+        cases[case] = dict(spec, split="fresh", asset=str((external/"assets"/f"{case}.json").relative_to(ROOT)))
+    write(out/"manifest.json", dict(commit=commit(), cases=cases, stride=STRIDE,
+          original_sha=PILOT_SHA, dev_sha=MANIFEST_SHA, fresh_sha=digest(fresh_manifest), training_count=5000,
+          sampling="all original train samples plus fixed-seed uniform draw of eligible new training rows"))
+
+
 def inputs(out, case):
     spec = json.loads((out/"manifest.json").read_text())["cases"][case]
     asset = verified_json(ROOT/spec["asset"], spec["assets_sha256"])
@@ -66,7 +102,7 @@ def capture(out, cases):
             spec, geom, trace = inputs(out, case)
             profile = verified_json(ROOT/spec["profile"], spec["profile_sha256"])
             camera = profile["camera"]
-            last = min(LIMIT, max(0, spec["scored_actions"]-1))
+            last = min(spec.get("limit", LIMIT), max(0, spec["scored_actions"]-1))
             poses = list(action_odometry(trace["actions"][:last]))
             rotation = geom["tasks"][0]["start_rotation"]
             angle = 2*math.atan2(rotation[1], rotation[3])
@@ -150,15 +186,17 @@ def radio(out,cases):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage",choices=["freeze","capture","radio"])
+    p.add_argument("stage",choices=["freeze","freeze-scale","capture","radio"])
     p.add_argument("output",type=Path)
     p.add_argument("scene",nargs="?")
     a = p.parse_args()
     out = a.output.resolve()
     if a.stage == "freeze":
         freeze(out)
+    elif a.stage == "freeze-scale":
+        freeze_scale(out)
     else:
-        cases = [k for k,v in json.loads((out/"manifest.json").read_text())["cases"].items() if v["scene"]==a.scene]
+        cases = [k for k,v in json.loads((out/"manifest.json").read_text())["cases"].items() if v["scene"]==a.scene and not v.get("reused")]
         if not cases:
             raise ValueError("unknown scene")
         (capture if a.stage=="capture" else radio)(out,cases)
