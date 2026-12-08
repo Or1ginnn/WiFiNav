@@ -24,11 +24,14 @@ def rank(label):
     return hashlib.sha256(f"{SEED}:{label}".encode()).digest()
 
 
-def freeze(out):
+def freeze(out, *, excluded=(), scene_count=SCENES, task_count=TASKS, seed=SEED):
+    def selection_rank(label):
+        return hashlib.sha256(f"{seed}:{label}".encode()).digest()
+
     from run_objectnav_eval import VLFM_APEXNAV_PROFILE
 
     original = verified_json(DEVELOPMENT, MANIFEST_SHA)
-    known = {item["scene"] for item in original["cases"].values()}
+    known = {item["scene"] for item in original["cases"].values()} | set(excluded)
     meta = verified_json(ARCHIVE / "metadata.json", META_SHA)
     formal = verified_json(VAL / "manifest.json", VAL_SHA)
     if meta["manifest_sha256"] != VAL_SHA or meta["track"] != "no_signal":
@@ -38,9 +41,9 @@ def freeze(out):
     traces = {(row["scene"], row["trace"]["source_row"]): row for row in archive}
     if len(traces) != len(archive) or len(traces) != meta["tasks"]:
         raise ValueError("Unexpected archived task count")
-    selected = sorted((s for s in formal["scenes"] if s["scene"] not in known and len(s["tasks"]) >= TASKS),
-                      key=lambda s: rank(s["scene"]))[:SCENES]
-    if len(selected) != SCENES:
+    selected = sorted((s for s in formal["scenes"] if s["scene"] not in known and len(s["tasks"]) >= task_count),
+                      key=lambda s: selection_rank(s["scene"]))[:scene_count]
+    if len(selected) != scene_count:
         raise ValueError("Not enough scene-disjoint archived tasks")
     assets = out / "assets"
     assets.mkdir()
@@ -52,7 +55,7 @@ def freeze(out):
         if snapshot["split"] != "val" or snapshot["source_ref"] != spec["source_ref"]:
             raise ValueError("Scene provenance changed")
         selected_rows = sorted((r["source_row"] for r in spec["tasks"]),
-                               key=lambda row: rank(f"{scene}.{row}"))[:TASKS]
+                               key=lambda row: selection_rank(f"{scene}.{row}"))[:task_count]
         for row in selected_rows:
             case = f"{scene}.{row}"
             record = traces[scene, row]
@@ -73,7 +76,7 @@ def freeze(out):
                            "profile_sha256": meta["execution_profile_sha256"],
                            "scene_seen_in_guard_design": False}
     write(out / "manifest.json", {"commit": commit(), "split": "val_readonly", "cases": cases,
-          "source": {"selection_seed": SEED, "manifest_sha256": VAL_SHA, "metadata_sha256": META_SHA,
+          "source": {"selection_seed": seed, "manifest_sha256": VAL_SHA, "metadata_sha256": META_SHA,
                      "archive_sha256": TRACE_SHA, "development_manifest_sha256": MANIFEST_SHA,
                      "policy_revision": meta["policy_revision"], "model_receipt_sha256": meta["model_receipt_sha256"]},
           "rules": {"unknown_cutoff": UNKNOWN_CUTOFF, "weak_dbm": WEAK_DBM, "stride": DECISION_STRIDE}})
