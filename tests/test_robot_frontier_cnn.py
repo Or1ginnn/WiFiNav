@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from pilot_robot_frontier_train import features, metrics, select_training_rows
+from pilot_robot_frontier_train import features, metrics, select_training_rows, local_ap_position
 
 
 class FrontierCNNTest(unittest.TestCase):
@@ -45,6 +45,12 @@ class FrontierCNNTest(unittest.TestCase):
         self.assertEqual(chosen, select_training_rows(rows, eligible_indexes, specs, 4))
         with self.assertRaises(ValueError):
             select_training_rows(rows, eligible_indexes, specs, 7)
+
+    def test_oracle_ap_reset_axes(self):
+        start = np.array([10.,2.,20.])
+        np.testing.assert_allclose(local_ap_position(start,[0,0,0,1],[7.,3.,16.]), [4,3])
+        half = np.sqrt(.5)
+        np.testing.assert_allclose(local_ap_position(start,[0,half,0,half],[6.,3.,23.]), [4,3])
 
     def test_denominators(self):
         rows = [dict(truth=t,cnn=p,reason="ok" if t is not None else "off_mesh",status="rough")

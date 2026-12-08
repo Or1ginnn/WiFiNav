@@ -65,20 +65,65 @@ def features(query,robot,view,history,step):
     return plane,aux,float(nearest),support
 
 
+def local_ap_position(start_xyz, rotation_xyzw, ap_xyz):
+    """Undo the episode's initial orientation; body forward is -Z, left is -X."""
+    from scipy.spatial.transform import Rotation
+    rotation = Rotation.from_quat(rotation_xyzw)
+    if not np.allclose(rotation.apply([0,1,0]), [0,1,0], atol=1e-6):
+        raise ValueError("Expected a level reset frame")
+    body = rotation.inv().apply(np.asarray(ap_xyz) - start_xyz)
+    return -body[[2,0]]
+
+
+def oracle_ap_coordinates(out, specs):
+    coords, counts, worst = {}, 0, 0.
+    root = Path(__file__).resolve().parents[1]
+    for case, spec in specs.items():
+        asset = root/spec["asset"]
+        if hashlib.sha256(asset.read_bytes()).hexdigest() != spec["assets_sha256"]:
+            raise ValueError(f"Asset changed for {case}")
+        data = read(asset)
+        geom = data["geometry"]
+        ap, = geom["floors"][spec["floor"]]["candidates"]
+        start = np.asarray(data["trace"]["positions"][0])
+        rotation = geom["tasks"][0]["start_rotation"]
+        xy = local_ap_position(start, rotation, ap["xyz"])
+        coords[case] = xy.tolist()
+        # Independent check against every world query frozen by the original Habitat scorer.
+        world = {(t,n):np.asarray(q)[[0,2]] for t,n,q,_ in read(out/f"{case}.eval.json")["checks"]}
+        with gzip.open(out/f"{case}.maps.gz","rt") as stream:
+            for line in stream:
+                t,_,view = json.loads(line)
+                for n,q in enumerate(view["frontier_xy"]):
+                    target = world.pop((t,n))
+                    xy_target = local_ap_position(start,rotation,[target[0], start[1],target[1]])
+                    gap = abs(np.linalg.norm(xy-q)-np.linalg.norm(np.asarray(ap["xyz"])[[0,2]]-target))
+                    worst = max(worst, float(np.linalg.norm(xy_target-q)), float(gap))
+                    counts += 1
+        if world or worst > 1e-5:
+            raise ValueError(f"Query/AP transform mismatch: {case}, {worst}")
+    return coords, {"checked_queries":counts, "max_error_m":worst}
+
+
 class Predictor(nn.Module):
-    def __init__(self):
+    def __init__(self, use_ap=False):
         super().__init__()
         self.maps = nn.Sequential(nn.Conv2d(5,16,3,2,1),nn.ReLU(),
                                   nn.Conv2d(16,32,3,2,1),nn.ReLU(),
                                   nn.Conv2d(32,32,3,2,1),nn.ReLU(),nn.AdaptiveAvgPool2d((3,3)))
         self.head = nn.Sequential(nn.Linear(32*9+4,48),nn.ReLU(),nn.Linear(48,1))
 
+        self.ap_weights = nn.Parameter(torch.zeros(48,3)) if use_ap else None
+
     def forward(self,x,aux):
-        residual = self.head(torch.cat((self.maps(x).flatten(1),aux),dim=1)).flatten()
+        hidden = self.head[0](torch.cat((self.maps(x).flatten(1),aux[:,:4]),dim=1))
+        if self.ap_weights is not None:
+            hidden = hidden + nn.functional.linear(aux[:,4:], self.ap_weights)
+        residual = self.head[2](self.head[1](hidden)).flatten()
         return aux[:,3]*15-70 + residual*10
 
 
-def load_data(out, specs, split):
+def load_data(out, specs, split, aps=None):
     rows, xs, auxs, indexes = [],[],[],[]
     for case,spec in specs.items():
         if spec["split"] != split:
@@ -97,6 +142,9 @@ def load_data(out, specs, split):
                     if a is not None:
                         indexes.append(len(rows)-1)
                         xs.append(x)
+                        if aps is not None:
+                            delta = np.asarray(aps[case])-query
+                            a = np.concatenate((a, np.asarray([*delta,np.linalg.norm(delta)],np.float32)/6.4))
                         auxs.append(a)
         assert not labels
     return rows,torch.tensor(np.asarray(xs)),torch.tensor(np.asarray(auxs)),indexes
@@ -145,25 +193,33 @@ def first_per_cell(rows):
     return list(unique.values())
 
 
-def main(out):
-    target = out/"model"
+def main(out, oracle_output=None):
+    target = oracle_output or out/"model"
     target.mkdir()
     manifest = read(out/"manifest.json")
     specs = manifest["cases"]
+    aps = None
+    if oracle_output:
+        if manifest.get("training_count") != 5000:
+            raise ValueError("Expected frozen 5k cohort")
+        aps, check = oracle_ap_coordinates(out,specs)
+        save(target/"coordinates.json",dict(episode_ap_xy=aps, **check))
     torch.manual_seed(SEED)
     torch.set_num_threads(3)
     torch.use_deterministic_algorithms(True)
-    train = load_data(out,specs,"train")
-    calib = load_data(out,specs,"calibration")
+    train = load_data(out,specs,"train",aps)
+    calib = load_data(out,specs,"calibration",aps)
     selected = None
     if "training_count" in manifest:
         rows, _, _, indexes = train
         selected = select_training_rows(rows, indexes, specs, manifest["training_count"])
         keys = [(rows[indexes[i]]["case"], rows[indexes[i]]["step"], rows[indexes[i]]["ordinal"]) for i in selected]
+        if oracle_output and list(map(list,keys)) != read(out/"model/fit_rows.json"):
+            raise ValueError("Training rows differ from the frozen comparison")
         save(target/"fit_rows.json", keys)
     x,a,y = labeled(train, selected)
     vx,va,vy = labeled(calib)
-    model = Predictor()
+    model = Predictor(use_ap=aps is not None)
     optim = torch.optim.AdamW(model.parameters(),lr=.001)
     best,epochs = float("inf"),[]
     for epoch in range(1,31):
@@ -188,13 +244,18 @@ def main(out):
                "weights_sha256":hashlib.sha256((target/"best.pt").read_bytes()).hexdigest(),
                "seed":SEED,"torch":torch.__version__,"best_epoch":best_epoch,"calibration_mae":epochs,
                "cases":{k:v["split"] for k,v in specs.items()},"splits":{}}
-    splits = {"train": train, "calibration": calib, "test": load_data(out,specs,"test")}
+    splits = {"train": train, "calibration": calib, "test": load_data(out,specs,"test",aps)}
     pilot = None
     if any(s["split"] == "fresh" for s in specs.values()):
-        splits["fresh"] = load_data(out,specs,"fresh")
+        splits["fresh"] = load_data(out,specs,"fresh",aps)
         pilot_path = Path(__file__).resolve().parents[1]/"runtime/diagnostics/robot_frontier_cnn_20261208/run01/model/best.pt"
+        if oracle_output:
+            pilot_path = out/"model/best.pt"
         digest = hashlib.sha256(pilot_path.read_bytes()).hexdigest()
-        if digest != "9cec39204c324b098a78e8070894b0cf8f404229d4a385cf1f0babdf887861f5":
+        expected = "9cec39204c324b098a78e8070894b0cf8f404229d4a385cf1f0babdf887861f5"
+        if oracle_output:
+            expected = "a709aee93373e9886f011873f576fb7913bdbab1b3bd459e005b04c3d444d8ba"
+        if digest != expected:
             raise ValueError("Unexpected pilot weights")
         pilot = Predictor()
         pilot.load_state_dict(torch.load(pilot_path,map_location="cpu"))
@@ -232,4 +293,6 @@ def main(out):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("output",type=Path)
-    main(p.parse_args().output)
+    p.add_argument("--oracle-ap-output", type=Path)
+    args = p.parse_args()
+    main(args.output, args.oracle_ap_output)
