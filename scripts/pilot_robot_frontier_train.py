@@ -122,6 +122,14 @@ def metrics(rows,field):
                 reasons=dict(Counter(r["reason"] for r in rows)),support=dict(Counter(r["status"] for r in valid)))
 
 
+def first_per_cell(rows):
+    unique = {}
+    for row in rows:
+        cell = tuple(np.rint(np.asarray(row["query"]) / CELL).astype(int))
+        unique.setdefault((row["case"], cell), row)
+    return list(unique.values())
+
+
 def main(out):
     target = out/"model"
     target.mkdir()
@@ -164,17 +172,16 @@ def main(out):
             preds = torch.cat([model(i,j) for i,j in zip(xx.split(64),aa.split(64))]).tolist()
         for j,p in zip(idx,preds):
             rows[j]["cnn"] = p
-        unique = {}
-        for r in rows:
-            key = (r["case"],*np.rint(np.asarray(r["query"])/.2).astype(int))
-            unique.setdefault(key,r)
-        scopes = {"all":rows,"first_per_20cm":list(unique.values()),"first25":[r for r in rows if r["step"]<25]}
+        after_warmup = [row for row in rows if row["step"] >= 20]
+        scopes = {"after_warmup": after_warmup, "after_warmup_first_per_20cm": first_per_cell(after_warmup),
+                  "all": rows, "first_per_20cm": first_per_cell(rows),
+                  "first25": [row for row in rows if row["step"] < 25]}
         for scene in sorted({r["scene"] for r in rows}):
             scopes[scene] = [r for r in rows if r["scene"]==scene]
         summary["splits"][name] = {s:{m:metrics(group,m) for m in ["baseline","cnn"]} for s,group in scopes.items()}
         save(target/f"{name}.predictions.json",rows)
     save(target/"summary.json",summary)
-    print(json.dumps(summary["splits"]["test"]["all"],indent=2))
+    print(json.dumps(summary["splits"]["test"]["after_warmup"],indent=2))
 
 
 if __name__ == "__main__":
