@@ -10,14 +10,15 @@ import numpy as np
 import torch
 from torch import nn
 
-from pilot_robot_distance_prior import DistancePredictor, FIT_SHA, digest
+from pilot_robot_distance_prior import DistancePredictor, FIT_SHA, digest, fit_curve
 from pilot_robot_frontier_train import (
-    SEED, features, first_per_cell, metrics, oracle_ap_coordinates, read, save,
+    SEED, features, first_per_cell, fit_predictor, metrics, oracle_ap_coordinates, read, save,
 )
 
 PRIOR_SHA = "277cf25d7801f3d9585d2fce5ec54cfbe00bbb0d44d1f788ea099df85a7ac6af"
 TRAIN_SHA = "1b90e407c3978c9788921d68aba38bdd76f82560138c2df20a2812588ecc8786"
 WIDTH, HEADS, EPOCHS = 32, 4, 30
+WARMUP_STEPS = 20
 METHODS = ("raw_mean", "uniform", "cnn", "transformer")
 
 
@@ -77,7 +78,7 @@ def encode_candidate(query, robot, ap, snapshot, prefix, prior):
     return q.astype(np.float32), tokens.astype(np.float32), base, raw_mean
 
 
-def load_examples(data, split, prior, selected=None, *, cnn=None):
+def load_examples(data, split, prior, selected=None, *, cnn=None, cnn_fit_rows=None, min_step=0):
     specs = {k:v for k,v in read(data/"manifest.json")["cases"].items() if v["split"] == split}
     aps, coord = oracle_ap_coordinates(data, specs)
     rows, examples, cnn_planes, cnn_aux, cnn_rows = [], [], [], [], []
@@ -106,7 +107,7 @@ def load_examples(data, split, prior, selected=None, *, cnn=None):
                 prefix = packet_prefix(history, step, ap, snap)
                 for n, xy in enumerate(view["frontier_xy"]):
                     truth, reason = labels.pop((step, n))
-                    if selected is not None and (case, step, n) not in selected:
+                    if step < min_step or (selected is not None and (case, step, n) not in selected):
                         continue
                     row = dict(case=case, scene=spec["scene"], step=step, ordinal=n, query=xy,
                                truth=truth, reason=reason, status="no_packet" if prefix is None else "observed")
@@ -117,13 +118,17 @@ def load_examples(data, split, prior, selected=None, *, cnn=None):
                     query = np.array(xy)
                     q, tokens, base, row["raw_mean"] = encode_candidate(query, robot, ap, snap, prefix, prior)
                     examples.append((len(rows)-1, q, tokens, base))
-                    if cnn is not None:
+                    if cnn is not None or (cnn_fit_rows is not None and truth is not None):
                         plane, aux, _, _ = features(query, robot, view, history, step)
-                        cnn_planes.append(plane)
-                        cnn_aux.append(np.r_[aux, q[2:5]])
-                        cnn_rows.append(len(rows)-1)
-                        if len(cnn_rows) == 64:
-                            flush()
+                        aux = np.r_[aux, q[2:5]]
+                        if cnn_fit_rows is not None:
+                            cnn_fit_rows[len(rows)-1] = (plane, aux)
+                        else:
+                            cnn_planes.append(plane)
+                            cnn_aux.append(aux)
+                            cnn_rows.append(len(rows)-1)
+                            if len(cnn_rows) == 64:
+                                flush()
         if labels:
             raise ValueError(f"Unmatched labels for {case}")
     flush()
@@ -187,20 +192,38 @@ def predict(model, package):
 def train(data, out, prior, device):
     if digest(data/"manifest.json") != TRAIN_SHA or digest(data/"model/fit_rows.json") != FIT_SHA:
         raise ValueError("Original training cohort changed")
-    ordered = [tuple(k) for k in read(data/"model/fit_rows.json")]
-    rows, ex, coord = load_examples(data, "train", prior, set(ordered))
-    lookup = {(rows[i]["case"], rows[i]["step"], rows[i]["ordinal"]):entry for entry in ex for i in [entry[0]]}
-    if len(ordered) != len(lookup) or len(ordered) != 5000:
-        raise ValueError("Expected all 5000 frozen rows")
-    ids, train_inputs = tensors([lookup[k] for k in ordered], device)
+    original = read(data/"model/fit_rows.json")
+    ordered = [tuple(key) for key in original if key[1] >= WARMUP_STEPS]
+    cnn_train = {}
+    rows, examples, coord = load_examples(data, "train", prior, set(ordered),
+                                          cnn_fit_rows=cnn_train, min_step=WARMUP_STEPS)
+    positions = {(row["case"], row["step"], row["ordinal"]): i for i, row in enumerate(rows)}
+    lookup = {entry[0]: entry for entry in examples}
+    if len(original) != 5000 or len(ordered) != len(lookup) or len(lookup) != len(cnn_train):
+        raise ValueError("Frozen training subset differs")
+    train_examples = [lookup[positions[key]] for key in ordered]
+    ids, train_inputs = tensors(train_examples, device)
     truth = torch.tensor([rows[i]["truth"] for i in ids], device=device)
-    val_rows, val_ex, _ = load_examples(data, "calibration", prior)
+    query_features, packets, present, _ = train_inputs
+    distances = query_features[:, 4] * 6.4
+    intercept, slope = fit_curve(distances.cpu().numpy(), truth.cpu().numpy())
+    distance_base = intercept + slope * torch.log10(distances.clamp_min(1.))
+    train_inputs = (query_features, packets, present, distance_base)
+    prior = dict(intercept=intercept, slope=slope)
+    cnn_calibration = {}
+    val_rows, val_ex, _ = load_examples(data, "calibration", prior,
+                                        cnn_fit_rows=cnn_calibration, min_step=WARMUP_STEPS)
     val_ids, val_inputs = tensors([e for e in val_ex if val_rows[e[0]]["truth"] is not None], device)
     val_truth = torch.tensor([val_rows[i]["truth"] for i in val_ids], device=device)
     out.mkdir()
+    save(out/"fit_rows.json", ordered)
+    save(out/"calibration_rows.json", [(val_rows[i]["case"], val_rows[i]["step"], val_rows[i]["ordinal"])
+                                       for i in val_ids])
     info = dict(commit=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(), torch=torch.__version__,
-                seed=SEED, training_rows=len(ids), calibration_rows=len(val_ids), fit_rows_sha=FIT_SHA,
-                prior_sha=PRIOR_SHA, manifest_sha=TRAIN_SHA, coordinate_check=coord, device=device, models={})
+                seed=SEED, training_rows=len(ids), calibration_rows=len(val_ids), min_step=WARMUP_STEPS,
+                original_fit_rows_sha=FIT_SHA, fit_rows_sha=digest(out/"fit_rows.json"),
+                calibration_rows_sha=digest(out/"calibration_rows.json"), distance_prior=prior,
+                manifest_sha=TRAIN_SHA, coordinate_check=coord, device=device, models={})
     for name in ("uniform","transformer"):
         torch.manual_seed(SEED)
         model = PacketPredictor(train_inputs[0].size(-1), train_inputs[1].size(-1), name=="transformer").to(device)
@@ -224,17 +247,36 @@ def train(data, out, prior, device):
             if epoch%5 == 0:
                 print(name,epoch,"calibration MAE",round(mae,3),flush=True)
         info["models"][name] = dict(best_epoch=best_epoch, calibration_mae=curve, weights=digest(out/f"{name}.pt"))
+    torch.manual_seed(SEED)
+    cnn = DistancePredictor(intercept, slope).to(device)
+    if device == "cuda":
+        cnn.maps[-1] = nn.AvgPool2d(3, stride=3)
+    cnn_dir = out/"cnn"
+    cnn_dir.mkdir()
+    train_planes, train_aux = zip(*(cnn_train[i] for i in ids))
+    val_planes, val_aux = zip(*(cnn_calibration[i] for i in val_ids))
+    train_x, train_a, val_x, val_a = (torch.from_numpy(np.stack(values)).to(device)
+                                     for values in (train_planes, train_aux, val_planes, val_aux))
+    epoch, curve = fit_predictor(cnn, train_x, train_a, truth, val_x, val_a, val_truth, cnn_dir)
+    info["models"]["cnn"] = dict(best_epoch=epoch, calibration_mae=curve, weights=digest(cnn_dir/"best.pt"))
     save(out/"training.json",info)
 
 
 def evaluate(data, out, prior, checkpoint, split, label, report_dir):
     train_info = read(out/"training.json")
-    if digest(checkpoint) != prior["models"]["distance_residual"]["weights"]:
-        raise ValueError("Frozen CNN checkpoint mismatch")
+    if "distance_prior" in train_info:
+        prior = train_info["distance_prior"]
+        checkpoint = out/"cnn/best.pt"
+        expected = train_info["models"]["cnn"]["weights"]
+    else:
+        expected = prior["models"]["distance_residual"]["weights"]
+    if digest(checkpoint) != expected:
+        raise ValueError("CNN checkpoint mismatch")
     cnn = DistancePredictor(prior["intercept"], prior["slope"])
     cnn.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
     cnn.eval()
-    rows, examples, coord = load_examples(data,split,prior,cnn=cnn)
+    rows, examples, coord = load_examples(data, split, prior, cnn=cnn,
+                                          min_step=train_info.get("min_step", 0))
     ids, inputs = tensors(examples, "cpu")
     for name in ("uniform","transformer"):
         if digest(out/f"{name}.pt") != train_info["models"][name]["weights"]:
@@ -243,7 +285,7 @@ def evaluate(data, out, prior, checkpoint, split, label, report_dir):
         model.load_state_dict(torch.load(out/f"{name}.pt",map_location="cpu",weights_only=True))
         for j,v in zip(ids,predict(model,inputs).tolist()):
             rows[j][name]=v
-    post = [r for r in rows if r["step"]>=20]
+    post = [r for r in rows if r["step"] >= WARMUP_STEPS]
     scopes = dict(post=post, unique=first_per_cell(post))
     for scene in sorted({r["scene"] for r in rows}):
         scopes[scene] = [r for r in post if r["scene"]==scene]
