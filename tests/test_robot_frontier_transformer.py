@@ -9,6 +9,7 @@ import torch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from pilot_robot_frontier_train import observed_link
 from pilot_robot_frontier_transformer import PacketPredictor, Snapshot, packet_prefix
+from audit_robot_frontier_transformer_csi import matched_false_alarms
 
 
 class PacketTest(unittest.TestCase):
@@ -33,6 +34,33 @@ class PacketTest(unittest.TestCase):
             np.testing.assert_equal(x,y)
         self.assertEqual(a[2],-75.)
         np.testing.assert_equal(a[1][:,1],[0,1])
+
+
+    def test_csi_prefix_cannot_access_future_or_unavailable_packets(self):
+        history = [(0,[0.,0.],-65.),(3,[.4,0.],None),(6,[.8,0.],-55.)]
+        ap = np.array([2.,0.])
+        full_csi = {0:0.,3:None,6:np.pi}
+        _,context,_ = packet_prefix(history,3,ap,self.snap,full_csi)
+        _,limited,_ = packet_prefix(history,3,ap,self.snap,{0:0.,3:None})
+        np.testing.assert_equal(context, limited)
+        np.testing.assert_equal(context[1,8:], np.zeros(7))
+        _,later,_ = packet_prefix(history,6,ap,self.snap,full_csi)
+        np.testing.assert_allclose(later[-1,-2:],[1.,-1.])
+
+    def test_matched_false_alarms_excludes_ties_and_preserves_abstention(self):
+        rows = [
+            dict(truth=-84, rssi=-77, rssi_csi=-90),
+            dict(truth=-82, rssi=None, rssi_csi=None),
+            dict(truth=-56, rssi=-77, rssi_csi=-71),
+            dict(truth=-50, rssi=-77, rssi_csi=-62),
+        ]
+        comparison = matched_false_alarms(rows, .5)
+        self.assertEqual(comparison["budget"],1)
+        self.assertEqual(comparison["weak_abstain"],1)
+        self.assertEqual(comparison["results"]["rssi"]["false_weak"],0)
+        self.assertEqual(comparison["results"]["rssi"]["false_safe"],1)
+        self.assertEqual(comparison["results"]["rssi_csi"]["false_weak"],1)
+        self.assertEqual(comparison["results"]["rssi_csi"]["false_safe"],0)
 
     def test_padding_and_reordering_do_not_change_prediction(self):
         torch.manual_seed(31)

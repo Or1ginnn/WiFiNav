@@ -54,7 +54,7 @@ class Snapshot:
         return np.column_stack([np.log1p(runs), distances * free / 6.4, distances * unknown / 6.4])
 
 
-def packet_prefix(history, step, ap, snapshot):
+def packet_prefix(history, step, ap, snapshot, csi=None):
     prefix = [(t, xy, db) for t, xy, db in history if t <= step]
     if not any(db is not None for _, _, db in prefix):
         return None
@@ -64,7 +64,48 @@ def packet_prefix(history, step, ap, snapshot):
     age = np.array([step - t for t, _, _ in prefix])
     context = np.column_stack([np.where(observed, (rssi + 70) / 15, 0), observed,
                                np.log1p(age) / 5, (ap - pts) / 6.4, snapshot.paths(pts, ap)])
+    if csi is not None:
+        bearings = [csi[t] for t, _, _ in prefix]
+        context = np.column_stack([context, radio_features(pts, ap, bearings)])
     return pts, context, float(rssi[observed].mean())
+
+
+
+RADIO_DIMS = 7
+
+
+def radio_features(points, ap, bearings):
+    """Encode direction and agreement with a prior packet at a different position."""
+    features = np.zeros((len(points), RADIO_DIMS), dtype=np.float32)
+    usable = []
+    for i, bearing in enumerate(bearings):
+        if bearing is None:
+            continue
+        delta = ap - points[i]
+        reference = np.arctan2(*delta[::-1])
+        alignment = bearing - reference
+        features[i, :5] = [1., np.cos(bearing), np.sin(bearing), np.cos(alignment), np.sin(alignment)]
+        for prev, prev_alignment in reversed(usable):
+            if np.linalg.norm(points[i]-points[prev]) >= .25:
+                features[i, 5:] = [1., np.cos(alignment-prev_alignment)]
+                break
+        usable.append((i, alignment))
+    return features
+
+
+def matched_bearings(history, csi_file):
+    replay = read(csi_file)
+    samples = replay["samples"]
+    if len(samples) != len(history):
+        raise ValueError(f"CSI/RSSI schedule mismatch in {csi_file}")
+    bearings = {}
+    for (step, pos, db), (csi_step, csi_pos, angle, received) in zip(history, samples):
+        if (step, pos, db is not None) != (csi_step, csi_pos, received):
+            raise ValueError(f"CSI/RSSI row mismatch in {csi_file} at step {step}")
+        if angle is not None and (not received or not np.isfinite(angle)):
+            raise ValueError(f"Invalid CSI angle in {csi_file} at step {step}")
+        bearings[step] = angle
+    return bearings
 
 
 def encode_candidate(query, robot, ap, snapshot, prefix, prior):
@@ -74,11 +115,13 @@ def encode_candidate(query, robot, ap, snapshot, prefix, prior):
     base = prior["intercept"] + prior["slope"] * np.log10(max(1., distance))
     q = np.r_[(robot - query) / 6.4, ap_delta / 6.4, distance / 6.4,
               snapshot.paths(query[None], ap)[0]]
-    tokens = np.column_stack([context, (pts - query) / 6.4, snapshot.paths(pts, query)])
+    tokens = np.column_stack([context[:, :8], (pts - query) / 6.4, snapshot.paths(pts, query),
+                              context[:, 8:]])
     return q.astype(np.float32), tokens.astype(np.float32), base, raw_mean
 
 
-def load_examples(data, split, prior, selected=None, *, cnn=None, cnn_fit_rows=None, min_step=0):
+def load_examples(data, split, prior, selected=None, *, cnn=None, cnn_fit_rows=None, min_step=0,
+                  csi_dir=None):
     specs = {k:v for k,v in read(data/"manifest.json")["cases"].items() if v["split"] == split}
     aps, coord = oracle_ap_coordinates(data, specs)
     rows, examples, cnn_planes, cnn_aux, cnn_rows = [], [], [], [], []
@@ -98,13 +141,14 @@ def load_examples(data, split, prior, selected=None, *, cnn=None, cnn_fit_rows=N
         times = [r[0] for r in history]
         if times != sorted(set(times)):
             raise ValueError(f"History packet schedule changed for {case}")
+        bearings = matched_bearings(history, csi_dir/f"{case}.csi.json") if csi_dir else None
         labels = {(t, n):(v, reason) for t, n, v, reason in read(data/f"{case}.labels.json")}
         ap = np.array(aps[case])
         with gzip.open(data/f"{case}.maps.gz","rt") as stream:
             for line in stream:
                 step, robot, view = json.loads(line)
                 snap = Snapshot(view)
-                prefix = packet_prefix(history, step, ap, snap)
+                prefix = packet_prefix(history, step, ap, snap, bearings)
                 for n, xy in enumerate(view["frontier_xy"]):
                     truth, reason = labels.pop((step, n))
                     if step < min_step or (selected is not None and (case, step, n) not in selected):
@@ -161,15 +205,24 @@ class PoolBlock(nn.Module):
 
 
 class PacketPredictor(nn.Module):
-    def __init__(self, query_dim, token_dim, attention):
+    def __init__(self, query_dim, token_dim, attention, radio_dims=0):
         super().__init__()
         self.query = nn.Linear(query_dim, WIDTH)
         self.tokens = nn.Sequential(nn.Linear(token_dim, WIDTH), nn.GELU(), nn.Linear(WIDTH, WIDTH))
         self.blocks = nn.ModuleList([PoolBlock(attention) for _ in range(2)])
         self.readout = nn.Linear(WIDTH, 1)
+        self.token_dim = token_dim
+        self.radio = nn.Linear(radio_dims, WIDTH, bias=False) if radio_dims else None
+        if self.radio is not None:
+            nn.init.zeros_(self.radio.weight)
 
     def forward(self, query, tokens, mask, base):
-        hidden, history = self.query(query), self.tokens(tokens)
+        hidden = self.query(query)
+        if self.radio is None:
+            history = self.tokens(tokens)
+        else:
+            embedded = self.tokens[0](tokens[..., :self.token_dim]) + self.radio(tokens[..., self.token_dim:])
+            history = self.tokens[2](self.tokens[1](embedded))
         for block in self.blocks:
             hidden = block(hidden, history, mask)
         return base + 10 * self.readout(hidden).flatten()
@@ -187,6 +240,29 @@ def predict(model, package):
     model.eval()
     with torch.inference_mode():
         return torch.cat([model(*parts) for parts in zip(*(t.split(128) for t in package))])
+
+
+def fit_packet_predictor(model, train_inputs, truth, val_inputs, val_truth, weights):
+    optimizer = torch.optim.AdamW(model.parameters(), lr=.001)
+    generator = torch.Generator().manual_seed(SEED)
+    best, curve, best_epoch = float("inf"), [], None
+    for epoch in range(1,EPOCHS+1):
+        model.train()
+        for ids_ in torch.randperm(len(truth), generator=generator).split(32):
+            batch = [inp[ids_] for inp in train_inputs]
+            pred = model(*batch)
+            loss = nn.functional.smooth_l1_loss(pred, truth[ids_], beta=3.)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+        mae = (predict(model, val_inputs)-val_truth).abs().mean().item()
+        curve.append(mae)
+        if mae < best:
+            best, best_epoch = mae, epoch
+            torch.save(model.state_dict(), weights)
+        if epoch%5 == 0:
+            print(weights.stem,epoch,"calibration MAE",round(mae,3),flush=True)
+    return dict(best_epoch=best_epoch, calibration_mae=curve, weights=digest(weights))
 
 
 def train(data, out, prior, device):
@@ -227,26 +303,8 @@ def train(data, out, prior, device):
     for name in ("uniform","transformer"):
         torch.manual_seed(SEED)
         model = PacketPredictor(train_inputs[0].size(-1), train_inputs[1].size(-1), name=="transformer").to(device)
-        optimizer = torch.optim.AdamW(model.parameters(), lr=.001)
-        generator = torch.Generator().manual_seed(SEED)
-        best, curve, best_epoch = float("inf"), [], None
-        for epoch in range(1,EPOCHS+1):
-            model.train()
-            for ids_ in torch.randperm(len(truth), generator=generator).split(32):
-                batch = [inp[ids_] for inp in train_inputs]
-                pred = model(*batch)
-                loss = nn.functional.smooth_l1_loss(pred, truth[ids_], beta=3.)
-                optimizer.zero_grad()
-                loss.backward()
-                optimizer.step()
-            mae = (predict(model, val_inputs)-val_truth).abs().mean().item()
-            curve.append(mae)
-            if mae < best:
-                best, best_epoch = mae, epoch
-                torch.save(model.state_dict(), out/f"{name}.pt")
-            if epoch%5 == 0:
-                print(name,epoch,"calibration MAE",round(mae,3),flush=True)
-        info["models"][name] = dict(best_epoch=best_epoch, calibration_mae=curve, weights=digest(out/f"{name}.pt"))
+        info["models"][name] = fit_packet_predictor(model, train_inputs, truth, val_inputs,
+                                                    val_truth, out/f"{name}.pt")
     torch.manual_seed(SEED)
     cnn = DistancePredictor(intercept, slope).to(device)
     if device == "cuda":
