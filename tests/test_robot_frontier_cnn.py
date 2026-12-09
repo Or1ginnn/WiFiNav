@@ -68,3 +68,15 @@ class FrontierCNNTest(unittest.TestCase):
         result = metrics(rows,"cnn")
         self.assertEqual([result[k] for k in ("scoreable","emitted","hit3","hit5","weak",
                                                "false_safe","false_weak","weak_abstain")],[3,2,1,2,2,1,1,1])
+
+class DistancePriorTest(unittest.TestCase):
+    def test_train_curve_and_reference_use_same_distance_units(self):
+        import torch
+        from pilot_robot_distance_prior import DistancePredictor, fit_curve
+        distances = np.array([.4,1.,2.,5.,10.])
+        labels = -44. - 23. * np.log10(np.maximum(1.,distances))
+        intercept,slope = fit_curve(distances,labels)
+        aux = torch.zeros(len(labels),7)
+        aux[:,6] = torch.tensor(distances/6.4)
+        model = DistancePredictor(intercept,slope)
+        np.testing.assert_allclose(model.reference_rssi(aux).numpy(),labels,atol=1e-5)

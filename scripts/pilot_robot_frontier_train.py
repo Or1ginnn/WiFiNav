@@ -146,12 +146,15 @@ class Predictor(nn.Module):
 
         self.ap_weights = nn.Parameter(torch.zeros(48,3+link_dims)) if use_ap else None
 
+    def reference_rssi(self, aux):
+        return aux[:,3]*15-70
+
     def forward(self,x,aux):
         hidden = self.head[0](torch.cat((self.maps(x).flatten(1),aux[:,:4]),dim=1))
         if self.ap_weights is not None:
             hidden = hidden + nn.functional.linear(aux[:,4:], self.ap_weights)
         residual = self.head[2](self.head[1](hidden)).flatten()
-        return aux[:,3]*15-70 + residual*10
+        return self.reference_rssi(aux) + residual*10
 
 
 def load_data(out, specs, split, aps=None, link=False, csi_dir=None):
@@ -230,6 +233,29 @@ def first_per_cell(rows):
     return list(unique.values())
 
 
+def fit_predictor(model, x, a, y, vx, va, vy, target):
+    optim = torch.optim.AdamW(model.parameters(),lr=.001)
+    best,epochs = float("inf"),[]
+    for epoch in range(1,31):
+        model.train()
+        for ids in torch.randperm(len(x)).split(32):
+            pred = model(x[ids],a[ids])
+            loss = nn.functional.smooth_l1_loss(pred,y[ids],beta=3.)
+            optim.zero_grad()
+            loss.backward()
+            optim.step()
+        model.eval()
+        with torch.no_grad():
+            error = (model(vx,va)-vy).abs().mean().item()
+        epochs.append(error)
+        if error<best:
+            best,best_epoch = error,epoch
+            torch.save(model.state_dict(),target/"best.pt")
+    model.load_state_dict(torch.load(target/"best.pt",map_location="cpu"))
+    model.eval()
+    return best_epoch, epochs
+
+
 def main(out, oracle_output=None, link=False, csi_dir=None):
     if (link and not oracle_output) or (csi_dir and not link):
         raise ValueError("Link inputs require oracle AP, and CSI requires link inputs")
@@ -259,25 +285,7 @@ def main(out, oracle_output=None, link=False, csi_dir=None):
     x,a,y = labeled(train, selected)
     vx,va,vy = labeled(calib)
     model = Predictor(use_ap=aps is not None, link_dims=3*int(link)+2*int(bool(csi_dir)))
-    optim = torch.optim.AdamW(model.parameters(),lr=.001)
-    best,epochs = float("inf"),[]
-    for epoch in range(1,31):
-        model.train()
-        for ids in torch.randperm(len(x)).split(32):
-            pred = model(x[ids],a[ids])
-            loss = nn.functional.smooth_l1_loss(pred,y[ids],beta=3.)
-            optim.zero_grad()
-            loss.backward()
-            optim.step()
-        model.eval()
-        with torch.no_grad():
-            error = (model(vx,va)-vy).abs().mean().item()
-        epochs.append(error)
-        if error<best:
-            best,best_epoch = error,epoch
-            torch.save(model.state_dict(),target/"best.pt")
-    model.load_state_dict(torch.load(target/"best.pt",map_location="cpu"))
-    model.eval()
+    best_epoch, epochs = fit_predictor(model, x, a, y, vx, va, vy, target)
     summary = {"commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
                "manifest_sha256":hashlib.sha256((out/"manifest.json").read_bytes()).hexdigest(),
                "weights_sha256":hashlib.sha256((target/"best.pt").read_bytes()).hexdigest(),
