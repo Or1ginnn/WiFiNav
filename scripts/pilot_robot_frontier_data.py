@@ -81,15 +81,19 @@ def freeze_scale(out):
           sampling="all original train samples plus fixed-seed uniform draw of eligible new training rows"))
 
 
-def freeze_distance_holdout(out):
+def freeze_distance_holdout(out, *, transformer=False):
     old = verified_json(PILOT.parent/"scale01/manifest.json",
                         "1b90e407c3978c9788921d68aba38bdd76f82560138c2df20a2812588ecc8786")
     blocked = set(PREVIOUS_TEST) | {v["scene"] for v in old["cases"].values()}
     out.mkdir()
     external = out/"external"
     external.mkdir()
-    freeze_external(external, excluded=blocked, scene_count=8, task_count=6,
-                    seed="wifinav-distance-prior-01")
+    if transformer:
+        prior = verified_json(PILOT.parent/"distance_holdout01/manifest.json",
+                              "0af46dd87036553c097d56e7342773412ce774e6bcb49e370dab4cc94342734b")
+        blocked.update(v["scene"] for v in prior["cases"].values())
+    freeze_external(external, excluded=blocked, scene_count=6 if transformer else 8, task_count=6,
+                    seed="wifinav-two-layer-01" if transformer else "wifinav-distance-prior-01")
     source = external/"manifest.json"
     cases = {k:dict(v, split="new",asset=str((external/"assets"/f"{k}.json").relative_to(ROOT)))
              for k,v in json.loads(source.read_text())["cases"].items()}
@@ -228,7 +232,7 @@ def radio(out,cases, csi_output=None):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage",choices=["freeze","freeze-scale","freeze-distance","capture","radio","csi"])
+    p.add_argument("stage",choices=["freeze","freeze-scale","freeze-distance","freeze-transformer","capture","radio","csi"])
     p.add_argument("output",type=Path)
     p.add_argument("scene",nargs="?")
     p.add_argument("--csi-output", type=Path)
@@ -238,8 +242,8 @@ if __name__ == "__main__":
         freeze(out)
     elif a.stage == "freeze-scale":
         freeze_scale(out)
-    elif a.stage == "freeze-distance":
-        freeze_distance_holdout(out)
+    elif a.stage in ("freeze-distance","freeze-transformer"):
+        freeze_distance_holdout(out, transformer=a.stage == "freeze-transformer")
     elif a.stage == "csi":
         cases = [k for k,v in json.loads((out/"manifest.json").read_text())["cases"].items() if v["scene"]==a.scene]
         if not a.csi_output or not cases:
