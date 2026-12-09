@@ -53,6 +53,9 @@ def train(data, out, device):
         target.mkdir()
         torch.manual_seed(SEED)
         model = Predictor(use_ap=True) if name=="nearest_residual" else DistancePredictor(intercept,slope)
+        # Fixed 65x65 inputs yield a 9x9 final map. Its 3x3 pooling bins do not overlap.
+        if device == "cuda":
+            model.maps[-1] = torch.nn.AvgPool2d(3, stride=3)
         epoch,errors = fit_predictor(model.to(device),*tensors,target)
         records[name] = dict(best_epoch=epoch,calibration_mae=errors,weights=digest(target/"best.pt"))
     save(out/"training.json",dict(commit=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
