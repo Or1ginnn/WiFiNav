@@ -105,15 +105,46 @@ def oracle_ap_coordinates(out, specs):
     return coords, {"checked_queries":counts, "max_error_m":worst}
 
 
+def observed_link(query, ap, view):
+    """Integrate along the entire segment using the current map. Outside is unknown."""
+    delta = np.asarray(ap) - query
+    distance = float(np.linalg.norm(delta))
+    count = max(1, int(np.ceil(distance / (view["step_m"] / 2))))
+    fractions = (np.arange(count) + .5) / count
+    xy = query + fractions[:,None] * delta
+    xz = -xy[:,::-1]
+    axes = np.asarray([view["column_step_xz"], view["row_step_xz"]])
+    col,row = np.rint((xz - view["first_center_xz"]) @ np.linalg.inv(axes)).astype(int).T
+    grid = np.frombuffer(base64.b64decode(view["state_b64"]),np.uint8).reshape(view["shape"])
+    inside = (row>=0)&(col>=0)&(row<grid.shape[0])&(col<grid.shape[1])
+    state = np.zeros(count,np.uint8)
+    state[inside] = grid[row[inside],col[inside]]
+    occupied = state == 2
+    runs = np.count_nonzero(occupied & ~np.r_[False,occupied[:-1]])
+    return np.array([np.log1p(runs), distance*np.mean(state==1)/6.4,
+                     distance*np.mean(state==0)/6.4],np.float32)
+
+
+def csi_alignment(samples, query, ap, step):
+    # Match the nearest received historical packet, using the same tie rule as RSSI.
+    available = [(xy,angle) for t,xy,angle,received in samples if t <= step and received]
+    xy,angle = min(available,key=lambda item: np.linalg.norm(np.asarray(item[0])-query))
+    if angle is None:
+        return [0.,0.]
+    delta = np.asarray(ap) - xy
+    length = np.linalg.norm(delta)
+    return [float(delta @ [np.cos(angle),np.sin(angle)] / length),1.] if length > 1e-8 else [0.,0.]
+
+
 class Predictor(nn.Module):
-    def __init__(self, use_ap=False):
+    def __init__(self, use_ap=False, link_dims=0):
         super().__init__()
         self.maps = nn.Sequential(nn.Conv2d(5,16,3,2,1),nn.ReLU(),
                                   nn.Conv2d(16,32,3,2,1),nn.ReLU(),
                                   nn.Conv2d(32,32,3,2,1),nn.ReLU(),nn.AdaptiveAvgPool2d((3,3)))
         self.head = nn.Sequential(nn.Linear(32*9+4,48),nn.ReLU(),nn.Linear(48,1))
 
-        self.ap_weights = nn.Parameter(torch.zeros(48,3)) if use_ap else None
+        self.ap_weights = nn.Parameter(torch.zeros(48,3+link_dims)) if use_ap else None
 
     def forward(self,x,aux):
         hidden = self.head[0](torch.cat((self.maps(x).flatten(1),aux[:,:4]),dim=1))
@@ -123,13 +154,14 @@ class Predictor(nn.Module):
         return aux[:,3]*15-70 + residual*10
 
 
-def load_data(out, specs, split, aps=None):
+def load_data(out, specs, split, aps=None, link=False, csi_dir=None):
     rows, xs, auxs, indexes = [],[],[],[]
     for case,spec in specs.items():
         if spec["split"] != split:
             continue
         history = read(out/f"{case}.rx.json")
         assert [r[0] for r in history] == sorted({r[0] for r in history})
+        samples = read(csi_dir/f"{case}.csi.json")["samples"] if csi_dir else None
         labels = {(t,n):(v,reason) for t,n,v,reason in read(out/f"{case}.labels.json")}
         with gzip.open(out/f"{case}.maps.gz","rt") as stream:
             for line in stream:
@@ -145,6 +177,11 @@ def load_data(out, specs, split, aps=None):
                         if aps is not None:
                             delta = np.asarray(aps[case])-query
                             a = np.concatenate((a, np.asarray([*delta,np.linalg.norm(delta)],np.float32)/6.4))
+                        if link:
+                            a = np.concatenate((a,observed_link(query,aps[case],view)))
+                        if samples is not None:
+                            alignment = csi_alignment(samples,query,aps[case],step)
+                            a = np.append(a,np.float32(alignment))
                         auxs.append(a)
         assert not labels
     return rows,torch.tensor(np.asarray(xs)),torch.tensor(np.asarray(auxs)),indexes
@@ -193,7 +230,9 @@ def first_per_cell(rows):
     return list(unique.values())
 
 
-def main(out, oracle_output=None):
+def main(out, oracle_output=None, link=False, csi_dir=None):
+    if (link and not oracle_output) or (csi_dir and not link):
+        raise ValueError("Link inputs require oracle AP, and CSI requires link inputs")
     target = oracle_output or out/"model"
     target.mkdir()
     manifest = read(out/"manifest.json")
@@ -207,8 +246,8 @@ def main(out, oracle_output=None):
     torch.manual_seed(SEED)
     torch.set_num_threads(3)
     torch.use_deterministic_algorithms(True)
-    train = load_data(out,specs,"train",aps)
-    calib = load_data(out,specs,"calibration",aps)
+    train = load_data(out,specs,"train",aps,link,csi_dir)
+    calib = load_data(out,specs,"calibration",aps,link,csi_dir)
     selected = None
     if "training_count" in manifest:
         rows, _, _, indexes = train
@@ -219,7 +258,7 @@ def main(out, oracle_output=None):
         save(target/"fit_rows.json", keys)
     x,a,y = labeled(train, selected)
     vx,va,vy = labeled(calib)
-    model = Predictor(use_ap=aps is not None)
+    model = Predictor(use_ap=aps is not None, link_dims=3*int(link)+2*int(bool(csi_dir)))
     optim = torch.optim.AdamW(model.parameters(),lr=.001)
     best,epochs = float("inf"),[]
     for epoch in range(1,31):
@@ -244,10 +283,10 @@ def main(out, oracle_output=None):
                "weights_sha256":hashlib.sha256((target/"best.pt").read_bytes()).hexdigest(),
                "seed":SEED,"torch":torch.__version__,"best_epoch":best_epoch,"calibration_mae":epochs,
                "cases":{k:v["split"] for k,v in specs.items()},"splits":{}}
-    splits = {"train": train, "calibration": calib, "test": load_data(out,specs,"test",aps)}
+    splits = {"train": train, "calibration": calib, "test": load_data(out,specs,"test",aps,link,csi_dir)}
     pilot = None
     if any(s["split"] == "fresh" for s in specs.values()):
-        splits["fresh"] = load_data(out,specs,"fresh",aps)
+        splits["fresh"] = load_data(out,specs,"fresh",aps,link,csi_dir)
         pilot_path = Path(__file__).resolve().parents[1]/"runtime/diagnostics/robot_frontier_cnn_20261208/run01/model/best.pt"
         if oracle_output:
             pilot_path = out/"model/best.pt"
@@ -262,6 +301,8 @@ def main(out, oracle_output=None):
         pilot.eval()
         summary["pilot_sha256"] = digest
         summary["fit_rows_sha256"] = hashlib.sha256((target/"fit_rows.json").read_bytes()).hexdigest()
+    summary["observed_link"] = link
+    summary["csi_dir"] = str(csi_dir) if csi_dir else None
     summary["fitted_rows"] = len(y)
     for name,data in splits.items():
         rows,xx,aa,idx = data
@@ -294,5 +335,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("output",type=Path)
     p.add_argument("--oracle-ap-output", type=Path)
+    p.add_argument("--observed-link",action="store_true")
+    p.add_argument("--csi-dir",type=Path)
     args = p.parse_args()
-    main(args.output, args.oracle_ap_output)
+    main(args.output, args.oracle_ap_output,args.observed_link,args.csi_dir)

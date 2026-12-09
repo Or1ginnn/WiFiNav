@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from pilot_robot_frontier_train import features, metrics, select_training_rows, local_ap_position
+from pilot_robot_frontier_train import features, metrics, select_training_rows, local_ap_position, observed_link, csi_alignment
 
 
 class FrontierCNNTest(unittest.TestCase):
@@ -51,6 +51,16 @@ class FrontierCNNTest(unittest.TestCase):
         np.testing.assert_allclose(local_ap_position(start,[0,0,0,1],[7.,3.,16.]), [4,3])
         half = np.sqrt(.5)
         np.testing.assert_allclose(local_ap_position(start,[0,half,0,half],[6.,3.,23.]), [4,3])
+
+    def test_observed_link_unknown_outside_and_obstacle_runs(self):
+        view = dict(self.view, step_m=.2)
+        link = observed_link(np.array([0.,.2]),np.array([.8,.2]),view)
+        self.assertAlmostEqual(link[0],np.log(2),places=5)
+        self.assertEqual(link[1],0.)
+        self.assertGreater(link[2],0.)
+        packets = [[0,[0.,0.],0.,True],[3,[1.,0.],np.pi,True]]
+        self.assertEqual(csi_alignment(packets,[1.,0.],[2.,0.],0),[1.,1.])
+        self.assertAlmostEqual(csi_alignment(packets,[1.,0.],[2.,0.],3)[0],-1.)
 
     def test_denominators(self):
         rows = [dict(truth=t,cnn=p,reason="ok" if t is not None else "off_mesh",status="rough")
