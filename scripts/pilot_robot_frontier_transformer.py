@@ -63,7 +63,7 @@ def packet_prefix(history, step, ap, snapshot):
     age = np.array([step - t for t, _, _ in prefix])
     context = np.column_stack([np.where(observed, (rssi + 70) / 15, 0), observed,
                                np.log1p(age) / 5, (ap - pts) / 6.4, snapshot.paths(pts, ap)])
-    return pts, context, rssi[observed].mean()
+    return pts, context, float(rssi[observed].mean())
 
 
 def encode_candidate(query, robot, ap, snapshot, prefix, prior):
@@ -227,7 +227,7 @@ def train(data, out, prior, device):
     save(out/"training.json",info)
 
 
-def evaluate(data, out, prior, checkpoint, split, label):
+def evaluate(data, out, prior, checkpoint, split, label, report_dir):
     train_info = read(out/"training.json")
     if digest(checkpoint) != prior["models"]["distance_residual"]["weights"]:
         raise ValueError("Frozen CNN checkpoint mismatch")
@@ -247,8 +247,10 @@ def evaluate(data, out, prior, checkpoint, split, label):
     scopes = dict(post=post, unique=first_per_cell(post))
     for scene in sorted({r["scene"] for r in rows}):
         scopes[scene] = [r for r in post if r["scene"]==scene]
-    save(out/f"{label}.predictions.json",rows)
-    save(out/f"{label}.report.json",dict(manifest=digest(data/"manifest.json"),coordinates=coord,
+    report_dir.mkdir(exist_ok=True)
+    save(report_dir/f"{label}.predictions.json",rows)
+    save(report_dir/f"{label}.report.json",dict(scorer_commit=subprocess.check_output(
+        ["git","rev-parse","HEAD"],text=True).strip(), training_commit=train_info["commit"], manifest=digest(data/"manifest.json"),coordinates=coord,
         scenes=sorted({r["scene"] for r in rows}), tasks=len({r["case"] for r in rows}),
         scopes={s:{m:metrics(rs,m) for m in METHODS} for s,rs in scopes.items()}))
 
@@ -258,6 +260,7 @@ if __name__ == "__main__":
     p.add_argument("stage", choices=["train","evaluate"])
     p.add_argument("data", type=Path)
     p.add_argument("out", type=Path)
+    p.add_argument("--report-dir",type=Path,help="Fresh scoring directory when reusing frozen weights")
     p.add_argument("--split",default="new")
     p.add_argument("--label",default="holdout")
     p.add_argument("--device",choices=["cpu","cuda"],default="cpu")
@@ -273,4 +276,4 @@ if __name__ == "__main__":
     if args.stage=="train":
         train(args.data,args.out,prior,args.device)
     else:
-        evaluate(args.data,args.out,prior,source/"distance_residual/best.pt",args.split,args.label)
+        evaluate(args.data,args.out,prior,source/"distance_residual/best.pt",args.split,args.label,args.report_dir or args.out)
