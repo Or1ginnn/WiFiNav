@@ -143,13 +143,13 @@ def capture(out, cases):
             raise RuntimeError("map worker failed")
 
 
-def radio(out,cases):
+def radio(out,cases, csi_output=None):
     from audit_objectnav_ap_receiver import make_scene, simulate, WAVELENGTH
     from audit_objectnav_wireless_reception import MAX_INTERACTIONS
     import drjit as dr
     dr.set_thread_count(2)
     scene = inputs(out,cases[0])[0]["scene"]
-    scratch = out/f"{scene}.radio"
+    scratch = (csi_output or out)/f"{scene}.radio"
     scratch.mkdir()
     world,structure = make_scene(inputs(out,cases[0])[1],scratch)
     sides = np.array([[-1,-1],[-1,1],[1,-1],[1,1]])
@@ -168,6 +168,30 @@ def radio(out,cases):
         offsets = (right[:,None,:]*sides[None,:,:1] + forward[:,None,:]*sides[None,:,1:])*WAVELENGTH/4
         _,packets,_ = ray(np.array(trace["positions"])[steps],offsets)
         history = [[int(i),poses[i,:2].tolist(),p[0] if p is not None else None] for i,p in zip(steps,packets)]
+        if csi_output:
+            original = json.loads((out/f"{case}.rx.json").read_text())
+            if len(original) != len(history):
+                raise ValueError("Replay packet schedule differs")
+            angles = np.arange(360)*np.pi/180
+            directions = np.column_stack((np.cos(angles),np.sin(angles)))
+            # Body frame: forward and left from the signed right/forward array grid.
+            body_offsets = np.column_stack((sides[:,1],-sides[:,0]))*WAVELENGTH/4
+            steering = np.exp(2j*np.pi/WAVELENGTH * (body_offsets @ directions.T))
+            samples = []
+            maximum_error = 0.
+            for expected, row, packet in zip(original,history,packets):
+                if expected[:2] != row[:2] or (expected[2] is None) != (packet is None):
+                    raise ValueError(f"Replay mismatch at {case}/{row[0]}")
+                bearing = None
+                if packet is not None:
+                    maximum_error = max(maximum_error, abs(expected[2]-row[2]))
+                    power = np.mean(abs(steering.conj().T @ packet[1])**2,axis=1)
+                    bearing = float(angles[np.argmax(power)] + poses[row[0],2])
+                samples.append([row[0],row[1],bearing])
+            if maximum_error > 1e-4:
+                raise ValueError(f"RSSI replay mismatch {case}: {maximum_error}")
+            write(csi_output/f"{case}.csi.json",dict(samples=samples,max_db_error=maximum_error))
+            continue
         write(out/f"{case}.rx.json",history)
         points = sorted({tuple(xyz) for _,_,xyz,ok in ev["checks"] if ok})
         truth = {}
@@ -186,15 +210,21 @@ def radio(out,cases):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage",choices=["freeze","freeze-scale","capture","radio"])
+    p.add_argument("stage",choices=["freeze","freeze-scale","capture","radio","csi"])
     p.add_argument("output",type=Path)
     p.add_argument("scene",nargs="?")
+    p.add_argument("--csi-output", type=Path)
     a = p.parse_args()
     out = a.output.resolve()
     if a.stage == "freeze":
         freeze(out)
     elif a.stage == "freeze-scale":
         freeze_scale(out)
+    elif a.stage == "csi":
+        cases = [k for k,v in json.loads((out/"manifest.json").read_text())["cases"].items() if v["scene"]==a.scene]
+        if not a.csi_output or not cases:
+            p.error("CSI replay requires a scene and output directory")
+        radio(out,cases,a.csi_output)
     else:
         cases = [k for k,v in json.loads((out/"manifest.json").read_text())["cases"].items() if v["scene"]==a.scene and not v.get("reused")]
         if not cases:
