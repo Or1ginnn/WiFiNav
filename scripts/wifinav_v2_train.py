@@ -123,10 +123,11 @@ def geometry(job):
 
     out, item = job
     scene, shard, asset = inputs(item["ref"])
+    limit = item.get("target",20)
     config = load(ROOT/"configs/benchmark/objectnav_train_ap_review_v1.json")
     for key in ["episode_pool_per_category","scene_count","task_count","loss_db_per_crossing","reference_rss_1m_dbm"]:
         config.pop(key)
-    config.update(selection_seed=SEED, scope="v2_train500", stop_radius_m=.2, ap_candidates_per_floor=1,
+    config.update(selection_seed=SEED, scope="v2_train10000" if "target" in item else "v2_train500", stop_radius_m=.2, ap_candidates_per_floor=1,
                   rssi_grid_step_m=.10)
     with gzip.open(shard) as f:
         src = json.load(f)
@@ -180,9 +181,9 @@ def geometry(job):
                 start_rotation=e["start_rotation"], official_start_position=initial,
                 route_xyz=sample_route(path,.15), native=path, reference_m=route.geodesic_distance,
                 spl_reference_m=route.geodesic_distance, verified_viewpoints_xyz=[path[-1]]))
-            if len(tasks)==20:
+            if len(tasks)==limit:
                 break
-    assert len(tasks)==20
+    assert len(tasks)==limit
     rel = str(mesh.relative_to(ROOT))
     save(out/f"{scene}.pool.json", dict(source_ref=item["ref"], split="train", config=config,
          source_episode_count=len(eps), navmesh=rel, settings=settings, tasks=tasks, floors=floors,
