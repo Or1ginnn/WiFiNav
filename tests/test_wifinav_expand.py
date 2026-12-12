@@ -49,3 +49,23 @@ class Expansion(unittest.TestCase):
         result=choose(rows)
         self.assertEqual(result,choose(reversed(rows)))
         self.assertEqual([t['scene'] for t in result],['train0','train1'])
+
+    def test_shortcut_fails_native_distance_before_search(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from wifinav_v2_routes import legal
+        from audit_objectnav_benchmark import physical_check
+        a=np.array([1.0203093106930072,.03955055945194685,9.34450046832745])
+        b=np.array([1.963129997253418,.03955364227294922,7.466424942016602])
+        finder=SimpleNamespace(try_step_no_sliding=lambda p,q:q,snap_point=lambda p:p)
+        def route(query):
+            query.geodesic_distance=2.2077202796936035
+            return True
+        finder.find_path=route
+        with patch.dict(sys.modules,habitat_sim=SimpleNamespace(ShortestPath=SimpleNamespace)):
+            self.assertFalse(legal(finder,a,b,.04,.28))
+            self.assertFalse(legal(finder,b,a,.04,.28))
+            with self.assertRaises(ValueError):
+                physical_check(finder,[a.tolist(),b.tolist()],.04,.28)
+            finder.find_path=lambda query: setattr(query,'geodesic_distance',2.10145) or True
+            self.assertTrue(legal(finder,a,b,.04,.28))

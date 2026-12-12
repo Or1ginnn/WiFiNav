@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from wifinav_v2_train import load, save, commit, digest
-from solve_objectnav_rssi_graph import navigation_mesh_path, edge_on_floor, shortcut_pairs, GRID_M
+from solve_objectnav_rssi_graph import navigation_mesh_path, shortcut_pairs, GRID_M
 from check_objectnav_graph_optimum import independent_cost
 from connectivity_vln.benchmark.constrained_route import lexicographic_route
 
@@ -85,7 +85,14 @@ def legal(finder, p, q, floor, tol):
         end = finder.try_step_no_sliding(x,y)
         if not np.isfinite(end).all() or math.hypot(end[0]-y[0],end[2]-y[2])>.01:
             return False
-    return edge_on_floor([p,q],finder.snap_point,floor,tol,.009375)
+    # A successful step and on-floor samples alone do not imply that
+    # NavMesh routing can traverse the chord at its Euclidean cost.
+    from audit_objectnav_benchmark import physical_check
+    try:
+        physical_check(finder,[p.tolist(),q.tolist()],floor,tol)
+    except ValueError:
+        return False
+    return True
 
 
 def floor_graph(finder, floor, tol, field):
