@@ -145,7 +145,16 @@ def plan(shared, task, raw):
     # subsets. No task IDs, outcomes or audit answers are used for proposals.
     local = np.vstack((base[:original], task['local']))
     old_routes = [list(range(original, len(local)))]+[sol['path'] for sol in task['solutions']]
-    for i,j in extra_links(local, old_routes, set(), lambda a,b: True):
+    # A failed no-sliding check is already a sufficient reason to reject a
+    # link. Do it before expensive radio integration and repeated searches.
+    def clear(a, b):
+        for u,v in ((a,b),(b,a)):
+            q = finder.try_step_no_sliding(u,v)
+            if not math.hypot(q[0]-v[0],q[2]-v[2]) <= .01:
+                return False
+        return True
+
+    for i,j in extra_links(local, old_routes, set(), clear):
         a,b = remap(i),remap(j)
         if (a,b) in trusted or (b < start and any(v==b for v,_ in neighbors[a])):
             continue
@@ -196,8 +205,7 @@ def plan(shared, task, raw):
             if a < start and b < start and any(v==b for v,_ in neighbors[a]):
                 continue
             # Only a cheap rejection here. Full bidirectional physical verification follows.
-            q = finder.try_step_no_sliding(p[a],p[b])
-            if math.hypot(q[0]-p[b,0],q[2]-p[b,2]) <= .01:
+            if clear(p[a],p[b]):
                 more.append((a,b))
         if not more:
             break
