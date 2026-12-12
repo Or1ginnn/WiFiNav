@@ -162,7 +162,7 @@ def build(base,workers):
     save(grids/"layout.json",dict(checks=checks,seed=SEED,allocation=inv["allocation"],source=PIN,commit=commit()))
 
 
-def generate(base,workers,tag):
+def generate(base,workers,tag,*,pin=PIN):
     rev = commit()
     grids = base/"grids"
     work,out = base/("blocks"+tag),base/("radio"+tag)
@@ -184,11 +184,12 @@ def generate(base,workers,tag):
     print("Blocks",len(jobs),"probes",len(probes),rev,flush=True)
     with ProcessPoolExecutor(workers,initializer=isolate_receivers,mp_context=multiprocessing.get_context("spawn")) as pool:
         results = list(pool.map(run_block,probes))
-        save(work/"probe.json",dict(source=PIN,commit=rev,results=results))
+        save(work/"probe.json",dict(source=pin,commit=rev,results=results))
         checks = [c for *_,rs in results for c in rs[6]["checks"].values()]
         print("Checks",len(checks),max(c["max_db"] for c in checks),
               np.sum([c["changes"] for c in checks],axis=0),flush=True)
-        assert len(checks)==300 and all(c["max_db"]<.01 and not any(c["changes"]) for c in checks)
+        assert len(probes)==(75 if pin==PIN else len(load(grids/"layout.json")["allocation"]))
+        assert len(checks)==4*len(probes) and all(c["max_db"]<.01 and not any(c["changes"]) for c in checks)
         left = Counter(j[2] for j in jobs)
         parts = {}
         futures = [pool.submit(run_block,j) for j in sorted(jobs,key=lambda a:-left[a[2]])]
@@ -198,7 +199,7 @@ def generate(base,workers,tag):
             left[s] -= 1
             print(len(parts),s,fid,i,max(h[2] for h in result[6]["history"]),flush=True)
             if not left[s]:
-                assemble(base,work,out,s,rev,parts,6,source=grids,pin=PIN)
+                assemble(base,work,out,s,rev,parts,6,source=grids,pin=pin)
     assert commit()==rev
 
 
