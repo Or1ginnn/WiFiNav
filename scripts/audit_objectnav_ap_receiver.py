@@ -103,7 +103,8 @@ def sampled_receiver_poses(trace, geom, turn_deg, last):
 
 
 def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False, consolidate_rays=False,
-             ray_samples=RAY_SAMPLES, specular=True, diagnostic=False, path_limit=RAY_SAMPLES):
+             ray_samples=RAY_SAMPLES, specular=True, diagnostic=False, path_limit=RAY_SAMPLES,
+             candidate_counts=None, skip_receivers=0):
     """The complete scene and AP are used only to generate the observation and evaluation strata."""
     from sionna.rt import PathSolver, Receiver, Transmitter
     from sionna.rt.constants import InteractionType
@@ -119,6 +120,13 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
     for idx, p in enumerate(rx):
         world.add(Receiver(name=f"rx-{idx}", position=p.tolist()))
     solver = PathSolver(deterministic=True) if deterministic else PathSolver()
+    if candidate_counts is not None:
+        # Sionna RT 2.2, before validation. Fail closed if the instrumentation changes.
+        validate = solver._image_method
+        def record(*args, **kwargs):
+            candidate_counts.append(int(kwargs["paths"].buffer_size))
+            return validate(*args, **kwargs)
+        solver._image_method = record
     paths = solver(world, max_depth=max_interactions, max_num_paths_per_src=path_limit,
                    samples_per_src=ray_samples, los=True, specular_reflection=specular,
                    refraction=True, diffuse_reflection=False, seed=86)
@@ -132,6 +140,10 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
     packets, evidence = [], []
     seed = int.from_bytes(hashlib.sha256(row["case"].encode()).digest()[:8], "big")
     rng = np.random.default_rng(seed)
+    # Keep each receiver's original timing and complex noise draws across batch splits.
+    for _ in range(skip_receivers):
+        rng.uniform(60e-9, 100e-9)
+        rng.normal(size=(2, offsets.shape[1], len(FREQUENCIES)))
     for i, gain in enumerate(gains):
         kept = valid[i].copy()
         duplicates = 0

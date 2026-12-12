@@ -54,7 +54,18 @@ def audit_scene(args):
     assert radios["pool_sha"] == digest(base/f"{scene}.pool.json")
     assert radios["geometry_sha"] == digest(wireless/f"{scene}.geometry.json")
     assert results["radio_sha"] == digest(wireless/f"{scene}.radio.json")
-    assert (radios["gate"],radios["interaction_limit"],radios["tx_dbm"]) == (-84,3,15)
+    assert (radios["gate"],radios["tx_dbm"]) == (-84,15)
+    repair = radios.get("repair")
+    if repair:
+        from probe_wifinav_v2_missing import NEW
+        assert repair["source"]==NEW==digest(base/"audit_mix01/manifest.json")
+        assert (repair["batch"],repair["cap"],repair["rays"]) == (16,400000,50000)
+        assert radios["interaction_limit"] in (3,6)
+        assert radios["geometry_sha"] == digest(base/"radio_mix01"/f"{scene}.geometry.json")
+        assert radios["layout_sha"] == digest(wireless/"layout.json")
+        files[str((wireless/"layout.json").relative_to(base))] = radios["layout_sha"]
+    else:
+        assert radios["interaction_limit"] == 3
     assert abs(g["settings"]["cell_size"]-.05)<1e-6
     for k,h in g["source_sha256"].items():
         assert digest(ROOT/k) == h
@@ -84,6 +95,13 @@ def audit_scene(args):
         x,z = m["first_center_xz"]
         xyz = np.column_stack((x+cols*step,np.full(len(rows),f["y"]),z+rows*step))
         meta = radios["floors"][fid]
+        if repair:
+            cursor = 0
+            for start,size,count in meta["history"]:
+                assert start == cursor and 0 < size <= repair["batch"] and 0 <= count <= repair["cap"]
+                if count < repair["cap"]:
+                    cursor += size
+            assert cursor == len(xyz)
         path = wireless/f"{scene}.{fid}.npz"
         files[str(path.relative_to(base))] = digest(path)
         field = channels[fid] = Field(path,meta)
@@ -153,7 +171,8 @@ def audit_scene(args):
                         sensitive=flags[0]!=flags[1], gate_flip=flags[0][2]!=flags[1][2])
         tasks.append(row_data)
     return dict(scene=scene,source_ref=item["ref"],files=files,radio_commit=radios["commit"],
-                route_commit=results["commit"],audit=g["scope_audit"],config=g["config"]),floors,tasks
+                route_commit=results["commit"],propagation=dict(depth=radios["interaction_limit"],repair=repair),
+                audit=g["scope_audit"],config=g["config"]),floors,tasks
 
 
 def main(base,radio,routes,out,workers):
@@ -175,6 +194,7 @@ def main(base,radio,routes,out,workers):
             print(scene["scene"],len(tasks),flush=True)
     for k in ["radio_commit","route_commit"]:
         assert len({s[k] for s in scenes})==1
+    assert all(s["propagation"]==scenes[0]["propagation"] for s in scenes)
     assert len({(t["scene"],t["row"]) for t in tasks})==len(tasks)==500
     counts = Counter(t["category"] for t in tasks)
     assert len(counts)==6
