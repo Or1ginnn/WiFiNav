@@ -18,16 +18,22 @@ i{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:4px
 dialog{width:min(890px,96%);color:inherit;padding:0;max-height:85vh}dialog::backdrop{background:#08282266}#catalog{max-height:66vh;overflow:auto;padding:6px 15px}#catalog button{display:grid;grid-template-columns:1fr 1.3fr .7fr 1fr;width:100%;text-align:left;border:1px solid transparent;border-bottom-color:#e4ebe7;align-items:center;gap:6px}#catalog button.current{border-color:#68ad94;background:#e6f5ed}#catalog small{text-align:right}
 @media(max-width:950px){body{font-size:14px}.stats{grid-template-columns:repeat(3,1fr)}.stats div{padding:8px}.stats b{font-size:19px}.map{height:380px}h1{font-size:22px}.pad{padding:12px}.bar span{margin:0}}
 @media(max-width:720px){.duo{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.stats div:last-child{grid-column:span 2}.keys,.layers{gap:8px}.bar{gap:6px}.bar input{width:98px}h2{font-size:17px}button,select,input{padding:6px 8px}#catalog button{grid-template-columns:1fr 1fr}.cap{padding:9px}#methods{padding:12px}}
+[hidden]{display:none!important}#switch{margin-bottom:12px}#switch .on{background:#176750;color:white;border-color:#176750}
+#switch a{color:#176750;font-size:14px;text-underline-offset:4px}#switch small{margin-right:4px}
+#methods .row{justify-content:flex-start}.summary{padding:13px 16px;background:#eaf6ef;border-left:4px solid #228169}
+#methods button{margin:3px 0}.stats b{font-size:clamp(18px,1.55vw,24px)}
 </style>
 <header><div class="wrap row"><div><small>WIFINAV / BENCHMARK V2　·　TRAIN 500</small><h1>AP 布局调整前后对比</h1></div>
 <nav><button class="on" id="browse">任务对照</button><button id="about">全批结果与计算方法</button><button id="export">导出复核清单 ↓</button></nav></div></header>
-<main class="wrap"><div class="stats" id="stats"></div>
+<main class="wrap">
+<div class="row" id="switch" hidden><div class="badges"><small>固定 AP · 对比版本</small>
+<button data-pair="01">原版 → 修复 3 次</button><button data-pair="02">原版 → 修复 6 次</button><button data-pair="12">修复 3 次 → 6 次</button></div><a href="ap-layout.html">查看修复前的 AP 布局对照 ↗</a></div><div class="stats" id="stats"></div>
 <section id="review">
 <div class="bar"><button id="open" class="primary">☷ 任务索引</button><input type="search" id="query" placeholder="任务编号" aria-label="查找任务"><select id="band" aria-label="新布局"><option value="">全部新布局</option></select><select id="scene" aria-label="场景"><option value="">全部场景</option></select><select id="floor" aria-label="楼层"></select><select id="cat" aria-label="目标"><option value="">全部目标</option></select><select id="filter" aria-label="筛选对照"></select><button id="clear">重置</button><span id="counter" class="hint"></span></div>
 <div id="empty" class="panel pad" hidden>没有匹配的任务，请更改或重置筛选。</div>
 <div id="detail" class="panel"><div class="row pad"><div><h2 id="title"></h2><div class="hint" id="meta"></div></div>
 <div class="badges"><button id="prev">← 上一条</button><button id="next">下一条 →</button><button id="mark">☆ 标记复核</button></div></div>
-<div class="layers"><label><input type="checkbox" id="heat" checked> RSSI 热力</label><label><input type="checkbox" id="border" checked> −67 dBm 边界</label><label><input type="checkbox" id="blue" checked> 无线参考</label><label><input type="checkbox" id="yellow" checked> 几何最短</label><label><input type="checkbox" id="texture" checked> 场景纹理</label><label><input type="checkbox" id="ghost"> 对侧 AP 位置</label><label><input type="checkbox" id="fit"> 放大路线</label></div>
+<div class="layers"><label><input type="checkbox" id="heat" checked> RSSI 热力</label><label><input type="checkbox" id="border" checked> −67 dBm 边界</label><label><input type="checkbox" id="blue" checked> 无线参考</label><label><input type="checkbox" id="yellow" checked> 几何最短</label><label><input type="checkbox" id="texture" checked> 场景纹理</label><label><input type="checkbox" id="ghost"> 对侧 AP 位置</label><label hidden id="highlight"><input type="checkbox" id="recovered"> <i style="background:#ed438b"></i>右图新增有值区</label><label><input type="checkbox" id="fit"> 放大路线</label></div>
 <div class="duo" id="maps"></div>
 <div class="keys"><span><i style="background:#d94c3c"></i>本图 AP</span><span><i style="background:#15b07d"></i>起点</span><span><i style="background:#ffd35e"></i>参考停车点</span><span><em class="line"></em>无线参考</span><span><em class="line dash"></em>几何最短</span><span><i style="background:#737c87"></i>未解区</span><span>−92 <span class="scale"></span> −45 dBm</span><small>移动鼠标，同步查看两图相同位置</small></div>
 <div class="pad">
@@ -35,18 +41,36 @@ dialog{width:min(890px,96%);color:inherit;padding:0;max-height:85vh}dialog::back
 <div class="scroll"><table><thead><tr><th>布局与路线</th><th>路长</th><th>弱风险</th><th>严重风险</th><th>其中未解</th><th>最长连续严重</th><th>仅计已知值的最长连续严重</th><th>2 m 要求</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="verdict" class="note"></div>
 <div class="row"><h3>沿途信号强度 <small> · dBm，横轴为距起点的累计路程</small></h3><small>蓝色为无线参考，棕色为几何最短，灰条为未解区</small></div>
-<div class="duo"><div class="side"><small>调整前</small><canvas class="signal" id="chart0"></canvas></div><div class="side"><small>调整后</small><canvas class="signal" id="chart1"></canvas></div></div>
+<div class="duo"><div class="side"><small id="label0">调整前</small><canvas class="signal" id="chart0"></canvas></div><div class="side"><small id="label1">调整后</small><canvas class="signal" id="chart1"></canvas></div></div>
 <div id="footer" class="hint"></div></div></div></section>
 <section class="panel" id="methods" hidden></section>
 <dialog id="drawer"><div class="row pad"><h3>任务索引</h3><small>编号 · 场景 / 楼层 · 新位置 · 最长连续严重风险（米）</small><button id="close">关闭 ×</button></div><div id="catalog"></div></dialog>
 </main>
 <script>
-const {before:A,after:B,report:R}=__DATA__;
+const payload=__DATA__;
+const data=payload.batches,repair=!!data,summary=payload.report,versionNames=['原版 · 3 次','修复 · 3 次','修复 · 6 次'];
+let A=payload.before,B=payload.after,R=summary,C,mode='01',labels=['调整前','调整后'];
+function selectPair(id){
+ mode=id;
+ if(!repair)return;
+ const [i,j]=id.split('').map(Number);
+ A=data[i];B=data[j];labels=[versionNames[i],versionNames[j]];
+ R={...summary,...summary.pairs[id],original:summary.versions[i],updated:summary.versions[j]};
+ for(let b of document.querySelectorAll('[data-pair]')){b.classList.toggle('on',b.dataset.pair===id);b.setAttribute('aria-pressed',b.dataset.pair===id)}
+ labels.forEach((v,i)=>document.getElementById('label'+i).textContent=v);
+}
+if(repair){
+ document.getElementById('switch').hidden=false;
+ document.getElementById('ghost').parentElement.hidden=true;
+ document.getElementById('highlight').hidden=false;
+ for(let b of data.slice(1))for(let [k,f] of Object.entries(b.floors))f.texture=data[0].floors[k].texture;
+ selectPair(mode);
+}
 const $=id=>document.getElementById(id),txt=(k,v)=>$(k).textContent=v,fmt=i=>String(i).padStart(3,'0'),n=x=>x.toFixed(2),pct=x=>(100*x).toFixed(1)+'%',delta=x=>(x>0.005?'+':'')+n(Math.abs(x)<.005?0:x),db=x=>x==null?'未解':x.toFixed(1)+' dBm';
 const names={chair:'椅子',bed:'床',plant:'盆栽',sofa:'沙发',tv_monitor:'电视',toilet:'马桶'},bands={center:'中心',middle:'偏中心',edge:'边缘'},key=t=>t.scene+'/'+t.floor,pass=p=>p.longest<=2,uncertain=p=>!pass(p)&&p.known_longest<=2;
-const markKey='wn-layout-'+R.updated,marks=new Set();try{JSON.parse(localStorage.getItem(markKey)||'[]').forEach(i=>marks.add(i))}catch{}
-const tasks=B.tasks.map((b,i)=>({a:A.tasks[i],b,id:i+1,k:key(b),band:R.allocation[key(b)]}));
-let r,filtered=[],maps=[],currentView,im;
+const markKey=repair?'wn-rt-'+summary.versions[2]:'wn-layout-'+R.updated,marks=new Set();try{JSON.parse(localStorage.getItem(markKey)||'[]').forEach(i=>marks.add(i))}catch{}
+const pairedTasks=()=>B.tasks.map((b,i)=>({a:A.tasks[i],b,id:i+1,k:key(b),band:R.allocation[key(b)]}));
+let tasks=pairedTasks(),r,filtered=[],maps=[],currentView,im;
 const filters={
  '':['全部对照',()=>true],better:['超限 → 达标',v=>!pass(v.a.radio)&&pass(v.b.radio)],worse:['达标 → 超限',v=>pass(v.a.radio)&&!pass(v.b.radio)],
  clear:['变化有已知信号支持',v=>pass(v.a.radio)&&v.b.radio.known_longest>2||pass(v.b.radio)&&v.a.radio.known_longest>2],
@@ -54,13 +78,25 @@ const filters={
  rescued:['新版绕行后达标',v=>!pass(v.b.geo)&&pass(v.b.radio)],double:['新版路长至少翻倍',v=>v.b.radio.length>=2*v.b.geo.length],
  gain:['新版严重风险减少 ≥ 0.5 m',v=>v.b.severe_gain],sensitive:['新版采样敏感',v=>v.b.sensitive],star:['已标记复核',v=>marks.has(v.id)]};
 function options(id,rows){for(let [k,v] of rows)$(id).add(new Option(v,k))}
-options('filter',Object.entries(filters).map(([k,[label,check]])=>[k,label+(k&&k!=='star'?' · '+tasks.filter(check).length:'')]));
+function filterOptions(){
+ $('filter').replaceChildren();
+ options('filter',Object.entries(filters).map(([k,[label,check]])=>[k,label+(k&&k!=='star'?' · '+tasks.filter(check).length:'')]));
+}
+filterOptions();
 options('band',Object.entries(bands).map(([k,v])=>[k,v+' · '+R.groups[k].tasks+' 条']));
 options('scene',[...new Set(tasks.map(v=>v.b.scene))].sort().map(s=>[s,s]));
 options('cat',Object.entries(names).map(([k,v])=>[k,v+' · '+B.stats.categories[k]]));
 function levels(){$('floor').innerHTML='<option value="">全部楼层</option>';options('floor',[...new Set(tasks.filter(v=>!$('scene').value||v.b.scene===$('scene').value).map(v=>v.b.floor))].sort().map(x=>[x,x]))}
-const C=R.all.counts;
+function stats(){
+ C=R.all.counts;
+ if(repair){
+ const cells=v=>pct(v.stats.channels.no_path/v.stats.channels.cells),over=v=>v.stats.radio.over2;
+ $('stats').innerHTML=[['同一批任务 / 楼层','500 / 46'],['未解点占比',cells(A)+' → '+cells(B)],['左图未解、右图有值',R.cells.found.toLocaleString()+' 点'],['无线参考超 2 m',over(A)+' → '+over(B)+' 条'],['超限 → 达标 / 反向',(C.over_pass||0)+' / '+(C.pass_over||0)+' 条']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('');
+ return;
+ }
 $('stats').innerHTML=[['同一批任务 / 楼层','500 / 46'],['中心 · 偏中心 · 边缘','14 · 18 · 14 层'],['无线参考达标数',500-A.stats.radio.over2+' → '+(500-B.stats.radio.over2)],['超限 → 达标',C.over_pass+' 条'],['达标 → 超限',C.pass_over+' 条']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('');
+}
+stats();
 $('maps').innerHTML=[0,1].map(i=>'<div class="side"><div class="cap row '+(i?'new':'')+'"><b id="cap'+i+'"></b><span id="status'+i+'"></span></div><canvas class="map" id="map'+i+'"></canvas><div class="under"><div class="row"><span id="signal'+i+'"></span><span id="hover'+i+'" class="hover"></span></div><small id="ap'+i+'"></small></div></div>').join('');
 function refresh(){
  let q=$('query').value.trim().toLowerCase();
@@ -81,51 +117,55 @@ $('clear').onclick=clearAll;
 $('prev').onclick=()=>show(filtered[filtered.indexOf(r)-1]);$('next').onclick=()=>show(filtered[filtered.indexOf(r)+1]);
 document.onkeydown=e=>{if($('drawer').open||$('review').hidden||['SELECT','INPUT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()};
 $('mark').onclick=()=>{if(marks.has(r.id))marks.delete(r.id);else marks.add(r.id);try{localStorage.setItem(markKey,JSON.stringify([...marks]))}catch{}refresh()};
-$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({before:R.original,after:R.updated,review:tasks.filter(v=>marks.has(v.id)).map(v=>({id:v.id,scene:v.b.scene,floor:v.b.floor,source_row:v.b.row,band:v.band,old_ap:A.floors[v.k].ap,new_ap:B.floors[v.k].ap}))},null,2)],{type:'application/json'}));a.download='WiFiNav-AP-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({before:R.original,after:R.updated,review:tasks.filter(v=>marks.has(v.id)).map(v=>({id:v.id,scene:v.b.scene,floor:v.b.floor,source_row:v.b.row,band:v.band,old_ap:A.floors[v.k].ap,new_ap:B.floors[v.k].ap}))},null,2)],{type:'application/json'}));a.download=repair?'WiFiNav-radio-'+mode+'.json':'WiFiNav-AP-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 function badge(p){return '<span class="tag '+(pass(p)?'':'warn')+'">'+(pass(p)?'达标':uncertain(p)?'超限 *':'超限')+'</span>'}
 function show(v){
  if(!v)return;let fresh=r?.k!==v.k;r=v;
  $('prev').disabled=r===filtered[0];$('next').disabled=r===filtered.at(-1);
  txt('mark',marks.has(r.id)?'★ 已标记':'☆ 标记复核');
  txt('title',fmt(r.id)+' · 找'+names[r.b.category]+'　'+r.k);
- txt('meta','源行 '+r.b.row+' · '+r.b.category+' · 同层 '+r.b.views+' 个合规视点 · AP 水平移动 '+n(R.shifts[r.k])+' m');
+ txt('meta','源行 '+r.b.row+' · '+r.b.category+' · 同层 '+r.b.views+' 个合规视点 · '+(repair?'同一 AP · '+bands[v.band]+'区':'AP 水平移动 '+n(R.shifts[r.k])+' m'));
  let old=r.a.radio,cur=r.b.radio;
  for(const [i,t] of [v.a,v.b].entries()){
   let f=[A,B][i].floors[r.k];
-  txt('cap'+i,i?'调整后 · '+bands[v.band]+'区':'调整前 · 中心优先');
+  txt('cap'+i,repair?labels[i]:i?'调整后 · '+bands[v.band]+'区':'调整前 · 中心优先');
   $('status'+i).innerHTML='最长连续 '+n(t.radio.longest)+' m　'+badge(t.radio);
   txt('signal'+i,'覆盖 '+pct(f.covered/f.cells)+'　未解 '+pct(f.no_path/f.cells));
   txt('ap'+i,'AP (X, Z) = ('+n(f.ap[0])+', '+n(f.ap[2])+') m　参考停车点 '+db(t.radio.endpoints[1]));
   txt('hover'+i,'起点 '+db(t.radio.endpoints[0]));
  }
- $('rows').innerHTML=[v.a.geo,old,v.b.geo,cur].map((p,i)=>'<tr class="'+(i%2?'accent':'')+'"><td>'+['调整前 · 几何','调整前 · 无线','调整后 · 几何','调整后 · 无线'][i]+'</td>'+[p.length,p.weak,p.severe,p.no_path,p.longest,p.known_longest].map(x=>'<td>'+n(x)+'</td>').join('')+'<td>'+badge(p)+'</td></tr>').join('');
+ $('rows').innerHTML=[v.a.geo,old,v.b.geo,cur].map((p,i)=>'<tr class="'+(i%2?'accent':'')+'"><td>'+labels[Math.floor(i/2)]+(i%2?' · 无线':' · 几何')+'</td>'+[p.length,p.weak,p.severe,p.no_path,p.longest,p.known_longest].map(x=>'<td>'+n(x)+'</td>').join('')+'<td>'+badge(p)+'</td></tr>').join('');
  $('change').innerHTML='<span class="tag">新旧无线参考路长 '+delta(cur.length-old.length)+' m</span><span class="tag">严重风险 '+delta(cur.severe-old.severe)+' m</span>';
  let uncertainFlip=uncertain(old)||uncertain(cur);
  $('verdict').className='note'+(uncertainFlip?' warn':'');
  txt('verdict',(pass(old)!==pass(cur)?(pass(cur)?'调整后从超限变为达标。':'调整后从达标变为超限。'):(pass(cur)?'两版无线参考均达标。':'两版无线参考均超限。'))+
  (uncertainFlip?'带 * 的超限依赖灰色未解区的保守计法，不能认定实际断网。':'')+
  (v.b.sensitive?' 两档采样对风险减少幅度的判定有差异。':'')+' 灰色区未求得传播路径，计入弱风险与严重风险。');
- txt('footer','同一几何最短路与参考停车点。2 m 要求只衡量连续严重风险，未运行机器人。两张地图均为单 AP，空心虚线圈仅辅助定位。');
+ txt('footer',repair?'固定几何最短路和停车点，蓝线按各版信号场独立重算。灰色没有数值，不代表断网。2 m 仅评价沿途风险。':'同一几何最短路与参考停车点。2 m 要求只衡量连续严重风险，未运行机器人。两张地图均为单 AP，空心虚线圈仅辅助定位。');
  if(fresh){
   im=new Image();im.onload=draw;im.src='data:image/webp;base64,'+A.floors[v.k].texture.rgba_webp_base64;
-  maps=[A,B].map(d=>makeLayer(d.floors[v.k]));
+  const left=makeLayer(A.floors[v.k]);
+  maps=[left,makeLayer(B.floors[v.k],left.codes)];
  }
  draw();chart()
 }
-function makeLayer(f){
+function makeLayer(f,baseline){
  const [h,w]=f.shape,codes=Uint8Array.from(atob(f.heat),x=>x.charCodeAt(0)),raster=document.createElement('canvas'),contour=new Path2D();
  raster.width=w;raster.height=h;const ctx=raster.getContext('2d'),px=ctx.createImageData(w,h);
+ const mask=document.createElement('canvas');mask.width=w;mask.height=h;
+ const mc=mask.getContext('2d'),ink=mc.createImageData(w,h);
  const good=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&codes[y*w+x]>0&&codes[y*w+x]<=67;
  const palette=[[100,79,155],[64,118,179],[35,157,144],[254,214,112]];
  for(let i=0;i<codes.length;i++){
   let q=codes[i];if(!q)continue;
   let x=i%w,y=Math.floor(i/w),v=Math.max(0,Math.min(2.999,(92-q)*3/47)),j=Math.floor(v);
   px.data.set(q===255?[108,116,126,236]:[...palette[j].map((p,k)=>p+(palette[j+1][k]-p)*(v-j)),216],4*i);
+  if(baseline && baseline[i]===255 && q!==255)ink.data.set([246,51,137,204],4*i);
   if(q<=67)for(let [dx,dy,ax,ay,bx,by] of [[1,0,1,0,1,1],[-1,0,0,0,0,1],[0,1,0,1,1,1],[0,-1,0,0,1,0]]){
    if(!good(x+dx,y+dy)){contour.moveTo(x+ax,y+ay);contour.lineTo(x+bx,y+by)}
   }
  }
- ctx.putImageData(px,0,0);return {f,raster,contour,codes};
+ ctx.putImageData(px,0,0);mc.putImageData(ink,0,0);return {f,raster,contour,codes,mask};
 }
 function prepare(id){
  let el=$(id),w=el.clientWidth,h=el.clientHeight,d=Math.min(2,devicePixelRatio||1);
@@ -148,6 +188,7 @@ function draw(cursor){
   if($('texture').checked&&im.naturalWidth)c.drawImage(im,px(x),pz(z),dx*k,dz*k);
   c.save();c.translate(px(f.origin[0]-f.step/2),pz(f.origin[1]-f.step/2));c.scale(k*f.step,k*f.step);
   if($('heat').checked){c.imageSmoothingEnabled=false;c.drawImage(raster,0,0)}
+  if(i && repair && $('recovered').checked){c.imageSmoothingEnabled=false;c.drawImage(maps[i].mask,0,0)}
   if($('border').checked)for(let [color,size] of [['#fcfff3',2.7],['#155142',1.25]]){c.strokeStyle=color;c.lineWidth=size/k/f.step;c.stroke(contour)}
   c.restore();c.lineJoin='round';c.lineCap='round';
   function path(points,col,dashed){
@@ -155,7 +196,7 @@ function draw(cursor){
   }
   if($('blue').checked)path(route,'#75e3ff',false);if($('yellow').checked)path(g,'#ffed90',true);
   function dot(p,col,r,line){c.beginPath();c.arc(px(p[0]),pz(p[1]),r,0,2*Math.PI);c.fillStyle=col;c.fill();c.lineWidth=2.5;c.strokeStyle=line;c.stroke()}
-  if($('ghost').checked){c.setLineDash([3,4]);dot(aps[1-i],'#fff7',10,'#8c2922');c.setLineDash([])}
+  if(!repair&&$('ghost').checked){c.setLineDash([3,4]);dot(aps[1-i],'#fff7',10,'#8c2922');c.setLineDash([])}
   dot(ap,'#df5147',9,'white');dot(g[0],'#11ac7a',6,'#0c352d');dot(g.at(-1),'#ffd461',7,'#183732');
   c.font='bold 12px sans-serif';let ax=px(ap[0])+(px(ap[0])>w-52?-31:11),ay=pz(ap[1])-9;
   c.strokeStyle='white';c.lineWidth=4;c.strokeText('AP',ax,ay);c.fillStyle='#8d3023';c.fillText('AP',ax,ay);
@@ -190,8 +231,11 @@ function chart(){
  });
 }
 document.querySelectorAll('.layers input').forEach(el=>el.onchange=()=>draw());window.onresize=()=>{draw();chart()};
-const compareTable=rows=>'<div class="scroll"><table><thead><tr><th>全部 500 条</th><th>调整前</th><th>调整后</th></tr></thead><tbody>'+rows.map(([label,fn])=>'<tr><td>'+label+'</td><td>'+fn(A.stats)+'</td><td>'+fn(B.stats)+'</td></tr>').join('')+'</tbody></table></div>';
+function methods(){
+ const compareTable=rows=>'<div class="scroll"><table><thead><tr><th>全部 500 条</th><th>'+labels[0]+'</th><th>'+labels[1]+'</th></tr></thead><tbody>'+rows.map(([label,fn])=>'<tr><td>'+label+'</td><td>'+fn(A.stats)+'</td><td>'+fn(B.stats)+'</td></tr>').join('')+'</tbody></table></div>';
 const resultTable=compareTable([
+ ['有解但低于 −84 dBm',s=>s.channels.below.toLocaleString()+' 点'],
+ ['未找到传播路径',s=>s.channels.no_path.toLocaleString()+' 点'],
  ['采样点有模拟包的比例',s=>pct(s.channels.received/s.channels.cells)],
  ['采样点未解比例',s=>pct(s.channels.no_path/s.channels.cells)],
  ['几何路线连续超限',s=>s.geo.over2+' 条'],
@@ -206,6 +250,27 @@ const resultTable=compareTable([
  ['无线参考路长至少为几何路线两倍',s=>s.double_length+' 条'],
  ['采样间距改变累计改善判断',s=>s.sensitive+' 条'],
  ['采样间距改变连续超限判断',s=>s.gate_flip+' 条']]);
+if(repair){
+ const c=R.cells,F=summary.fixed,entry=(idx,k)=>data[idx].stats[k],short=idx=>entry(idx,'channels').no_path;
+ const examples=[['better','转为达标'],['worse','转为超限'],['uncertain','灰区影响判定'],['double','路长翻倍'],['rescued','绕开风险']].map(([k,title])=>{
+  const v=tasks.find(filters[k][1]);return v?'<button data-jump="'+v.id+'">'+fmt(v.id)+' · '+title+'</button>':''
+ }).join('');
+ const rows=versionNames.map((label,i)=>'<tr><td>'+label+'</td><td>'+pct(short(i)/entry(i,'channels').cells)+'</td><td>'+F[i].over2+'</td><td>'+entry(i,'radio').over2+'</td><td>'+entry(i,'radio').uncertain_gate+'</td><td>'+n(entry(i,'radio').length/500)+' m</td></tr>').join('');
+ $('methods').innerHTML='<h2>灰色区域减少后，路线判断变了多少？</h2>'+
+ '<p>25 个 Train 场景 · 46 个楼层 · 500 条找物任务。三版共用一套 AP，中心、偏中心、边缘分别为 14、18、14 层。下表每列都使用全部任务，每个楼层的采样点只统计一次。</p>'+
+ '<div class="scroll"><table><thead><tr><th>信号场</th><th>未解点</th><th>沿原蓝线超限</th><th>重算蓝线超限</th><th>其中依赖灰区</th><th>平均路长</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+ '<p>沿原蓝线评分只替换信号场。重算蓝线则允许根据新信号重新绕行。连续严重风险超过 2 m 记为超限。依赖灰区表示只看有数值的路段，还不足以判定超限。</p>'+
+ '<h3>01　'+labels.join(' → ')+'</h3><p class="summary">左图未解、右图算出信号的有 '+c.found.toLocaleString()+' 点。其中 '+c.found_received.toLocaleString()+' 点能收到模拟包，'+c.found_ok75.toLocaleString()+' 点达到 −75 dBm。反向有 '+c.lost.toLocaleString()+' 点从有值转为未解。新增数值不等于新增良好覆盖。</p>'+
+ '<p>同一路线判定门槛下，'+(C.over_pass||0)+' 条无线参考由超限转为达标，'+(C.pass_over||0)+' 条由达标转为超限。两版的路线可能不同。这些都是离线参考结果，未运行导航模型。</p>'+resultTable+
+ '<h3>02　查看具体任务</h3><div class="row">'+examples+'</div>'+
+ '<h3>03　为什么要修复</h3><p>原版每 128 个位置共享 5 万条候选路径，候选可能存不下，去重也可能受接收点顺序影响。新版每批最多 16 点、5 万条射线、40 万条候选路径，每个接收点单独去重，触顶时舍弃本批结果并拆分重算。每次求解使用一个线程。三次与六次均指一条路径上反射与穿透的合计上限。</p>'+
+ '<p>46 层各抽 16 个位置，每版 736 点。重复计算、逆序、拆成 8 点与容量加倍均未改变未解、收包、−75 与 −67 dBm 分档，最大差值 '+summary.maximum_db.toFixed(6)+' dB。这是数值稳定性检查，仿真尚未用真实楼宇实测校准。</p>'+
+ '<h3>04　如何看图和读数</h3><p>灰色为未求出路径，保留空值，保守计入两档风险。低于 −84 dBm 仍可有离线数值，但机器人收不到模拟包。热力图显示无噪声强度，悬停向下取整。统一 12 cm 混凝土近似，5.54 GHz、80 MHz，发射 15 dBm，AP 高 1.6 m，接收端高 0.6 m。直达、镜面反射和穿透按复数叠加，强度 = 15 + 10 log₁₀(mean |H|²)，H 取 4 天线 × 64 子载波。收包后，机器人的 RSSI 与 CSI 来自同一份含噪数据。</p>'+
+ '<p>导航网格 5 cm，信号格点 10 cm。低于 −67 dBm 计弱风险，低于 −75 dBm 计严重风险。黄虚线是几何最短路，蓝线固定同一参考停车点，在 15 cm 间距的图上加入原路线与核验过的直连边，依次最小化严重风险长度、弱风险长度和总路长。只保证在该图上最优，不直接优化最长连续风险。沿线按最近可走格点的原值评分。展示 1.875 cm 结果，另用 3.75 cm 复核。</p>'+
+ '<h3>05　版本记录</h3>'+summary.versions.map((h,i)=>'<p><small>'+versionNames[i]+'　<code>'+h+'</code></small></p>').join('')+
+ '<p>标记在三个对照间共享，保存在本机浏览器。导出时记录当前对照版本。</p>';
+ return;
+}
 $('methods').innerHTML='<h2>同一批 500 条任务，换 AP 后有什么变化？</h2>'+
  '<p>25 个官方 Train 场景、46 个楼层。两版任务编号、起点、目标、几何路线和参考停车点逐条一致。比较的是离线参考路线，没有运行导航模型。</p>'+
  '<h3>01　新布局如何分配</h3><p>每层共用一台 AP。原版取最接近可走区域中心的合法点。新版按中心距离从近到远排列通过地面核验的候选点，等分为中心、偏中心、边缘三组。固定种子分配楼层，再从对应组抽取一个新点，排除原位置。分组只依据楼层和任务数，不读取目标位置、路线或信号。距离分组不代表房间类型。</p>'+
@@ -219,6 +284,16 @@ $('methods').innerHTML='<h2>同一批 500 条任务，换 AP 后有什么变化�
  '<p>导航网格 5 cm，无线场采样间隔 10 cm。悬停显示格点 RSSI 向下取整值，未采样格留空。覆盖率按本层采样点达到 −67 dBm 的比例计算。路线按本层最近的可走采样点取无噪声原值。弱风险低于 −67 dBm，严重风险低于 −75 dBm，前者包含后者。</p>'+
  '<p>黄虚线是 Habitat 到合规视点的几何最短路。蓝线使用同一终点，在 15 cm 间距的图上加入原路线及经核验的直连边，依次最小化严重风险总长、弱风险总长和路长。只保证这张有限图上的最优性。展示 1.875 cm 间距的结果，另用 3.75 cm 交叉复算。最长连续严重风险 ≤ 2 m 是沿途要求。完整通信达标成功还需机器人在 500 步内同层主动停车，距合法视点可走距离小于 0.2 m。</p>'+
  '<h3>05　批次指纹</h3><p><small>原版 <code>'+R.original+'</code><br>新版 <code>'+R.updated+'</code></small></p><p>标记仅存储在当前浏览器，导出的清单保留两个版本的 AP 坐标。</p>';
+}
+methods();
+for(const button of document.querySelectorAll('[data-pair]'))button.onclick=()=>{
+ const id=r?.id,filter=$('filter').value;
+ selectPair(button.dataset.pair);
+ tasks=pairedTasks();filterOptions();$('filter').value=filter;
+ stats();methods();r=null;refresh();
+ const prev=filtered.find(t=>t.id===id);
+ if(prev)show(prev);
+};
 function tab(k){$('review').hidden=k==='about';$('methods').hidden=k==='browse';for(let u of ['browse','about'])$(u).classList.toggle('on',k===u);if(k==='browse'){draw();chart()}}
 for(const k of ['browse','about'])$(k).onclick=()=>tab(k);
 $('methods').onclick=e=>{if(e.target.dataset.jump){tab('browse');clearAll();show(tasks[+e.target.dataset.jump-1]);window.scrollTo(0,0)}};
