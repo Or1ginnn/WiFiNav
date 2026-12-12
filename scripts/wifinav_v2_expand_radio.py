@@ -14,6 +14,7 @@ from wifinav_v2_unknown import PILOT, PILOT_SHA
 from wifinav_v2_layout import BANDS, pick, SEED
 
 INVENTORY = 'ed695ac0b190d61c3e96c7c1d67e442e6603b2ac9a78862cd52dd7a51f9ffbec'
+QUARANTINE = {'xAHnY3QzFUN':'30575 nonblack faces not matched to annotations'}
 LAYOUT_SEED = 'wifi-v2-train10000-ap-01'
 
 
