@@ -102,7 +102,7 @@ def audit_scene(args):
     finder = habitat_sim.PathFinder()
     assert finder.load_nav_mesh(str(navigation_mesh_path(g)))
     tol = g["config"]["floor_tolerance_m"]
-    floors, tasks, channels, graphs = {}, [], {}, {}
+    floors, tasks, channels, graphs, packets = {}, [], {}, {}, {}
     for fid, f in g["floors"].items():
         ap, = f["candidates"]
         assert ap["id"] == "AP-01" and g["ap_floor_validation"][fid]["matched"] > 0
@@ -147,6 +147,20 @@ def audit_scene(args):
             power = radios["tx_dbm"] + 10*np.log10(np.mean(abs(h[recv].astype(complex))**2,axis=(1,2)))
             assert np.isnan(data["measured"][~recv]).all()
             assert np.allclose(power,data["measured"][recv],rtol=0,atol=1e-4)
+            if val:
+                measured = data["measured"]
+                for t in g["tasks"]:
+                    if t["floor"]!=fid:
+                        continue
+                    rows = packets[t["source_row"]] = []
+                    for pos in (t["native"][0],t["native"][-1]):
+                        gap,idx = field.tree.query(np.asarray(pos)[[0,2]])
+                        rec = dict(gap=float(gap),clean=float(db[idx]) if np.isfinite(db[idx]) else None,
+                                   measured=None,amplitude=None)
+                        if recv[idx]:
+                            rec.update(measured=float(measured[idx]),
+                                amplitude=np.round(20*np.log10(np.maximum(abs(h[idx].astype(complex)),1e-15)),2).tolist())
+                        rows.append(rec)
         heat = np.zeros(mask.shape,dtype=np.uint8)
         # Preserve exact weak/severe class boundaries after integer quantization.
         heat[mask.astype(bool)] = np.where(np.isnan(db),255,np.clip(np.ceil(-db),1,254)).astype(np.uint8)
@@ -200,6 +214,9 @@ def audit_scene(args):
             flags.append([a["severe"]-b["severe"]>=.5,a["weak"]-b["weak"]>=.5,b["longest"]<=2])
         row_data.update(severe_gain=all(f[0] for f in flags), weak_gain=all(f[1] for f in flags),
                         sensitive=flags[0]!=flags[1], gate_flip=flags[0][2]!=flags[1][2])
+        if val:
+            row_data["packets"] = packets[row]
+            assert [p["clean"] for p in packets[row]] == row_data["radio"]["endpoints"]
         tasks.append(row_data)
     return dict(scene=scene,source_ref=item["ref"],files=files,radio_commit=radios["commit"],
                 route_commit=results["commit"],propagation=dict(depth=radios["interaction_limit"],repair=repair),
