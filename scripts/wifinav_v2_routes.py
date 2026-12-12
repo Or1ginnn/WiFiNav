@@ -98,14 +98,31 @@ def floor_graph(finder, floor, tol, field):
     return planner,edges,costs
 
 
+def native_chain(native, check):
+    """Densify only if all resulting segments pass the same native geometry check."""
+    local, retained = [], []
+    for i,(a,b) in enumerate(zip(native,native[1:])):
+        points = np.linspace(a,b,max(1,math.ceil(math.dist(a,b)/.3))+1)
+        try:
+            check(points.tolist())
+        except ValueError:
+            # Habitat can route a full edge yet reject a projected interior endpoint.
+            # Re-test the original segment, never bypass the geometry check.
+            if len(points)==2:
+                raise
+            check([a.tolist(),b.tolist()])
+            retained.append(i)
+            points = [a,b]
+        local.extend(points[:-1])
+    local.append(native[-1])
+    return local, retained
+
+
 def task_graph(finder, floor, tol, field, graph, task):
     from audit_objectnav_benchmark import physical_check
     planner, shared, base = graph
     native = np.array(task["native"])
-    local = []
-    for a,b in zip(native,native[1:]):
-        local.extend(np.linspace(a,b,max(1,math.ceil(math.dist(a,b)/.3)),endpoint=False))
-    local.append(native[-1])
+    local, retained = native_chain(native,lambda pts: physical_check(finder,pts,floor,tol))
     start = len(planner.positions)
     points = np.vstack((planner.positions,local))
     end = len(points)-1
@@ -148,7 +165,7 @@ def task_graph(finder, floor, tol, field, graph, task):
                 assert -1e-7 <= x/1e6-p[k] <= len(p["samples"])*1.001e-6
         results.append(dict(step=step, path=path, objective=cost, baseline=baseline,
                             geo=geo, radio=radio))
-    return dict(local=points[start:].tolist(),edges=extra,solutions=results)
+    return dict(local=points[start:].tolist(),edges=extra,solutions=results,retained_native=retained)
 
 
 def main(batch,out,scene):

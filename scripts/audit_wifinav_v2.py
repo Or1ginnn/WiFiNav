@@ -190,6 +190,10 @@ def audit_scene(args):
         points = np.array(graph["points"]+task["local"])
         i = len(graph["points"])
         assert np.array_equal(points[[i,-1]],np.asarray(t["native"])[[0,-1]])
+        if val:
+            from wifinav_v2_routes import native_chain
+            dense,retained = native_chain(np.array(t["native"]),lambda p: physical_check(finder,p,y,tol))
+            assert np.array_equal(points[i:],dense) and task["retained_native"]==retained
         assert len(task["solutions"])==2
         flags = []
         row_data = dict(scene=scene,floor=fid,category=cat,row=row,episode=e["episode_id"],views=len(views),spl=bounds[0])
