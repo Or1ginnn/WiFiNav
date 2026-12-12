@@ -9,14 +9,14 @@ from audit_objectnav_ap_receiver import make_scene, simulate, WAVELENGTH, TX_DBM
 from audit_objectnav_wireless_reception import MAX_INTERACTIONS, CAPTURE_DBM
 
 
-def simulate_floor(world, structure, geometry, fid, points, path):
+def simulate_floor(world, structure, geometry, fid, points, path, *, offset=0):
     sides = np.array([[-1,-1],[-1,1],[1,-1],[1,1]]) * WAVELENGTH/4
     clean = np.full(len(points), np.nan)
     measured = np.full(len(points), np.nan)
     channels = np.zeros((len(points),4,64), dtype=np.complex64)
     for first in range(0, len(points), 128):
         rx = points[first:first+128]
-        row = dict(case=f"train-v2/{geometry['source_ref']}/{fid}/{first}", floor=fid)
+        row = dict(case=f"train-v2/{geometry['source_ref']}/{fid}/{first+offset}", floor=fid)
         _, packets, evidence = simulate(world, structure, geometry, row, rx,
             np.broadcast_to(sides, (len(rx),4,2)), max_interactions=MAX_INTERACTIONS,
             deterministic=True, consolidate_rays=True)
