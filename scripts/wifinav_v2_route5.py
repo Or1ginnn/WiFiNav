@@ -10,7 +10,7 @@ from wifinav_v2_train import ROOT, commit, digest, load, save
 
 CONFIG = dict(grid_m=.05, radio_m=.10, severe=-75, weak=-67, continuous_limit_m=2.,
               integration='nearest_site_intersections', unit_m=1e-9, passes=2,
-              chord_m=2.25, arc_m=4., old_graph=True)
+              chord_m=2.25, arc_m=4., old_graph=True, include_visibility_audit=True)
 PINS = {'train': ('audit03', '77b94d93e2657624d176f1ae968889913a121a31fd079f64542a5cee303139f5'),
         'val': ('audit01', 'ddd23ee0ac45bf1215ca0a3209fb108fdbb88546281cf1017b1b24d17874a921')}
 
@@ -124,6 +124,7 @@ def shortcuts(p, path):
 def plan(shared, task, raw):
     import numpy as np
     from audit_objectnav_benchmark import physical_check
+    from audit_wifinav_route20 import extra_links
     from check_objectnav_graph_optimum import independent_cost
     from connectivity_vln.benchmark.constrained_route import lexicographic_route
     from wifinav_v2_routes import legal
@@ -140,6 +141,15 @@ def plan(shared, task, raw):
     assert prior[0] == start and prior[-1] == goal
     additions = [key(remap(u),remap(v)) for u,v in task['edges']]
     trusted = set(additions)
+    # The old graph and its previously defined visibility challenge are both
+    # subsets. No task IDs, outcomes or audit answers are used for proposals.
+    local = np.vstack((base[:original], task['local']))
+    old_routes = [list(range(original, len(local)))]+[sol['path'] for sol in task['solutions']]
+    for i,j in extra_links(local, old_routes, set(), lambda a,b: True):
+        a,b = remap(i),remap(j)
+        if (a,b) in trusted or (b < start and any(v==b for v,_ in neighbors[a])):
+            continue
+        additions.append((a,b))
     seen = set(additions)
     for i, near in enumerate(grid.query_ball_point(p[start:], .105)):
         for v in sorted(near):
