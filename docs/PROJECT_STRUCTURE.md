@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 训练区 VLFM 样本采集（2026-12-12）
+
+[采集记录](experiments/wifinav_v2_collect_2026-12-12.md) · [批次入口](../scripts/wifinav_collect.sh) · [单卡服务](../scripts/wifinav_collect_gpu.sh) · [采集与离线标注](../scripts/wifinav_collect.py) · [独立复核](../tests/audit_wifinav_collect.py)。服务器 `runtime/diagnostics/wifinav_v2_collect_20261212/train01`。机器人可用历史与评分标签分文件保存。
+
 ## 当前 5 cm 无线参考（2026-12-12）
 
 [验收和复跑](experiments/wifinav_v2_route5_2026-12-12.md) · [活动索引](../configs/benchmark/wifinav_v2_references.json)。服务器入口 `scripts/wifinav_v2_references.py` 验证并读取 train01 和 val01。生成、复核、导出与本机报告分别使用 `wifinav_v2_route5.py`、`audit_wifinav_route5.py`、`export_wifinav_route5.py` 和 `render_wifinav_route5.py`。原 15 cm 产物和旧 HTML 保留原位。5 cm 对照页为本机 `runtime/reports/wifinav_v2_route5_20261212/index.html`。
