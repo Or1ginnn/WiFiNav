@@ -102,7 +102,8 @@ def sampled_receiver_poses(trace, geom, turn_deg, last):
     return indexes, xyz[indexes], offsets, heading
 
 
-def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False, consolidate_rays=False):
+def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False, consolidate_rays=False,
+             ray_samples=RAY_SAMPLES, specular=True, diagnostic=False):
     """The complete scene and AP are used only to generate the observation and evaluation strata."""
     from sionna.rt import PathSolver, Receiver, Transmitter
     from sionna.rt.constants import InteractionType
@@ -119,7 +120,7 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
         world.add(Receiver(name=f"rx-{idx}", position=p.tolist()))
     solver = PathSolver(deterministic=True) if deterministic else PathSolver()
     paths = solver(world, max_depth=max_interactions, max_num_paths_per_src=RAY_SAMPLES,
-                   samples_per_src=RAY_SAMPLES, los=True, specular_reflection=True,
+                   samples_per_src=ray_samples, los=True, specular_reflection=specular,
                    refraction=True, diffuse_reflection=False, seed=86)
     a_real, a_imag = paths.a
     gains = np.asarray(a_real)[:, 0, 0, 0, :] + 1j * np.asarray(a_imag)[:, 0, 0, 0, :]
@@ -161,6 +162,13 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
                          "clean_dbm": dbm,
                          "reflection": bool(np.any(interactions[:, i, kept] & InteractionType.SPECULAR)),
                          "refraction": bool(np.any(interactions[:, i, kept] & InteractionType.REFRACTION))})
+        if diagnostic:
+            valid_paths = interactions[:, i, kept]
+            depths = np.count_nonzero(valid_paths,axis=0)
+            pure = np.any(valid_paths & InteractionType.REFRACTION,axis=0) & ~np.any(
+                valid_paths & InteractionType.SPECULAR,axis=0)
+            evidence[-1].update(raw_valid=int(valid[i].sum()), min_depth=int(depths.min()) if len(depths) else None,
+                                pure_transmission=int(pure.sum()), nonzero=int(np.count_nonzero(ch)))
         if consolidate_rays:
             evidence[-1]["duplicate_rays_removed"] = duplicates
     for idx in range(len(rx)):
