@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 15 cm 与 5 cm 参考路线复核</title>
+__STYLE__
+<style>
+.metrics div{min-width:190px}#map{height:clamp(340px,45vh,680px)}.item small{display:block}
+#list{position:relative}.em{background:#edf8fc;color:#135879}#verdict{margin:0;border-radius:0}
+#method{max-width:1180px}.tools{justify-content:space-between}.tools small{font-weight:600}
+@media(max-width:650px){.metrics div{min-width:46%;padding:8px}.metrics b{font-size:18px}.metrics small{font-size:11px}h1{font-size:21px}.layers{gap:7px}.grid{grid-template-columns:minmax(0,1fr)}.pad{padding:11px}}
+</style>
+<header><div class="wrap"><div><small>WIFINAV　/　BENCHMARK V2　·　ROUTE AUDIT</small><h1>无线参考路线　15 cm 与 5 cm</h1></div>
+<nav><button id="browse" class="on">同题对照</button><button id="about">全量结果与算法</button></nav></div></header>
+<main class="wrap">
+<section id="review">
+<div class="tools"><b>上次随机抽查的 20 条 · 18 个场景</b><small>同一 AP、起点和停车点　/　新旧路线均按信号格边界计长</small></div>
+<div class="metrics" id="stats"></div>
+<div class="grid">
+<div class="panel">
+<div class="pad row"><div><h2 id="title"></h2><div id="meta" class="hint"></div></div>
+<div class="next"><button id="prev">← 上一条</button><button id="next">下一条 →</button></div></div>
+<div class="note" id="verdict"></div>
+__LAYERS__
+<div class="pad"><div class="scroll"><table><thead><tr><th>参考路线</th><th>总长</th><th>低于 −67</th><th>低于 −75</th><th>其中未解</th><th>最长连续严重风险</th><th>2 m 要求</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="hint" style="margin-top:12px">长度单位为米，阈值单位为 dBm。两档均含灰色未解段。星号表示未解段会影响是否达标。虚线和实线重合时可单独关闭某一层。</p>
+</div></div>
+<aside class="panel"><div class="pad row"><b>原抽签编号</b><small>严重风险 · 新减旧</small></div><div id="list"></div></aside>
+</div></section>
+<section id="method" class="panel" hidden><h2>全部 11,000 条参考路线</h2>
+<p>按同样的信号格边界复量两版折线。训练来源包括训练、校准和独立留出三组。官方验证集单列。所有数字均为固定停车点的离线参考结果。</p>
+<div class="scroll"><table><thead><tr><th>任务分组</th><th>平均严重风险 (m)</th><th>平均路长 (m)</th><th>达标任务数</th><th>转达标 / 转超限</th><th>新超限中受灰区影响</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p>原版按间距采样时，训练来源有 8,875 条达标。保持旧路线、改按边界计长后为 8,866 条，再换 5 cm 路线后为 8,941 条。官方验证集的 4 条新增达标里，3 条原判定受灰区影响。</p>
+<h3>01　信号地图保持不变</h3>
+<p>同一楼层共用一个 AP。固定原始 10 cm 无线采样点，读离路线最近的信号格。−67 dBm 为覆盖边界，低于 −75 dBm 记为严重风险。灰区代表仿真缺值，保守计入两档风险。地图颜色只供观察，算路使用未取整的场强。</p>
+<h3>02　蓝线是怎样算出来的</h3>
+<p>保留原 15 cm 图的走法，在 Habitat 5 cm 可通行区域增加节点和可直连的道路，逐条复查通行条件。计算折线经过各信号格的实际长度，优先减少严重风险总长，再减少全部弱区长度，最后才比较路线长短。没有额外绕行上限。先在图上求解，再用独立程序核对代价。</p>
+<p class="note">训练来源 12 条、官方验证 1 条多走了至少 1 m，两档风险各自的改善均不足 1 cm。蓝线只在固定停车点和本次有限路线图上最优。黄线为原几何参考，其他合法停车位置没有一起搜索。</p>
+<h3>03　怎样判断通信达标</h3>
+<p>单次连续严重风险不超过 2 m 就记为达标。累计风险减少不保证最长连续段变短。机器人还要完成找物并合法停车，才能计为联合成功。这里没有运行 VLFM。</p>
+<div id="sources" class="hint"></div></section></main>
+<script>
+const D=__DATA__, tasks=D.tasks,$=id=>document.getElementById(id),fmt=i=>String(i+1).padStart(2,'0'),n=x=>x.toFixed(3),signed=x=>Math.abs(x)<.0005?'0.000':(x>0?'+':'')+n(x);
+const label={chair:'椅子',bed:'床',toilet:'马桶',plant:'盆栽',sofa:'沙发',tv_monitor:'电视'},part={train:'训练',held:'独立留出',calibration:'校准'};
+let t,f,image,view,raster,contour,codes,index=0;
+const pair=(a,b)=>a+' → '+b,mean=(k,v)=>n(tasks.reduce((s,r)=>s+r[k][v],0)/tasks.length);
+$('stats').innerHTML=[['平均严重风险 (m)',pair(mean('old','severe'),mean('radio','severe'))],['平均路长 (m)',pair(mean('old','length'),mean('radio','length'))],['符合 2 m 要求',pair(...['old','radio'].map(k=>tasks.filter(r=>r[k].longest<=2).length))+' / 20'],['路长增加至少 1 m',tasks.filter(r=>r.radio.length-r.old.length>=1).length+' 条']].map(([h,b])=>'<div><small>'+h+'</small><b>'+b+'</b></div>').join('');
+$('list').innerHTML=tasks.map((r,i)=>'<button class="item" id="r'+i+'"><div class="row"><b>'+fmt(i)+' · 找'+label[r.category]+'</b><span class="tag">'+signed(r.radio.severe-r.old.severe)+' m</span></div><small>'+r.scene+'/'+r.floor+'　'+(r.radio.longest>2?'超限':'达标')+'</small></button>').join('');
+$('list').onclick=e=>{const b=e.target.closest('button');if(b)show(Number(b.id.slice(1)))};
+function show(i){
+ $('r'+index).classList.remove('on');index=i;const b=$('r'+i);b.classList.add('on');
+ const box=$('list');if(b.offsetTop<box.scrollTop||b.offsetTop+b.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=Math.max(0,b.offsetTop-90);
+ t=tasks[i];const floor=D.floors[t.scene+'/'+t.floor],a=t.old,c=t.radio;
+ $('prev').disabled=!i;$('next').disabled=i===tasks.length-1;
+ $('title').textContent=fmt(i)+' · 找'+label[t.category]+'　'+t.scene+'/'+t.floor;
+ $('meta').textContent=part[t.partition]+' · 源行 '+t.row+'　/　AP '+({center:'中心',middle:'偏中心',edge:'边缘'})[t.band]+'　/　覆盖 '+(100*floor.covered/floor.cells).toFixed(1)+'%';
+ $('verdict').className='note'+(c.length-a.length>=1||c.longest>2?' amber':'');
+ const delta=(v,h)=>Math.abs(v)<.0005?h+'基本不变':h+(v<0?'减少 ':'增加 ')+n(Math.abs(v))+' m';
+ $('verdict').textContent=[delta(c.severe-a.severe,'严重风险'),delta(c.weak-a.weak,'弱区总长'),delta(c.length-a.length,'路长')].join('　·　');
+ $('rows').innerHTML=[a,c,t.geo].map((r,j)=>'<tr class="'+(j===1?'em':'')+'"><td>'+['旧版 15 cm','新版 5 cm','几何最短'][j]+'</td>'+['length','weak','severe','no_path','longest'].map(k=>'<td>'+n(r[k])+'</td>').join('')+'<td>'+(r.longest<=2?'达标':r.known_longest<=2?'超限*':'超限')+'</td></tr>').join('');
+ __FLOOR__
+ draw();
+}
+__DRAW__
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);
+for(const input of document.querySelectorAll('.layers input'))input.onchange=draw;
+for(const k of ['browse','about'])$(k).onclick=()=>{$('review').hidden=k==='about';$('method').hidden=k==='browse';for(const a of ['browse','about'])$(a).classList.toggle('on',a===k);draw()};
+window.onresize=draw;
+$('summary').innerHTML=[['训练来源',D.train.stats],...Object.entries(D.train.parts).map(([k,s])=>['　'+part[k],s]),['官方验证',D.val.stats]].map(([name,s])=>'<tr><td>'+name+' · '+s.tasks+'</td>'+['severe','length'].map(k=>'<td>'+pair(n(s.old.mean[k]),n(s.radio.mean[k]))+'</td>').join('')+'<td>'+pair(s.old.passed,s.radio.passed)+'</td><td>'+s.rescued+' / '+s.lost+'</td><td>'+s.radio.uncertain+' / '+(s.tasks-s.radio.passed)+'</td></tr>').join('');
+$('sources').innerHTML=[D.train,D.val].map((s,i)=>'<p>'+(i?'官方验证':'训练来源')+' · '+s.build.slice(0,7)+' · 清单 SHA-256<br><code>'+s.manifest+'</code></p>').join('');
+show(0);
+</script></html>

@@ -1,0 +1,15 @@
+{
+  "version": "wifinav-v2-route5",
+  "grid_m": 0.05,
+  "radio_m": 0.10,
+  "train": {
+    "root": "runtime/diagnostics/wifinav_v2_route5_20261212/train01",
+    "manifest": "93c28f171930f43a1d94420fb1f6e6c86f769f4ad2490e359dd35d6d6267bea7",
+    "count": 10000
+  },
+  "val": {
+    "root": "runtime/diagnostics/wifinav_v2_route5_20261212/val01",
+    "manifest": "d4e1d42d8ef57fe8f9888fc7a48fa9ccf7b61a729e37d89cd57203ecb59d3635",
+    "count": 1000
+  }
+}
