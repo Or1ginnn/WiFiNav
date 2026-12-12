@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 当前 5 cm 无线参考（2026-12-12）
+
+[验收和复跑](experiments/wifinav_v2_route5_2026-12-12.md) · [活动索引](../configs/benchmark/wifinav_v2_references.json)。服务器入口 `scripts/wifinav_v2_references.py` 验证并读取 train01 和 val01。生成、复核、导出与本机报告分别使用 `wifinav_v2_route5.py`、`audit_wifinav_route5.py`、`export_wifinav_route5.py` 和 `render_wifinav_route5.py`。原 15 cm 产物和旧 HTML 保留原位。5 cm 对照页为本机 `runtime/reports/wifinav_v2_route5_20261212/index.html`。
+
 ## WiFiNav v2 训练任务 10,000 条（2026-12-12）
 
 [场景切分、未解复核、路线验收和指纹](experiments/wifinav_v2_train10000_2026-12-12.md)。脚本均位于 `scripts/`。以 `wifinav_v2_unknown.py` 和 `probe_wifinav_v2_train_gaps.py` 诊断缺值，`wifinav_v2_expand.py`、`wifinav_v2_expand_radio.py` 扩充任务和信道，复用路线、审计、重放和评分入口，`package_wifinav_v2_train.py` 出分组与可用标签掩码。服务器 `runtime/diagnostics/wifinav_v2_train10000_20261212/` 下的主清单为 `audit03/manifest.json`，分区索引为 `package03/index.json`。本机 `runtime/reports/wifinav_v2_train10000_20261212/index.html` 供审阅 110 个训练场景。
