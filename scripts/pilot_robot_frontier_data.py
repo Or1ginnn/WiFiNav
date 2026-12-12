@@ -107,7 +107,7 @@ def inputs(out, case):
     return spec, asset["geometry"], asset["trace"]
 
 
-def capture(out, cases):
+def capture(out, cases, *, read_case=inputs, gpu_device=-1, tolerance=.35):
     from objectnav_vlfm_baseline import normalize_depth
     from run_objectnav_eval import simulator, reset
     from solve_objectnav_rssi_graph import navigation_mesh_path
@@ -119,7 +119,7 @@ def capture(out, cases):
            "worker", "--export-frontiers", "--allow-empty-map"]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env) as worker:
         for case in cases:
-            spec, geom, trace = inputs(out, case)
+            spec, geom, trace = read_case(out, case)
             profile = verified_json(ROOT/spec["profile"], spec["profile_sha256"])
             camera = profile["camera"]
             last = min(spec.get("limit", LIMIT), max(0, spec["scored_actions"]-1))
@@ -131,7 +131,7 @@ def capture(out, cases):
             finder = habitat_sim.PathFinder()
             assert finder.load_nav_mesh(str(navigation_mesh_path(geom)))
             checks, drift = [], []
-            with simulator(geom, render=True, gpu_device=-1, rgbd=True, profile=profile) as sim, gzip.open(out/f"{case}.maps.gz","xt") as sink:
+            with simulator(geom, render=True, gpu_device=gpu_device, rgbd=True, profile=profile) as sim, gzip.open(out/f"{case}.maps.gz","xt") as sink:
                 reset(sim, {"start_position":start.tolist(), "start_rotation":rotation})
                 pickle.dump(dict(last=last,camera=camera,heading=0.,start_xz=[0.,0.],
                                  map_steps=list(range(0,last+1,STRIDE))), worker.stdin, protocol=4)
@@ -154,7 +154,7 @@ def capture(out, cases):
                         x,z = start[[0,2]] + np.array(xy) @ transform
                         xyz = [x, geom["floors"][spec["floor"]]["y"], z]
                         # Only the evaluator has the NavMesh. Keep the exact horizontal query.
-                        checks.append([i,n,xyz,bool(finder.is_navigable(np.array(xyz),.35))])
+                        checks.append([i,n,xyz,bool(finder.is_navigable(np.array(xyz),tolerance))])
             write(out/f"{case}.eval.json", dict(checks=checks,max_drift=max(drift),last=last))
             print(case, len(checks), "raw", flush=True)
         pickle.dump(None,worker.stdin,protocol=4)
