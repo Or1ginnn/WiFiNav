@@ -103,7 +103,7 @@ def sampled_receiver_poses(trace, geom, turn_deg, last):
 
 
 def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False, consolidate_rays=False,
-             ray_samples=RAY_SAMPLES, specular=True, diagnostic=False):
+             ray_samples=RAY_SAMPLES, specular=True, diagnostic=False, path_limit=RAY_SAMPLES):
     """The complete scene and AP are used only to generate the observation and evaluation strata."""
     from sionna.rt import PathSolver, Receiver, Transmitter
     from sionna.rt.constants import InteractionType
@@ -119,7 +119,7 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
     for idx, p in enumerate(rx):
         world.add(Receiver(name=f"rx-{idx}", position=p.tolist()))
     solver = PathSolver(deterministic=True) if deterministic else PathSolver()
-    paths = solver(world, max_depth=max_interactions, max_num_paths_per_src=RAY_SAMPLES,
+    paths = solver(world, max_depth=max_interactions, max_num_paths_per_src=path_limit,
                    samples_per_src=ray_samples, los=True, specular_reflection=specular,
                    refraction=True, diffuse_reflection=False, seed=86)
     a_real, a_imag = paths.a
