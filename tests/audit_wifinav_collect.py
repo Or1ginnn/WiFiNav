@@ -10,6 +10,15 @@ from wifinav_collect import check, load, digest, verified, WARMUP, BASE, PACKAGE
 from wifinav_v2_references import references
 
 
+def stall_diagnostic(poses, stalled, physical):
+    """Oracle only: ignore zero-displacement commands, retaining every other step."""
+    import numpy as np
+    deltas = np.diff(poses[:,:2], axis=0)
+    deltas[stalled[:-1]] = 0.
+    corrected = np.vstack((poses[:1,:2], poses[:1,:2]+np.cumsum(deltas,axis=0)))
+    return np.linalg.norm(corrected-physical,axis=1)
+
+
 def audit(folder, task, record, mask):
     import numpy as np
     from scipy.spatial import cKDTree
@@ -41,6 +50,7 @@ def audit(folder, task, record, mask):
     stalled = ahead & (moved < .001)
     partial = ahead & (moved >= .001) & (moved < .249)
     drift = np.linalg.norm((xyz-xyz[0]) @ rotation - poses[:,:2], axis=1)
+    corrected = stall_diagnostic(poses,stalled,(xyz-xyz[0]) @ rotation)
     with np.load(verified(BASE/"radio02"/f"{scene}.{floor}.npz",mask["channel_sha"])) as field:
         tree = cKDTree(field["xyz"][:,[0,2]])
         cell = tree.query(xyz)[1]
@@ -76,6 +86,7 @@ def audit(folder, task, record, mask):
                 check(abs(clean[k]-value)<1.e-4,"Wrong label")
                 unique.add(tuple(np.rint(np.array(point)/.2)))
                 metrics["over_15cm"] += int(d>.15)
+                metrics["after_stall_check"] += int(corrected[i]>.2)
                 metrics["drift_candidates"] += int(drift[i]>.2)
                 if drift[i] > .2:
                     metrics["drift_severe"] += int(value < -75)
@@ -96,7 +107,7 @@ def audit(folder, task, record, mask):
     check(not labels and all(metrics[k] == record["counts"].get(k,0) for k in
           ("raw","usable","off_mesh","unknown","warmup","severe","miss","received","missing","receiver_unknown","abstain")), "Count mismatch")
     metrics["unique_round"] = len(unique)
-    return dict(counts=metrics,max_drift_m=float(drift.max()),termination=score["termination"])
+    return dict(counts=metrics,max_drift_m=float(drift.max()),after_stall_max_m=float(corrected.max()),termination=score["termination"])
 
 
 def main():
