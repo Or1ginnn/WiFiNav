@@ -4,7 +4,7 @@
 
 ## 2026-12-12 训练区采集
 
-沿用 `runtime/diagnostics/vlfm_setup_20261128/environment.sh` 和项目锁 `runtime/diagnostics/vlfm_val.lock`。Habitat 0.3.0 运行导航和回放，0.2.4 环境隔离运行原 VLFM 策略与建图。首轮启动时 0、1 卡已有进程，自动跳过，仅在空闲的 2、3 卡启动服务。每张卡分配独立本机端口，退出时回收本次启动的服务。未变更共享依赖。[批次与核验](experiments/wifinav_v2_collect_2026-12-12.md)
+沿用 `runtime/diagnostics/vlfm_setup_20261128/environment.sh` 和项目锁 `runtime/diagnostics/vlfm_val.lock`。Habitat 0.3.0 运行导航和回放，0.2.4 环境隔离运行原 VLFM 策略与建图。首轮启动时 0、1 卡已有进程，自动跳过，仅在空闲的 2、3 卡启动服务。后续以 2、3、1 卡补齐另 6 条，12 条已收齐，本批服务 PID 均已退出。每张卡分配独立本机端口，退出时回收本次启动的服务。未变更共享依赖。[批次与核验](experiments/wifinav_v2_collect_2026-12-12.md)
 
 ## 本机信息
 
