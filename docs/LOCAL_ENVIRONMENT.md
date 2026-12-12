@@ -360,3 +360,7 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 2026-12-05，百条 RSSI 开发轨迹规模复验时，服务器 NVML 报告 Driver/library version mismatch，用户态 595.112.07 与内核模块 595.99.02 不一致。通过独立进程使用 Mesa llvmpipe 和已有 Habitat 0.3.0，校验后并行回放 15 个 train 场景。标签沿用 Sionna RT CPU 环境。系统驱动和共享依赖未改动，服务器结果在 ~/WiFiNav/runtime/diagnostics/objectnav_rssi_unknown_scale_20261205/attempt04。[对照和软件渲染校验](experiments/objectnav_rssi_unknown_scale_2026-12-05.md)。
 
 2026-12-05，服务器 SSH 恢复，百条 RSSI 归因和独立六场景的 24 条轨迹使用 CPU 完成。GPU 用户态与内核版本不一致仍在，复用 Mesa EGL 软件渲染及 Sionna RT 2.2.0。产物在 ~/WiFiNav/runtime/diagnostics/objectnav_rssi_anchor_audit_20261205。[执行回执与版本](experiments/objectnav_rssi_anchor_validation_2026-12-05.md#执行与复核)。
+
+## 2026-12-12 Train 500 构建
+
+[本批运行与复核记录](experiments/wifinav_v2_train500_2026-12-12.md)。服务器复用 Habitat 0.3.0 和 `runtime/envs/sionna_rt_2_2_0_py311/bin/python` 的 LLVM CPU 后端。未修改共享环境。本批 CPU 并行，几何 10、无线 14、路线 20、审核 12 个进程。无线进程使用 `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6` 与 `DRJIT_LIBLLVM_PATH=/opt/anaconda3/pkgs/libllvm19-19.1.2-ha7bfdaf_0/lib/libLLVM-19.so`。完整原始场与重放留在项目 runtime，审阅 HTML 只在本机生成。

@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-02。主线为 HM3D ObjectNav。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## WiFiNav v2 开发批（2026-12-12）
+
+[首批 Train 500](experiments/wifinav_v2_train500_2026-12-12.md) 的制作入口为 `scripts/wifinav_v2_{train,radio,routes}.py`，验收与判分入口为 `scripts/{audit,replay,score}_wifinav_v2.py`。本机运行 `scripts/render_wifinav_v2.py` 生成离线报告，成品位于 `runtime/reports/wifinav_v2_train500_20261212/index.html`。与原 Val 分开存放。
+
 ## 当前目录
 
 ```text
