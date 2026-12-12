@@ -50,8 +50,12 @@ def read_scene(manifest, base, rec):
 
 def main(path, trace):
     m = load(path)
-    if m["version"]!="wifinav-v2-train500-pilot" or digest(path)!=load(path.with_name("audit.json"))["manifest_sha"]:
-        raise ValueError("Expected audited Train 500 pilot")
+    from wifinav_v2_val import VERSION,PIN
+    expected = {("wifinav-v2-train500-pilot","train"):500,(VERSION,"val"):1000}.get((m["version"],m["split"]))
+    if not expected or digest(path)!=load(path.with_name("audit.json"))["manifest_sha"]:
+        raise ValueError("Expected audited WiFiNav v2 manifest")
+    if expected==1000 and m["prior_manifest"]!=PIN:
+        raise ValueError("Unexpected source validation set")
     checked = 0
     for rec in m["scenes"]:
         if trace is not None and trace["scene"]!=rec["scene"]:
@@ -72,7 +76,7 @@ def main(path, trace):
             checked += 1
     if trace is not None:
         raise ValueError("No task matching scene and source_row")
-    assert checked==500
+    assert checked==expected
     return dict(commit=commit(),manifest=digest(path),rejected_at_start=checked,accepted_at_viewpoint=checked)
 
 

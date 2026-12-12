@@ -35,7 +35,10 @@ def commit():
 
 def inputs(ref):
     scene = Path(ref).name.split(".")[0]
-    shard = ROOT/f"data/datasets/objectnav/hm3d/v2/train/content/{scene}.json.gz"
+    partition = Path(ref).parts[1]
+    if partition not in ("train","val"):
+        raise ValueError("Unexpected ObjectNav split")
+    shard = ROOT/f"data/datasets/objectnav/hm3d/v2/{partition}/content/{scene}.json.gz"
     asset = ROOT/"data/scene_datasets"/ref
     return scene, shard, asset
 

@@ -50,7 +50,19 @@ def audit_scene(args):
     results = record(paths/f"{scene}.routes.json")
     pool = record(base/f"{scene}.pool.json")
     assert g["tasks"] == pool["tasks"] and g["source_ref"] == item["ref"]
-    assert g["split"] == "train" and g["config"]["selection_seed"] == SEED
+    val = "v1" in item
+    if val:
+        from wifinav_v2_val import PIN, SEED as VAL_SEED, read_scene, VERSION
+        old = read_scene(item["v1"])
+        assert g["split"]=="val" and g["config"]["selection_seed"]==VAL_SEED
+        assert g["scope"]==VERSION and g["tasks"]==old["tasks"]
+        assert g["source_sha256"][g["navmesh"]]==old["source_sha256"][old["navmesh"]]
+        assert radios["pool_sha"]==item["pool_sha"] and radios["repair"]
+        assert radios["interaction_limit"]==6 and radios["frequency_hz"]==5540000000
+        assert g["config"]["rssi_grid_step_m"]==.1
+        assert g["config"]["start_snap_max_xz_m"]==.05
+    else:
+        assert g["split"] == "train" and g["config"]["selection_seed"] == SEED
     assert radios["pool_sha"] == digest(base/f"{scene}.pool.json")
     assert radios["geometry_sha"] == digest(wireless/f"{scene}.geometry.json")
     assert results["radio_sha"] == digest(wireless/f"{scene}.radio.json")
@@ -58,13 +70,19 @@ def audit_scene(args):
     repair = radios.get("repair")
     if repair:
         from probe_wifinav_v2_missing import NEW
-        assert repair["source"]==NEW==digest(base/"audit_mix01/manifest.json")
+        if val:
+            assert repair["source"]==PIN and repair["probe"]==item["probe"]
+            assert radios["geometry_sha"]==digest(base/"grids"/f"{scene}.geometry.json")
+            layout = record(wireless/"layout.json")
+            assert layout["source"]==PIN and layout["checks"][scene]==g["ap_floor_validation"]
+        else:
+            assert repair["source"]==NEW==digest(base/"audit_mix01/manifest.json")
+            assert radios["geometry_sha"] == digest(base/"radio_mix01"/f"{scene}.geometry.json")
         assert (repair["batch"],repair["cap"],repair["rays"]) == (16,400000,50000)
         from wifinav_v2_rebuild import SLOTS, SOLVER_SHA
         assert repair["threads"]==1
         assert repair["slots_per_receiver"]==SLOTS and repair["solver"]==SOLVER_SHA
         assert radios["interaction_limit"] in (3,6)
-        assert radios["geometry_sha"] == digest(base/"radio_mix01"/f"{scene}.geometry.json")
         assert radios["layout_sha"] == digest(wireless/"layout.json")
         files[str((wireless/"layout.json").relative_to(base))] = radios["layout_sha"]
     else:
@@ -76,11 +94,11 @@ def audit_scene(args):
         src = json.load(f)
     eps = src["episodes"]
     assert len(eps) == item["rows"] == g["source_episode_count"]
-    order = sample(eps,scene)
+    order = iter(range(len(eps))) if val else sample(eps,scene)
     for rec in g["scope_audit"]:
         assert rec["source_row"] == next(order)
     assert [t["source_row"] for t in g["tasks"]] == [r["source_row"] for r in g["scope_audit"] if r["status"]=="selected"]
-    assert len(g["tasks"]) == len(results["tasks"]) == 20
+    assert len(g["tasks"]) == len(results["tasks"]) == (len(eps) if val else 20)
     finder = habitat_sim.PathFinder()
     assert finder.load_nav_mesh(str(navigation_mesh_path(g)))
     tol = g["config"]["floor_tolerance_m"]
@@ -89,6 +107,16 @@ def audit_scene(args):
         ap, = f["candidates"]
         assert ap["id"] == "AP-01" and g["ap_floor_validation"][fid]["matched"] > 0
         assert abs(ap["xyz"][1]-f["y"]) < tol and finder.is_navigable(ap["xyz"])
+        if val:
+            from wifinav_v2_layout import BANDS
+            prev = old["floors"][fid]
+            check = g["ap_floor_validation"][fid]
+            assert f["y"]==prev["y"] and f["map"]==prev["map"]
+            assert check["previous_xyz"]==prev["candidates"][0]["xyz"]!=ap["xyz"]
+            band = item["bands"][scene+"/"+fid]
+            assert check["band"]==band
+            assert check["legal_rank"] in np.array_split(np.arange(1,check["matched"]+1),3)[BANDS.index(band)]
+            assert ap["xyz"]==pool["floors"][fid]["candidates"][check["chosen_rank"]-1]["xyz"]
         m = f["map"]
         dims = m["height"],m["width"]
         mask = np.unpackbits(np.frombuffer(base64.b64decode(m["walkable_bits"]),dtype=np.uint8),
@@ -182,12 +210,28 @@ def main(base,radio,routes,out,workers):
     if not __debug__:
         raise RuntimeError("Assertions are required for the audit")
     inv = load(base/"inventory.json")
-    parts = inv["partitions"]
-    assert parts == split(inv["scenes"],inv["prior"])
-    assert set(parts["held"]).isdisjoint(inv["prior"])
-    assert len(set(parts["train"]+parts["calibration"]+parts["held"])) == 145
-    assert digest(PROFILE)==inv["profile"] and inv["seed"]==SEED
-    jobs = [(base,radio,routes,inv["scenes"][s]) for s in parts["pilot"]]
+    val = "source" in inv
+    if val:
+        from wifinav_v2_val import PIN, SEED as VAL_SEED, VERSION, assign, original
+        frozen = original()
+        assert inv["source"]==PIN and inv["profile"]==digest(PROFILE) and inv["seed"]==VAL_SEED
+        counts = Counter(s["scene"]+"/"+t["floor"] for s in frozen["scenes"] for t in s["tasks"])
+        assert counts==inv["counts"] and inv["allocation"]==assign(counts)
+        assert radio.name.startswith("radio")
+        probe_path = base/("blocks"+radio.name[5:])/"probe.json"
+        probe = load(probe_path)
+        assert probe["source"]==PIN and {(s,f) for s,f,*_ in probe["results"]}=={tuple(k.split('/')) for k in counts}
+        checks = [v for *_,rs in probe["results"] for v in rs["6"]["checks"].values()]
+        assert len(checks)==300 and all(not any(c["changes"]) and c["max_db"]<.01 for c in checks)
+        jobs = [(base,radio,routes,dict(inv["scenes"][s["scene"]],v1=s,bands=inv["allocation"],
+                                      probe=digest(probe_path))) for s in frozen["scenes"]]
+    else:
+        parts = inv["partitions"]
+        assert parts == split(inv["scenes"],inv["prior"])
+        assert set(parts["held"]).isdisjoint(inv["prior"])
+        assert len(set(parts["train"]+parts["calibration"]+parts["held"])) == 145
+        assert digest(PROFILE)==inv["profile"] and inv["seed"]==SEED
+        jobs = [(base,radio,routes,inv["scenes"][s]) for s in parts["pilot"]]
     tasks, floors, scenes = [],{},[]
     with ProcessPoolExecutor(workers) as pool:
         for scene, maps, rows in pool.map(audit_scene,jobs):
@@ -198,7 +242,10 @@ def main(base,radio,routes,out,workers):
     for k in ["radio_commit","route_commit"]:
         assert len({s[k] for s in scenes})==1
     assert all(s["propagation"]==scenes[0]["propagation"] for s in scenes)
-    assert len({(t["scene"],t["row"]) for t in tasks})==len(tasks)==500
+    assert len({(t["scene"],t["row"]) for t in tasks})==len(tasks)==(1000 if val else 500)
+    if val:
+        assert len(floors)==75 and len(scenes)==36 and scenes[0]["radio_commit"]==probe["commit"]
+        assert set(floors)==set(inv["allocation"])
     counts = Counter(t["category"] for t in tasks)
     assert len(counts)==6
     stats = dict(categories=counts,scenes=len(scenes),floors=len(floors),tasks=len(tasks),
@@ -221,6 +268,8 @@ def main(base,radio,routes,out,workers):
         inventory_sha=digest(base/"inventory.json"), geometry_commit=inv["commit"],scenes=scenes,
         max_actions=500,stop_radius=.2,steps=STEPS,unknown="separate_conservative_risk",severe=-75,weak=-67,
         longest_limit_m=2,radio_dir=radio.name,routes_dir=routes.name)
+    if val:
+        manifest.update(version=VERSION,split="val",seed=VAL_SEED,prior_manifest=PIN)
     save(out/"manifest.json",manifest)
     stats["manifest_sha"]=digest(out/"manifest.json")
     save(out/"audit.json",stats)
