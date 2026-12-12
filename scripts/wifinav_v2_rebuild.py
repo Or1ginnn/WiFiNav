@@ -25,6 +25,8 @@ def isolate_receivers():
     Hash a path just like target zero in a standalone call, then offset both
     counters into that receiver's private slice. No dependency files change.
     """
+    import drjit as dr
+    dr.set_thread_count(1)
     from sionna.rt.path_solvers import sb_deterministic as sb
     if digest(Path(sb.__file__)) != SOLVER_SHA:
         raise RuntimeError("Unverified Sionna deterministic path generator")
@@ -62,7 +64,7 @@ def solve(world, structure, g, fid, xyz, start, depth, history, cap=CAP):
 
 def run_block(job):
     import drjit as dr
-    dr.set_thread_count(2)
+    dr.set_thread_count(1)
     from audit_objectnav_ap_receiver import make_scene
     base, work, scene, fid, start, probe = job
     old = base/"radio_mix01"
@@ -72,6 +74,7 @@ def run_block(job):
     world, structure = make_scene(g, folder)
     with np.load(old/f"{scene}.{fid}.npz") as f:
         xyz = f["xyz"][start:start+(16 if probe else CHUNK)]
+    assert dr.thread_count()==1
     result = {}
     for depth in DEPTHS:
         history, rows = [], []
@@ -110,7 +113,7 @@ def assemble(base,work,out,scene,rev,parts,depth):
     old = base/"radio_mix01"
     wire = load(old/f"{scene}.radio.json")
     wire.update(commit=rev,interaction_limit=depth,repair=dict(source=NEW,batch=BATCH,cap=CAP,
-                rays=50000,slots_per_receiver=SLOTS,solver=SOLVER_SHA,probe=digest(work/"probe.json")))
+                rays=50000,threads=1,slots_per_receiver=SLOTS,solver=SOLVER_SHA,probe=digest(work/"probe.json")))
     for fid, meta in wire["floors"].items():
         blocks, history = [], []
         for i in range(0,meta["cells"],CHUNK):
@@ -173,10 +176,7 @@ def run(base,tag,workers):
         for *_, pair in results:
             for row in pair.values():
                 for name,c in row["checks"].items():
-                    # Cross-batch numerical sensitivity is reported separately.
-                    # Only published 16-point runs may be used to reproduce a field.
-                    tolerance = .5 if name=="eight" else .01
-                    assert not any(c["changes"]) and c["max_db"] < tolerance, (name,c)
+                    assert not any(c["changes"]) and c["max_db"] < .01, (name,c)
         remaining = Counter(j[2] for j in jobs)
         futures = [pool.submit(run_block,j) for j in sorted(jobs,key=lambda j:-remaining[j[2]])]
         parts = {}

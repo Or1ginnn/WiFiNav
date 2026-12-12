@@ -61,6 +61,7 @@ def audit_scene(args):
         assert repair["source"]==NEW==digest(base/"audit_mix01/manifest.json")
         assert (repair["batch"],repair["cap"],repair["rays"]) == (16,400000,50000)
         from wifinav_v2_rebuild import SLOTS, SOLVER_SHA
+        assert repair["threads"]==1
         assert repair["slots_per_receiver"]==SLOTS and repair["solver"]==SOLVER_SHA
         assert radios["interaction_limit"] in (3,6)
         assert radios["geometry_sha"] == digest(base/"radio_mix01"/f"{scene}.geometry.json")
