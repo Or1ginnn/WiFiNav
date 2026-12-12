@@ -372,3 +372,7 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 ## 2026-12-12 Val 1000 v2
 
 [批次与验收](experiments/wifinav_v2_val1000_2026-12-12.md)。沿用 Train 修订版的 Habitat 0.3.0、Sionna RT 2.2.0 和 LLVM CPU 环境。无线 118 进程、路线按 36 场景并行、审核 28 进程，不占 GPU。服务器新目录 `runtime/diagnostics/wifinav_v2_val1000_20261212/` 仅采用 radio01、routes02、audit01，另有 replay01 和 rescore.json。旧版数据只读，未改共享依赖。HTML 仅在本机生成。
+
+## 2026-12-12 Train 10,000 完成
+
+服务器 `~/WiFiNav/runtime/diagnostics/wifinav_v2_train10000_20261212/` 约 18 GB，最终用 radio02、routes03、audit03、replay03、package03，分组及掩码从 package03/index.json 读取。复用 Habitat、Sionna RT 的 CPU LLVM 环境，几何 32、网格 28、无线场 176、定点复核 12、路线 96、审计 64、评分 32、重放 48 个进程，按阶段运行。未启动模型训练、导航或新常驻服务。HTML 仅在本机 `runtime/reports/wifinav_v2_train10000_20261212/index.html`。[批次指纹、例外和复核流程](experiments/wifinav_v2_train10000_2026-12-12.md)

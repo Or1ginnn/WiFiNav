@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## WiFiNav v2 训练任务 10,000 条（2026-12-12）
+
+[场景切分、未解复核、路线验收和指纹](experiments/wifinav_v2_train10000_2026-12-12.md)。脚本均位于 `scripts/`。以 `wifinav_v2_unknown.py` 和 `probe_wifinav_v2_train_gaps.py` 诊断缺值，`wifinav_v2_expand.py`、`wifinav_v2_expand_radio.py` 扩充任务和信道，复用路线、审计、重放和评分入口，`package_wifinav_v2_train.py` 出分组与可用标签掩码。服务器 `runtime/diagnostics/wifinav_v2_train10000_20261212/` 下的主清单为 `audit03/manifest.json`，分区索引为 `package03/index.json`。本机 `runtime/reports/wifinav_v2_train10000_20261212/index.html` 供审阅 110 个训练场景。
+
 ## WiFiNav v2 验证集（2026-12-12）
 
 [Val 1000 双版本对照与复评](experiments/wifinav_v2_val1000_2026-12-12.md)。以 `scripts/wifinav_v2_val.py` 固定原始任务、分配 AP 与生成无线场，复用 v2 路线、审核、重放和评分入口。服务器主清单为 `runtime/diagnostics/wifinav_v2_val1000_20261212/audit01/manifest.json`，`scripts/review_wifinav_v2_val.py` 单独读取旧版参考与 957 条轨迹。本机 `scripts/render_wifinav_val.py`、`scripts/wifinav_v2_pair.html` 与 `scripts/wifinav_val.js` 生成 `runtime/reports/wifinav_v2_val1000_20261212/index.html`。新旧版本分目录保存。
