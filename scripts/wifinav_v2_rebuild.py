@@ -66,8 +66,8 @@ def run_block(job):
     import drjit as dr
     dr.set_thread_count(1)
     from audit_objectnav_ap_receiver import make_scene
-    base, work, scene, fid, start, probe = job
-    old = base/"radio_mix01"
+    base, work, scene, fid, start, probe, *options = job
+    old, depths = options or (base/"radio_mix01",DEPTHS)
     g = load(old/f"{scene}.geometry.json")
     folder = work/f"{scene}.{fid}.{start}"
     folder.mkdir()
@@ -76,7 +76,7 @@ def run_block(job):
         xyz = f["xyz"][start:start+(16 if probe else CHUNK)]
     assert dr.thread_count()==1
     result = {}
-    for depth in DEPTHS:
+    for depth in depths:
         history, rows = [], []
         def batch(i, rx, cap=CAP):
             return solve(world,structure,g,fid,rx,start+i,depth,history,cap)
@@ -109,10 +109,10 @@ def run_block(job):
     return scene,fid,start,result
 
 
-def assemble(base,work,out,scene,rev,parts,depth):
-    old = base/"radio_mix01"
+def assemble(base,work,out,scene,rev,parts,depth,*,source=None,pin=NEW):
+    old = source or base/"radio_mix01"
     wire = load(old/f"{scene}.radio.json")
-    wire.update(commit=rev,interaction_limit=depth,repair=dict(source=NEW,batch=BATCH,cap=CAP,
+    wire.update(commit=rev,interaction_limit=depth,layout_sha=digest(out/"layout.json"),repair=dict(source=pin,batch=BATCH,cap=CAP,
                 rays=50000,threads=1,slots_per_receiver=SLOTS,solver=SOLVER_SHA,probe=digest(work/"probe.json")))
     for fid, meta in wire["floors"].items():
         blocks, history = [], []
