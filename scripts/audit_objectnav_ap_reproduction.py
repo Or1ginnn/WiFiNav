@@ -143,7 +143,10 @@ class StructuralRays:
         names = [f"data/scene_datasets/{stem}.semantic.{suffix}" for suffix in ("glb", "txt")]
         for name in names:
             require_hash(ROOT / name, geometry["source_sha256"][name])
-        self.scene, self.tags, _ = semantic_geometry(*(ROOT / name for name in names))
+        self.scene, self.tags, self.mesh_metadata = semantic_geometry(
+            *(ROOT / name for name in names),
+            allow_partial=geometry["config"].get("scope")=="v2_train10000" and Path(stem).name=="xAHnY3QzFUN",
+        )
         self.config = geometry["config"]
 
     def links(self, source, receiver):

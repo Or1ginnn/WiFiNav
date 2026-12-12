@@ -49,7 +49,7 @@ def root_mesh_nodes(doc):
     return meshes
 
 
-def semantic_geometry(mesh_path, annotations_path):
+def semantic_geometry(mesh_path, annotations_path, *, allow_partial=False):
     with annotations_path.open(encoding="utf-8") as handle:
         if not next(handle).startswith("HM3D Semantic"):
             raise ValueError("Expected HM3D semantic annotations")
@@ -108,7 +108,7 @@ def semantic_geometry(mesh_path, annotations_path):
     # Keep the scene in the task set but quarantine its signal labels downstream.
     if metadata["faces_with_unmatched_nonblack"] > .05 * metadata["faces"]:
         from hashlib import sha256
-        if (sha256(payload).hexdigest() != "c6341e0fab23bf32439b6823d0e43d7f4a78588babde847f62081316f2a20ba8"
+        if (not allow_partial or sha256(payload).hexdigest() != "c6341e0fab23bf32439b6823d0e43d7f4a78588babde847f62081316f2a20ba8"
                 or sha256(annotations_path.read_bytes()).hexdigest() != "a142477b4cf2f7b822fa386af9ce174e71a923f871f8f8cda4d6aba91d6f085d"
                 or metadata["faces_with_unmatched_nonblack"] != 30575):
             raise ValueError(f"Semantic color mapping has insufficient support: {dict(metadata)}")

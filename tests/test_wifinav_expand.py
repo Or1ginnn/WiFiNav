@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import unittest
 import numpy as np
 from wifinav_v2_expand_radio import allocate
@@ -28,3 +31,21 @@ class Expansion(unittest.TestCase):
         self.assertEqual([sum(n for k,n in out.values() if k==p) for p in parts],[7500,1000,1500])
         with self.assertRaises(AssertionError):
             targets(dict(parts,held=range(20)))
+
+    def test_numeric_labels_do_not_leak(self):
+        from package_wifinav_v2_train import offline_labels, QUARANTINE
+        raw=np.array([np.nan,-85.,-84.,-75.])
+        inputs=(raw,raw>=-84,np.array([np.nan,np.nan,-85.,-74.]))
+        for part in ('train','calibration','held'):
+            valid,fit,low,unknown=offline_labels(part,'s',*inputs)
+            self.assertEqual(valid.tolist(),[False,True,True,True])
+            self.assertEqual(fit.sum(),3 if part=='train' else 0)
+            self.assertFalse(offline_labels(part,next(iter(QUARANTINE)),*inputs)[0].any())
+
+    def test_sampling_only_uses_training_identity(self):
+        from package_wifinav_v2_train import choose
+        rows=[dict(partition=p,scene=p+str(i),row=j) for p in ('train','held','calibration')
+              for i in range(2) for j in range(6)]
+        result=choose(rows)
+        self.assertEqual(result,choose(reversed(rows)))
+        self.assertEqual([t['scene'] for t in result],['train0','train1'])
