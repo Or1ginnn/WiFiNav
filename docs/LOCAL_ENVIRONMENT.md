@@ -364,3 +364,5 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 ## 2026-12-12 Train 500 构建
 
 [本批运行与复核记录](experiments/wifinav_v2_train500_2026-12-12.md)。服务器复用 Habitat 0.3.0 和 `runtime/envs/sionna_rt_2_2_0_py311/bin/python` 的 LLVM CPU 后端。未修改共享环境。本批 CPU 并行，几何 10、无线 14、路线 20、审核 12 个进程。无线进程使用 `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6` 与 `DRJIT_LIBLLVM_PATH=/opt/anaconda3/pkgs/libllvm19-19.1.2-ha7bfdaf_0/lib/libLLVM-19.so`。完整原始场与重放留在项目 runtime，审阅 HTML 只在本机生成。
+
+同日[布局对照](experiments/wifinav_v2_ap_pair_2026-12-12.md)沿用上述环境，按 128 点原始噪声种子边界分块，92 块使用 22 个 CPU 进程。继续复用相同的导航网格与采样坐标，HTML 成品仅在本机。
