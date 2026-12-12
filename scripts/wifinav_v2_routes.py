@@ -139,7 +139,7 @@ def task_graph(finder, floor, tol, field, graph, task):
         if cost == baseline:
             path=list(range(start,end+1))
         route = points[path]
-        physical_check(finder,route,floor,tol)
+        physical_check(finder,route.tolist(),floor,tol)
         assert np.array_equal(route[[0,-1]],native[[0,-1]])
         geo = profile(field,points[start:],step)
         radio = profile(field,route,step)
