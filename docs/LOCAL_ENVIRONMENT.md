@@ -368,3 +368,7 @@ RSSI 优先参考在同一环境的 CPU 上完成，使用冻结几何及 AP 数
 同日[布局对照](experiments/wifinav_v2_ap_pair_2026-12-12.md)沿用上述环境，按 128 点原始噪声种子边界分块，92 块使用 22 个 CPU 进程。继续复用相同的导航网格与采样坐标，HTML 成品仅在本机。
 
 同日[无线修订](experiments/wifinav_v2_radio_repair_2026-12-12.md)沿用上述 LLVM 环境。100 个进程各用 1 个求解线程，固定 Sionna RT 2.2.0 的 `sb_deterministic.py` 指纹，进程内隔离接收点路径去重表，未改依赖文件。两套路线各 16 进程、审核各 12 进程。新产物在服务器 `runtime/diagnostics/wifinav_v2_train500_20261212/` 的 `rebuild_04` 及 `{radio,routes,audit}_fix{3,6}_04`，历史混合版未覆盖。只在本机生成 HTML。
+
+## 2026-12-12 Val 1000 v2
+
+[批次与验收](experiments/wifinav_v2_val1000_2026-12-12.md)。沿用 Train 修订版的 Habitat 0.3.0、Sionna RT 2.2.0 和 LLVM CPU 环境。无线 118 进程、路线按 36 场景并行、审核 28 进程，不占 GPU。服务器新目录 `runtime/diagnostics/wifinav_v2_val1000_20261212/` 仅采用 radio01、routes02、audit01，另有 replay01 和 rescore.json。旧版数据只读，未改共享依赖。HTML 仅在本机生成。

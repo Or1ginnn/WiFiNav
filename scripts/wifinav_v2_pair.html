@@ -48,6 +48,8 @@ dialog{width:min(890px,96%);color:inherit;padding:0;max-height:85vh}dialog::back
 </main>
 <script>
 const payload=__DATA__;
+const validation=!!payload.report.validation;
+/* VAL_REVIEW */
 const data=payload.batches,repair=!!data,summary=payload.report,versionNames=['原版 · 3 次','修复 · 3 次','修复 · 6 次'];
 let A=payload.before,B=payload.after,R=summary,C,mode='01',labels=['调整前','调整后'];
 function selectPair(id){
@@ -59,6 +61,7 @@ function selectPair(id){
  for(let b of document.querySelectorAll('[data-pair]')){b.classList.toggle('on',b.dataset.pair===id);b.setAttribute('aria-pressed',b.dataset.pair===id)}
  labels.forEach((v,i)=>document.getElementById('label'+i).textContent=v);
 }
+if(validation)labels=['v1','v2'];
 if(repair){
  document.getElementById('switch').hidden=false;
  document.getElementById('ghost').parentElement.hidden=true;
@@ -77,6 +80,17 @@ const filters={
  uncertain:['新版超限受未解区影响',v=>uncertain(v.b.radio)],safe:['两版都达标',v=>pass(v.a.radio)&&pass(v.b.radio)],over:['两版都超限',v=>!pass(v.a.radio)&&!pass(v.b.radio)],
  rescued:['新版绕行后达标',v=>!pass(v.b.geo)&&pass(v.b.radio)],double:['新版路长至少翻倍',v=>v.b.radio.length>=2*v.b.geo.length],
  gain:['新版严重风险减少 ≥ 0.5 m',v=>v.b.severe_gain],sensitive:['新版采样敏感',v=>v.b.sensitive],star:['已标记复核',v=>marks.has(v.id)]};
+if(validation){
+ Object.assign(filters,{
+ resolvedRescue:['v2 绕行后达标且两条路线均无灰区',v=>filters.rescued[1](v)&&v.b.geo.no_path===0&&v.b.radio.no_path===0],
+ confirmed:['v2 仅凭已知值就超限',v=>v.b.radio.known_longest>2],
+ sample:['原版审阅中的 20 条',v=>!!v.b.legacy_id],
+ missing:['v2 停车点未解',v=>v.b.packets[1].clean==null],
+ conflict:['v2 几何达标、无线超限',v=>pass(v.b.geo)&&!pass(v.b.radio)],
+ pending:['暂无 VLFM 轨迹',v=>!v.b.history],
+ changed:['VLFM 联合达标变化',v=>v.b.history?.success&&((v.b.history.old<=2)!==(v.b.history.new<=2))]
+ });
+}
 function options(id,rows){for(let [k,v] of rows)$(id).add(new Option(v,k))}
 function filterOptions(){
  $('filter').replaceChildren();
@@ -89,6 +103,7 @@ options('cat',Object.entries(names).map(([k,v])=>[k,v+' · '+B.stats.categories[
 function levels(){$('floor').innerHTML='<option value="">全部楼层</option>';options('floor',[...new Set(tasks.filter(v=>!$('scene').value||v.b.scene===$('scene').value).map(v=>v.b.floor))].sort().map(x=>[x,x]))}
 function stats(){
  C=R.all.counts;
+ if(validation)return valStats();
  if(repair){
  const cells=v=>pct(v.stats.channels.no_path/v.stats.channels.cells),over=v=>v.stats.radio.over2;
  $('stats').innerHTML=[['同一批任务 / 楼层','500 / 46'],['未解点占比',cells(A)+' → '+cells(B)],['左图未解、右图有值',R.cells.found.toLocaleString()+' 点'],['无线参考超 2 m',over(A)+' → '+over(B)+' 条'],['超限 → 达标 / 反向',(C.over_pass||0)+' / '+(C.pass_over||0)+' 条']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('');
@@ -101,7 +116,7 @@ $('maps').innerHTML=[0,1].map(i=>'<div class="side"><div class="cap row '+(i?'ne
 function refresh(){
  let q=$('query').value.trim().toLowerCase();
  filtered=tasks.filter(v=>['scene','floor'].every(k=>!$(k).value||v.b[k]===$(k).value)&&(!$('band').value||v.band===$('band').value)&&(!$('cat').value||v.b.category===$('cat').value)&&(!q||(+q===v.id||v.k.toLowerCase().includes(q)))&&filters[$('filter').value][1](v));
- txt('counter',filtered.length+' / 500 条　★ '+marks.size);
+ txt('counter',filtered.length+' / '+tasks.length+' 条　★ '+marks.size);
  $('detail').hidden=!filtered.length;$('empty').hidden=!!filtered.length;
  if(filtered.length)show(filtered.includes(r)?r:filtered[0]);
 }
@@ -128,7 +143,7 @@ function show(v){
  let old=r.a.radio,cur=r.b.radio;
  for(const [i,t] of [v.a,v.b].entries()){
   let f=[A,B][i].floors[r.k];
-  txt('cap'+i,repair?labels[i]:i?'调整后 · '+bands[v.band]+'区':'调整前 · 中心优先');
+  txt('cap'+i,validation?(i?'v2 · 射线追踪 / '+bands[v.band]:'v1 · 多墙衰减 / 中心优先'):repair?labels[i]:i?'调整后 · '+bands[v.band]+'区':'调整前 · 中心优先');
   $('status'+i).innerHTML='最长连续 '+n(t.radio.longest)+' m　'+badge(t.radio);
   txt('signal'+i,'覆盖 '+pct(f.covered/f.cells)+'　未解 '+pct(f.no_path/f.cells));
   txt('ap'+i,'AP (X, Z) = ('+n(f.ap[0])+', '+n(f.ap[2])+') m　参考停车点 '+db(t.radio.endpoints[1]));
@@ -142,6 +157,7 @@ function show(v){
  (uncertainFlip?'带 * 的超限依赖灰色未解区的保守计法，不能认定实际断网。':'')+
  (v.b.sensitive?' 两档采样对风险减少幅度的判定有差异。':'')+' 灰色区未求得传播路径，计入弱风险与严重风险。');
  txt('footer',repair?'固定几何最短路和停车点，蓝线按各版信号场独立重算。灰色没有数值，不代表断网。2 m 仅评价沿途风险。':'同一几何最短路与参考停车点。2 m 要求只衡量连续严重风险，未运行机器人。两张地图均为单 AP，空心虚线圈仅辅助定位。');
+ if(validation)valDetail(v);
  if(fresh){
   im=new Image();im.onload=draw;im.src='data:image/webp;base64,'+A.floors[v.k].texture.rgba_webp_base64;
   const left=makeLayer(A.floors[v.k]);
@@ -160,7 +176,7 @@ function makeLayer(f,baseline){
   let q=codes[i];if(!q)continue;
   let x=i%w,y=Math.floor(i/w),v=Math.max(0,Math.min(2.999,(92-q)*3/47)),j=Math.floor(v);
   px.data.set(q===255?[108,116,126,236]:[...palette[j].map((p,k)=>p+(palette[j+1][k]-p)*(v-j)),216],4*i);
-  if(baseline && baseline[i]===255 && q!==255)ink.data.set([246,51,137,204],4*i);
+  if(!validation && baseline && baseline[i]===255 && q!==255)ink.data.set([246,51,137,204],4*i);
   if(q<=67)for(let [dx,dy,ax,ay,bx,by] of [[1,0,1,0,1,1],[-1,0,0,0,0,1],[0,1,0,1,1,1],[0,-1,0,0,1,0]]){
    if(!good(x+dx,y+dy)){contour.moveTo(x+ax,y+ay);contour.lineTo(x+bx,y+by)}
   }
@@ -194,7 +210,7 @@ function draw(cursor){
   function path(points,col,dashed){
    c.beginPath();points.forEach(([a,b])=>c.lineTo(px(a),pz(b)));c.setLineDash(dashed?[6,8]:[]);c.lineWidth=dashed?4.8:7;c.strokeStyle='#133936';c.stroke();c.strokeStyle=col;c.lineWidth=dashed?2.7:4;c.stroke();c.setLineDash([])
   }
-  if($('blue').checked)path(route,'#75e3ff',false);if($('yellow').checked)path(g,'#ffed90',true);
+  if($('blue').checked)path(route,'#75e3ff',false);if($('yellow').checked)path(validation?[r.a,r.b][i].geo.path:g,'#ffed90',true);
   function dot(p,col,r,line){c.beginPath();c.arc(px(p[0]),pz(p[1]),r,0,2*Math.PI);c.fillStyle=col;c.fill();c.lineWidth=2.5;c.strokeStyle=line;c.stroke()}
   if(!repair&&$('ghost').checked){c.setLineDash([3,4]);dot(aps[1-i],'#fff7',10,'#8c2922');c.setLineDash([])}
   dot(ap,'#df5147',9,'white');dot(g[0],'#11ac7a',6,'#0c352d');dot(g.at(-1),'#ffd461',7,'#183732');
@@ -205,7 +221,7 @@ function draw(cursor){
    dot(cursor,'#fff3',5,'white');dot(cursor,'#fffe',3,'#123735');
    let col=Math.round((cursor[0]-f.origin[0])/f.step),row=Math.round((cursor[1]-f.origin[1])/f.step),[hh,ww]=f.shape;
    let q=col>=0&&col<ww&&row>=0&&row<hh?codes[row*ww+col]:0;
-   txt('hover'+i,!q?'未采样':q===255?'未解区':'约 −'+q+' dBm')
+   txt('hover'+i,!q?'未采样':q===255?'未解区':'约 −'+q+' dBm'+(validation&&i?(q>84?' · 无包':' · 有包'):''))
   }
  })
 }
@@ -232,6 +248,7 @@ function chart(){
 }
 document.querySelectorAll('.layers input').forEach(el=>el.onchange=()=>draw());window.onresize=()=>{draw();chart()};
 function methods(){
+ if(validation)return valMethods();
  const compareTable=rows=>'<div class="scroll"><table><thead><tr><th>全部 500 条</th><th>'+labels[0]+'</th><th>'+labels[1]+'</th></tr></thead><tbody>'+rows.map(([label,fn])=>'<tr><td>'+label+'</td><td>'+fn(A.stats)+'</td><td>'+fn(B.stats)+'</td></tr>').join('')+'</tbody></table></div>';
 const resultTable=compareTable([
  ['有解但低于 −84 dBm',s=>s.channels.below.toLocaleString()+' 点'],

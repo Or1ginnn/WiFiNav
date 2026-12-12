@@ -1,6 +1,10 @@
 # 项目目录结构与文档索引
 
-> 更新于 2026-12-02。主线为 HM3D ObjectNav。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
+> 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
+
+## WiFiNav v2 验证集（2026-12-12）
+
+[Val 1000 双版本对照与复评](experiments/wifinav_v2_val1000_2026-12-12.md)。以 `scripts/wifinav_v2_val.py` 固定原始任务、分配 AP 与生成无线场，复用 v2 路线、审核、重放和评分入口。服务器主清单为 `runtime/diagnostics/wifinav_v2_val1000_20261212/audit01/manifest.json`，`scripts/review_wifinav_v2_val.py` 单独读取旧版参考与 957 条轨迹。本机 `scripts/render_wifinav_val.py`、`scripts/wifinav_v2_pair.html` 与 `scripts/wifinav_val.js` 生成 `runtime/reports/wifinav_v2_val1000_20261212/index.html`。新旧版本分目录保存。
 
 ## WiFiNav v2 开发批（2026-12-12）
 
