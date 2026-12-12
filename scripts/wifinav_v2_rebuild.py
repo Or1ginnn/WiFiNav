@@ -15,6 +15,28 @@ CAP, BATCH, CHUNK = 400000, 16, 512
 DEPTHS = (3, 6)
 
 
+SLOTS = 1000000
+SOLVER_SHA = "d53fa5f02667e2aa647b5de2650c4d63f7d077f5a380723a62decbaede7a7ed9"
+
+
+def isolate_receivers():
+    """Scope Sionna's two duplicate filters to a single receiver in each spawned process.
+
+    Hash a path just like target zero in a standalone call, then offset both
+    counters into that receiver's private slice. No dependency files change.
+    """
+    from sionna.rt.path_solvers import sb_deterministic as sb
+    if digest(Path(sb.__file__)) != SOLVER_SHA:
+        raise RuntimeError("Unverified Sionna deterministic path generator")
+    original = sb.hash_for_target
+    def by_receiver(t_idx, running_path_hash, counter_size, source_indices):
+        assert counter_size == SLOTS * BATCH
+        local = original(t_idx * 0, running_path_hash, SLOTS, source_indices * 0)
+        return local + t_idx * SLOTS + source_indices * counter_size
+    sb.SBCandidateGenerator.MIN_SPEC_COUNT_SIZE = SLOTS * BATCH
+    sb.hash_for_target = by_receiver
+
+
 def solve(world, structure, g, fid, xyz, start, depth, history, cap=CAP):
     from audit_objectnav_ap_receiver import simulate, WAVELENGTH
     sides = np.array([[-1,-1],[-1,1],[1,-1],[1,1]]) * WAVELENGTH/4
@@ -87,7 +109,7 @@ def assemble(base,work,out,scene,rev,parts,depth):
     old = base/"radio_mix01"
     wire = load(old/f"{scene}.radio.json")
     wire.update(commit=rev,interaction_limit=depth,repair=dict(source=NEW,batch=BATCH,cap=CAP,
-                rays=50000,probe=digest(work/"probe.json")))
+                rays=50000,slots_per_receiver=SLOTS,solver=SOLVER_SHA,probe=digest(work/"probe.json")))
     for fid, meta in wire["floors"].items():
         blocks, history = [], []
         for i in range(0,meta["cells"],CHUNK):
@@ -140,7 +162,7 @@ def run(base,tag,workers):
             probes.append((base,work/"probe",s,fid,block_start(s,fid,n),True))
             jobs.extend((base,work,s,fid,i,False) for i in range(0,n,CHUNK))
     print("Probe",len(probes),"floors. Production",len(jobs),"blocks",rev,flush=True)
-    with ProcessPoolExecutor(workers,mp_context=multiprocessing.get_context("spawn")) as pool:
+    with ProcessPoolExecutor(workers,initializer=isolate_receivers,mp_context=multiprocessing.get_context("spawn")) as pool:
         results = list(pool.map(run_block,probes))
         save(work/"probe.json",dict(commit=rev,source=NEW,results=results))
         checks = [c for *_,rs in results for r in rs.values() for c in r["checks"].values()]

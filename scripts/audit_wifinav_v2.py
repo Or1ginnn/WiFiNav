@@ -60,6 +60,8 @@ def audit_scene(args):
         from probe_wifinav_v2_missing import NEW
         assert repair["source"]==NEW==digest(base/"audit_mix01/manifest.json")
         assert (repair["batch"],repair["cap"],repair["rays"]) == (16,400000,50000)
+        from wifinav_v2_rebuild import SLOTS, SOLVER_SHA
+        assert repair["slots_per_receiver"]==SLOTS and repair["solver"]==SOLVER_SHA
         assert radios["interaction_limit"] in (3,6)
         assert radios["geometry_sha"] == digest(base/"radio_mix01"/f"{scene}.geometry.json")
         assert radios["layout_sha"] == digest(wireless/"layout.json")
