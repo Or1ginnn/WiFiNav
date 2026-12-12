@@ -4,7 +4,9 @@
 
 ## WiFiNav v2 开发批（2026-12-12）
 
-[Train 500 布局对照](experiments/wifinav_v2_ap_pair_2026-12-12.md) 使用 `scripts/wifinav_v2_layout.py` 分层放置，`scripts/compare_wifinav_v2.py` 配对核验，本机 `scripts/render_wifinav_v2_pair.py` 生成同目录 `index.html`。
+[Train 500 无线修订](experiments/wifinav_v2_radio_repair_2026-12-12.md) 由 `scripts/wifinav_v2_rebuild.py` 在固定 AP 上重算两档传播上限，使用 `scripts/compare_wifinav_v2_repair.py` 验证配对并复评旧路线。本机 `scripts/render_wifinav_v2_pair.py --repair` 生成三版可切换报告 `runtime/reports/wifinav_v2_train500_20261212/index.html`。
+
+[Train 500 布局对照](experiments/wifinav_v2_ap_pair_2026-12-12.md) 使用 `scripts/wifinav_v2_layout.py` 分层放置，`scripts/compare_wifinav_v2.py` 配对核验，本机 `scripts/render_wifinav_v2_pair.py` 生成同目录 `ap-layout.html`（原布局对照，修订前的信号场）。
 
 [首批 Train 500](experiments/wifinav_v2_train500_2026-12-12.md) 的制作入口为 `scripts/wifinav_v2_{train,radio,routes}.py`，验收与判分入口为 `scripts/{audit,replay,score}_wifinav_v2.py`。本机运行 `scripts/render_wifinav_v2.py` 生成离线报告，成品位于 `runtime/reports/wifinav_v2_train500_20261212/center.html`。与原 Val 分开存放。
 

@@ -247,11 +247,14 @@ const resultTable=compareTable([
  ['其中未解区平均长度',s=>n(s.radio.no_path/500)+' m'],
  ['无线参考比几何路线减少严重风险 ≥ 0.5 m',s=>s.severe_gain+' 条'],
  ['几何超限、无线参考达标',s=>s.rescued+' 条'],
+ ['几何达标、无线参考超限',s=>s.lost+' 条'],
  ['无线参考路长至少为几何路线两倍',s=>s.double_length+' 条'],
  ['采样间距改变累计改善判断',s=>s.sensitive+' 条'],
  ['采样间距改变连续超限判断',s=>s.gate_flip+' 条']]);
 if(repair){
  const c=R.cells,F=summary.fixed,entry=(idx,k)=>data[idx].stats[k],short=idx=>entry(idx,'channels').no_path;
+ const links=rows=>rows.map(v=>'<button data-jump="'+v.id+'">'+fmt(v.id)+' · '+n(v.a.radio.longest)+' → '+n(v.b.radio.longest)+' m</button>').join('');
+ const flips=tasks.filter(filters.better[1]),conflicts=tasks.filter(v=>pass(v.b.geo)&&!pass(v.b.radio));
  const examples=[['better','转为达标'],['worse','转为超限'],['uncertain','灰区影响判定'],['double','路长翻倍'],['rescued','绕开风险']].map(([k,title])=>{
   const v=tasks.find(filters[k][1]);return v?'<button data-jump="'+v.id+'">'+fmt(v.id)+' · '+title+'</button>':''
  }).join('');
@@ -262,7 +265,9 @@ if(repair){
  '<p>沿原蓝线评分只替换信号场。重算蓝线则允许根据新信号重新绕行。连续严重风险超过 2 m 记为超限。依赖灰区表示只看有数值的路段，还不足以判定超限。</p>'+
  '<h3>01　'+labels.join(' → ')+'</h3><p class="summary">左图未解、右图算出信号的有 '+c.found.toLocaleString()+' 点。其中 '+c.found_received.toLocaleString()+' 点能收到模拟包，'+c.found_ok75.toLocaleString()+' 点达到 −75 dBm。反向有 '+c.lost.toLocaleString()+' 点从有值转为未解。新增数值不等于新增良好覆盖。</p>'+
  '<p>同一路线判定门槛下，'+(C.over_pass||0)+' 条无线参考由超限转为达标，'+(C.pass_over||0)+' 条由达标转为超限。两版的路线可能不同。这些都是离线参考结果，未运行导航模型。</p>'+resultTable+
- '<h3>02　查看具体任务</h3><div class="row">'+examples+'</div>'+
+ '<h3>02　查看具体任务</h3>'+
+ (mode==='12'?'<p>这两条由超限转为达标。原判定都依赖未解区，不能据此认定真实网络改善。</p><div class="row">'+links(flips)+'</div>':'<div class="row">'+examples+'</div>')+
+ '<p>右图中，以下任务的黄线满足 2 m 要求，蓝线减少了累计严重风险，却让一段连续风险超过 2 m。蓝线优先减小累计长度，不保证每段都短于 2 m。</p><div class="row">'+conflicts.map(v=>'<button data-jump="'+v.id+'">'+fmt(v.id)+' · 黄线 '+n(v.b.geo.longest)+' / 蓝线 '+n(v.b.radio.longest)+' m</button>').join('')+'</div>'+
  '<h3>03　为什么要修复</h3><p>原版每 128 个位置共享 5 万条候选路径，候选可能存不下，去重也可能受接收点顺序影响。新版每批最多 16 点、5 万条射线、40 万条候选路径，每个接收点单独去重，触顶时舍弃本批结果并拆分重算。每次求解使用一个线程。三次与六次均指一条路径上反射与穿透的合计上限。</p>'+
  '<p>46 层各抽 16 个位置，每版 736 点。重复计算、逆序、拆成 8 点与容量加倍均未改变未解、收包、−75 与 −67 dBm 分档，最大差值 '+summary.maximum_db.toFixed(6)+' dB。这是数值稳定性检查，仿真尚未用真实楼宇实测校准。</p>'+
  '<h3>04　如何看图和读数</h3><p>灰色为未求出路径，保留空值，保守计入两档风险。低于 −84 dBm 仍可有离线数值，但机器人收不到模拟包。热力图显示无噪声强度，悬停向下取整。统一 12 cm 混凝土近似，5.54 GHz、80 MHz，发射 15 dBm，AP 高 1.6 m，接收端高 0.6 m。直达、镜面反射和穿透按复数叠加，强度 = 15 + 10 log₁₀(mean |H|²)，H 取 4 天线 × 64 子载波。收包后，机器人的 RSSI 与 CSI 来自同一份含噪数据。</p>'+
