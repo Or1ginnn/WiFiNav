@@ -23,3 +23,15 @@ class FineGrid(unittest.TestCase):
     def test_chord_proposals(self):
         self.assertEqual(list(shortcuts([(0,0,0),(0,0,.1),(.1,0,.1)],[0,1,2])), [(0,2)])
         self.assertEqual(list(shortcuts([(0,0,0),(0,0,.1),(0,0,.2)],[0,1,2])), [])
+
+    def test_gate_and_exposure_are_separate(self):
+        from audit_wifinav_route5 import stats
+        a = dict(length=4., severe=3., weak=3., no_path=0., longest=1.5, known_longest=1.5)
+        b = dict(a, length=6., severe=2.1, longest=2.1, known_longest=1., no_path=1.1)
+        row = dict(scene='s', floor='L1', geo=a, old=a, radio=b,
+                   legacy_longest=1.5, sampled=[a,b])
+        totals = stats([row])
+        self.assertEqual(totals['severe_50cm'],1)
+        self.assertEqual(totals['lost'],1)
+        self.assertEqual(totals['radio']['uncertain'],1)
+        self.assertEqual(totals['sensitive'], [1,0])
