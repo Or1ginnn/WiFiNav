@@ -30,3 +30,29 @@ class BodyRadioTests(unittest.TestCase):
         a,b,c=(0,1),(2,1),(-1,0)
         self.assertEqual(weights([a,b,a,c,b]),[.5,.5,.5,1.,.5])
         self.assertAlmostEqual(sum(weights([a]*160+[b,c])),3.)
+
+    def test_offline_weights_must_match(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from wifinav_native_inputs import training_targets
+        with TemporaryDirectory() as tmp:
+            f = Path(tmp)
+            (f/"labels.json").write_text('[[21,0,"usable",-81,0],[21,1,"unknown",null,0]]')
+            (f/"weights.json").write_text('[[21,0,1]]')
+            self.assertEqual(training_targets(f),{(21,0):(-81,1)})
+            (f/"weights.json").write_text('[[21,1,1]]')
+            with self.assertRaises(ValueError):
+                training_targets(f)
+
+    def test_csi_does_not_peek_or_count_turns_as_movement(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from wifinav_native_inputs import csi_prefix
+        with TemporaryDirectory() as tmp:
+            f = Path(tmp)
+            np.savez(f/"history.npz",pose=[[0,0,0],[0,0,1],[.3,0,1],[.6,0,1]],
+                     rssi=[-70,-60,np.nan,-40],received=[1,1,0,1],csi=np.ones((4,4,64)))
+            rows=list(csi_prefix(f,2))
+            self.assertEqual([r[0] for r in rows],[0,2])
+            self.assertEqual(rows[0][-1][0],-70)
+            self.assertIsNone(rows[1][-1])
