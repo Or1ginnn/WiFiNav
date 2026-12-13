@@ -23,5 +23,9 @@ done
 result=0
 for pid in "${children[@]}"; do wait "$pid" || result=1; done
 "$runner" scripts/wifinav_collect.py status "$dir" "$limit" || result=1
+# Never present fixed-orientation staging files as body-frame training data.
+if (( result == 0 )); then
+    bash scripts/wifinav_finalize_radio.sh "$dir" "$limit" "$dir/$tag.radio" || result=1
+fi
 echo "exit=$result"
 exit "$result"
