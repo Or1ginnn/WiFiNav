@@ -27,12 +27,12 @@ def normalize_depth(depth, minimum, maximum):
 NATIVE_STRIDE = 3
 
 
-def native_sample(step, cache, mapper):
+def native_sample(step, cache, mapper, *, force_map=False):
     """Copy the policy's current observation before the upstream cache is cleared."""
     pose = [*map(float, cache["robot_xy"]), float(cache["robot_heading"])]
     if not np.isfinite(pose).all() or len(pose) != 3:
         raise ValueError("Invalid VLFM pose")
-    if step % NATIVE_STRIDE:
+    if step % NATIVE_STRIDE and not force_map:
         return step, pose, None
     points = np.asarray(cache["frontier_sensor"]).reshape(-1, 2)
     if not np.array_equal(points, np.asarray(mapper.frontiers).reshape(-1, 2)):

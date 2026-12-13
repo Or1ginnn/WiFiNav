@@ -109,7 +109,12 @@ def map_worker(wire, *, export_frontiers=False, allow_empty_map=False):
             return
         camera = episode["camera"]
         mapper = ObstacleMap(**params)
-        seen = np.zeros_like(mapper._map, dtype=np.uint8)
+        native = episode.get("native_ap", False)
+        if native:
+            from objectnav_vlfm_baseline import native_sample
+            mapper.reset()
+        else:
+            seen = np.zeros_like(mapper._map, dtype=np.uint8)
         fov = math.radians(camera["hfov"])
         fx = camera["width"] / (2 * math.tan(fov / 2))
         state = SimpleNamespace(_obstacle_map=mapper, _compute_frontiers=True,
@@ -136,6 +141,18 @@ def map_worker(wire, *, export_frontiers=False, allow_empty_map=False):
                    "depth": torch.from_numpy(np.frombuffer(normalized, dtype=np.float32).copy().reshape(1,*shape,1))}
             # Invoke the frozen upstream path used by the original VLFM policy.
             HabitatMixin._cache_observations(state, obs)
+            if native:
+                cache = state._observations_cache
+                if (not np.array_equal(mapper._camera_positions[-1], cache["robot_xy"])
+                        or mapper._last_camera_yaw != cache["robot_heading"]):
+                    raise ValueError("Policy and mapper poses disagree")
+                if step in map_steps:
+                    result = native_sample(step, cache, mapper, force_map=True)
+                else:
+                    result = (step, [*map(float, mapper._camera_positions[-1]), mapper._last_camera_yaw], None)
+                pickle.dump(result, wire, protocol=4)
+                wire.flush()
+                continue
             depth = np.frombuffer(raw, dtype=np.float32).reshape(shape)
             update_depth_visibility(seen, mapper, depth, camera,
                                     state._observations_cache["robot_xy"], compass.item(), cv2)
