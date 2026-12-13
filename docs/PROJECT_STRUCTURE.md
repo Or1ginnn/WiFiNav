@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 历史位置误差复核（2026-12-13）
+
+[影响范围与原始证据](experiments/wifinav_history_2026-12-13.md) · [只读复核脚本](../tests/audit_wifinav_history.py)。
+
 ## VLFM 共用地图（2026-12-13）
 
 [12 条复核记录](experiments/wifinav_native_map_2026-12-13.md) · [读取同一地图和历史](../scripts/wifinav_native_inputs.py) · [验证模型输入](../tests/check_wifinav_native_features.py)。当前入口仍为 `scripts/wifinav_collect.sh`，新数据在 `runtime/diagnostics/wifinav_v2_collect_20261213/native01`。下方 12 月 12 日版供对照。
