@@ -10,6 +10,8 @@ import numpy as np
 import torch
 from torch import nn
 
+from wifinav_native_inputs import map_axes
+
 from pilot_robot_distance_prior import DistancePredictor, FIT_SHA, digest, fit_curve
 from pilot_robot_frontier_train import (
     SEED, features, first_per_cell, fit_predictor, metrics, oracle_ap_coordinates, read, save,
@@ -26,8 +28,7 @@ class Snapshot:
     """Only the robot's current occupied/free/unknown map is available here."""
     def __init__(self, view):
         self.state = np.frombuffer(base64.b64decode(view["state_b64"]), np.uint8).reshape(view["shape"])
-        self.origin = np.asarray(view["first_center_xz"])
-        self.inverse_axes = np.linalg.inv([view["column_step_xz"], view["row_step_xz"]])
+        self.origin, self.inverse_axes = map_axes(view)
         self.spacing = view["step_m"] / 2
 
     def paths(self, starts, end):
@@ -40,7 +41,7 @@ class Snapshot:
         offsets = np.cumsum(counts) - counts
         progress = (np.arange(len(owner)) - offsets[owner] + .5) / counts[owner]
         xy = starts[owner] + progress[:, None] * delta[owner]
-        col, row = np.rint((-xy[:, ::-1] - self.origin) @ self.inverse_axes).astype(int).T
+        col, row = np.rint((xy - self.origin) @ self.inverse_axes).astype(int).T
         h, w = self.state.shape
         inside = (col >= 0) & (row >= 0) & (col < w) & (row < h)
         states = np.zeros(len(row), dtype=np.uint8)

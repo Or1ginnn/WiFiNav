@@ -72,3 +72,37 @@ class NativeMapTests(unittest.TestCase):
             native_sample(0,self.cache,self.mapper)
         self.mapper.frontiers = np.array([])
         self.assertEqual(native_sample(0,self.cache,self.mapper)[2]["frontier_xy"],[])
+
+    def test_old_and_native_axes_are_equivalent(self):
+        import numpy as np
+        from wifinav_native_inputs import map_axes
+        from objectnav_vlfm_baseline import native_sample
+        view = native_sample(0,self.cache,self.mapper)[2]
+        legacy = {k.replace("_xy","_xz"):(-np.array(view[k])[::-1]).tolist()
+                  for k in ("first_center_xy","column_step_xy","row_step_xy")}
+        a,b = map_axes(view)
+        x,y = map_axes(legacy)
+        np.testing.assert_allclose(a,x)
+        np.testing.assert_allclose(b,y)
+        np.testing.assert_allclose((np.array([.1,0])-a) @ b,[3,2])
+
+    def test_frames_hide_future_and_preserve_gaps(self):
+        import gzip
+        import json
+        import numpy as np
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from wifinav_native_inputs import native_frames
+        from objectnav_vlfm_baseline import native_sample
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with gzip.open(folder/"robot.maps.gz","wt") as f:
+                for i in (0,3):
+                    step,pose,view = native_sample(i,self.cache,self.mapper)
+                    f.write(json.dumps([step,pose[:2],view])+"\n")
+            np.savez(folder/"history.npz",pose=[pose]*4,received=[False,True,True,True],
+                     rssi=[np.nan,-90,-70,-40])
+            first,last = list(native_frames(folder))
+            self.assertEqual(len(first[-1]),1)
+            self.assertIsNone(first[-1][0][2])
+            self.assertEqual(last[-1][-1][2],-40)

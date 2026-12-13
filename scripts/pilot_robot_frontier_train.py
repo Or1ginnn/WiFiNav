@@ -12,6 +12,8 @@ import numpy as np
 import torch
 from torch import nn
 
+from wifinav_native_inputs import map_axes
+
 SIDE, CELL = 65, .20
 GRID = np.stack(np.meshgrid(np.arange(SIDE)-SIDE//2,np.arange(SIDE)-SIDE//2),axis=-1)*CELL
 SEED = 31871
@@ -30,10 +32,8 @@ def features(query,robot,view,history,step):
     """The only input boundary. All coordinates are forward/left in the reset frame."""
     query = np.asarray(query)
     plane = np.zeros((5,SIDE,SIDE),np.float32)
-    # snapshot's synthetic X,Z origin and yaw are zero: X=-left, Z=-forward.
-    xz = -(query+GRID)[...,::-1]
-    axes = np.array([view["column_step_xz"],view["row_step_xz"]])
-    uv = np.rint((xz-view["first_center_xz"]) @ np.linalg.inv(axes)).astype(int)
+    origin, inverse_axes = map_axes(view)
+    uv = np.rint((query+GRID-origin) @ inverse_axes).astype(int)
     col,row = uv[...,0],uv[...,1]
     state = np.frombuffer(base64.b64decode(view["state_b64"]),dtype=np.uint8).reshape(view["shape"])
     inside = (col>=0)&(row>=0)&(col<state.shape[1])&(row<state.shape[0])
@@ -112,9 +112,8 @@ def observed_link(query, ap, view):
     count = max(1, int(np.ceil(distance / (view["step_m"] / 2))))
     fractions = (np.arange(count) + .5) / count
     xy = query + fractions[:,None] * delta
-    xz = -xy[:,::-1]
-    axes = np.asarray([view["column_step_xz"], view["row_step_xz"]])
-    col,row = np.rint((xz - view["first_center_xz"]) @ np.linalg.inv(axes)).astype(int).T
+    origin, inverse_axes = map_axes(view)
+    col,row = np.rint((xy-origin) @ inverse_axes).astype(int).T
     grid = np.frombuffer(base64.b64decode(view["state_b64"]),np.uint8).reshape(view["shape"])
     inside = (row>=0)&(col>=0)&(row<grid.shape[0])&(col<grid.shape[1])
     state = np.zeros(count,np.uint8)
