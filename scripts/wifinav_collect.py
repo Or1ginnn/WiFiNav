@@ -161,7 +161,7 @@ def label(folder, trace, task, field, mask, poses):
                 truth = None
                 if reason == "usable":
                     truth = float(clean[cell])
-                    unique.add(tuple(math.floor(v/.2) for v in point))
+                    unique.add(tuple(np.rint(np.asarray(point)/.2).astype(int)))
                     estimate = nearest(poses,readings,step,point)
                     if estimate is None:
                         counts["abstain"] += 1

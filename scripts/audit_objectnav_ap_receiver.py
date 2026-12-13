@@ -104,7 +104,7 @@ def sampled_receiver_poses(trace, geom, turn_deg, last):
 
 def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False, consolidate_rays=False,
              ray_samples=RAY_SAMPLES, specular=True, diagnostic=False, path_limit=RAY_SAMPLES,
-             candidate_counts=None, skip_receivers=0):
+             candidate_counts=None, skip_receivers=0, components=None):
     """The complete scene and AP are used only to generate the observation and evaluation strata."""
     from sionna.rt import PathSolver, Receiver, Transmitter
     from sionna.rt.constants import InteractionType
@@ -166,6 +166,9 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
         dbm = TX_DBM + 10*math.log10(power) if power else None
         noise = (rng.normal(size=clean.shape) + 1j*rng.normal(size=clean.shape))
         noise *= 10 ** ((RX_NOISE_DBM-TX_DBM)/20) / math.sqrt(2)
+        if components is not None:
+            # Private simulator output only. Reuse the very same paths and noise at each yaw.
+            components.append((directions, taps, noise))
         available = dbm is not None and dbm >= RX_NOISE_DBM + MIN_SNR_DB
         measured = clean + noise
         # RSSI is derived from the same noisy packet that the CSI estimator receives.

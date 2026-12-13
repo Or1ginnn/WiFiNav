@@ -39,24 +39,29 @@ def isolate_receivers():
     sb.hash_for_target = by_receiver
 
 
-def solve(world, structure, g, fid, xyz, start, depth, history, cap=CAP):
+def solve(world, structure, g, fid, xyz, start, depth, history, cap=CAP, *, components=None):
     from audit_objectnav_ap_receiver import simulate, WAVELENGTH
     sides = np.array([[-1,-1],[-1,1],[1,-1],[1,1]]) * WAVELENGTH/4
     skip = start % 128
     assert 0 < len(xyz) <= BATCH and skip + len(xyz) <= 128
     row = dict(case=f"train-v2/{g['source_ref']}/{fid}/{start-skip}", floor=fid)
     counts = []
+    local = [] if components is not None else None
     _, packets, records = simulate(world, structure, g, row, xyz,
         np.broadcast_to(sides, (len(xyz),4,2)), max_interactions=depth, deterministic=True,
-        consolidate_rays=True, ray_samples=50000, path_limit=cap, candidate_counts=counts, skip_receivers=skip)
+        consolidate_rays=True, ray_samples=50000, path_limit=cap, candidate_counts=counts, skip_receivers=skip,
+        components=local)
     count, = counts
     history.append([start,len(xyz),count])
     if count >= cap:
         if len(xyz) == 1:
             raise RuntimeError("Candidate buffer full on singleton")
         half = len(xyz)//2
-        return (solve(world,structure,g,fid,xyz[:half],start,depth,history,cap) +
-                solve(world,structure,g,fid,xyz[half:],start+half,depth,history,cap))
+        return (solve(world,structure,g,fid,xyz[:half],start,depth,history,cap,components=components) +
+                solve(world,structure,g,fid,xyz[half:],start+half,depth,history,cap,components=components))
+    if components is not None:
+        assert len(local) == len(xyz)
+        components.extend(local)  # Never publish the truncated parent batch.
     assert len(packets) == len(records) == len(xyz)
     return [(r["clean_dbm"], *p) if p is not None else (r["clean_dbm"],None,None)
             for r,p in zip(records,packets)]
