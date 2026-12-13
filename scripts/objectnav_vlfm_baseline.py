@@ -1,4 +1,5 @@
 """Connect frozen upstream VLFM to the WiFiNav RGB-D development runner."""
+from base64 import b64encode
 from contextlib import redirect_stdout
 from hashlib import sha256
 import json
@@ -23,15 +24,49 @@ def normalize_depth(depth, minimum, maximum):
     return ((np.clip(distance, minimum, maximum) - minimum) / (maximum - minimum)).astype(np.float32)
 
 
+NATIVE_STRIDE = 3
+
+
+def native_sample(step, cache, mapper):
+    """Copy the policy's current observation before the upstream cache is cleared."""
+    pose = [*map(float, cache["robot_xy"]), float(cache["robot_heading"])]
+    if not np.isfinite(pose).all() or len(pose) != 3:
+        raise ValueError("Invalid VLFM pose")
+    if step % NATIVE_STRIDE:
+        return step, pose, None
+    points = np.asarray(cache["frontier_sensor"]).reshape(-1, 2)
+    if not np.array_equal(points, np.asarray(mapper.frontiers).reshape(-1, 2)):
+        raise ValueError("Frontiers differ from the policy map")
+    # Crop only for serialization. Include raw frontier centers even outside explored cells.
+    rows, cols = np.nonzero(mapper.explored_area | mapper._map)
+    anchors = mapper._xy_to_px(np.vstack((pose[:2], points)))
+    cols = np.r_[cols, anchors[:,0]]
+    rows = np.r_[rows, anchors[:,1]]
+    r, c = int(rows.min()), int(cols.min())
+    h, w = mapper._map.shape
+    if r < 0 or c < 0 or rows.max() >= h or cols.max() >= w:
+        raise ValueError("Native coordinates outside VLFM map")
+    box = np.s_[r:int(rows.max())+1,c:int(cols.max())+1]
+    state = np.where(mapper._map[box], 2, mapper.explored_area[box]).astype(np.uint8)
+    origin, right, down = mapper._px_to_xy(np.array([[c,r],[c+1,r],[c,r+1]]))
+    view = dict(shape=list(state.shape), state_b64=b64encode(state.tobytes()).decode(),
+                first_center_xy=origin.tolist(), column_step_xy=(right-origin).tolist(),
+                row_step_xy=(down-origin).tolist(), step_m=1./mapper.pixels_per_meter,
+                known_free=int((state == 1).sum()), known_obstacle=int((state == 2).sum()),
+                frontier_xy=points.tolist(), heading=pose[2])
+    return step, pose, view
+
+
 class VLFM:
     """One isolated policy subprocess per episode."""
 
     requires_rgb = True
 
     def __init__(self, camera=None, *, rssi_frontiers=False, rssi_diagnostics=False,
-                 frontier_rssi=None, frontier_risk=None):
+                 frontier_rssi=None, frontier_risk=None, capture_native=False):
         if sum((rssi_frontiers, frontier_rssi is not None, frontier_risk is not None)) > 1:
             raise ValueError("Choose one RSSI source for frontier decisions")
+        self.capture_native = capture_native
         self.camera = camera
         self.rssi_frontiers = rssi_frontiers
         self.rssi_diagnostics = rssi_diagnostics
@@ -59,9 +94,12 @@ class VLFM:
     def reset(self):
         env = {**os.environ, "PYTHONPATH": os.environ["WIFINAV_VLFM_PYTHONPATH"]}
         command = [env["WIFINAV_VLFM_PYTHON"], __file__]
-        if (self.camera is not None or self.rssi_frontiers or self.rssi_diagnostics
+        if (self.capture_native or self.camera is not None or self.rssi_frontiers or self.rssi_diagnostics
                 or self.frontier_rssi is not None or self.frontier_risk is not None):
             command.append(json.dumps(self.camera if self.camera is not None else DEFAULT_CAMERA))
+        self.native_samples = []
+        if self.capture_native:
+            command.append("--capture-native")
         if self.rssi_frontiers:
             command.append("--rssi-frontiers")
         if self.rssi_diagnostics:
@@ -107,6 +145,11 @@ class VLFM:
             raise RuntimeError(f"VLFM worker closed early, status {self.process.poll()}") from error
         if action not in range(len(POLICY_ACTIONS)):
             raise ValueError(f"Unsupported upstream action {action}")
+        if self.capture_native:
+            sample = self.target_observation.pop("native_sample")
+            if sample[0] != self.steps:
+                raise ValueError("VLFM observation step mismatch")
+            self.native_samples.append(sample)
         event = self.target_observation.pop("radio_event", None)
         if event is not None:
             self.radio_events.append({"step": self.steps, **event})
@@ -136,7 +179,7 @@ class VLFM:
                 process.wait()
 
 
-def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False, frontier_rssi=None, frontier_risk=None):
+def worker(camera, *, capture_native=False, rssi_frontiers=False, rssi_diagnostics=False, frontier_rssi=None, frontier_risk=None):
     import torch
     from habitat_baselines.common.tensor_dict import TensorDict
     from vlfm.policy.habitat_policies import HabitatITMPolicyV2, VLFMConfig
@@ -240,6 +283,15 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False, frontier_rss
 
         policy_type = RSSIFrontierPolicy
 
+    if capture_native:
+        class RecordingPolicy(policy_type):
+            def _get_policy_info(self, detections):
+                info = super()._get_policy_info(detections)
+                self.sample = native_sample(self._num_steps, self._observations_cache, self._obstacle_map)
+                return info
+
+        policy_type = RecordingPolicy
+
     torch.manual_seed(0)
     config = VLFMConfig()
     config.pointnav_policy_path = os.environ["WIFINAV_VLFM_POINTNAV"]
@@ -288,6 +340,8 @@ def worker(camera, *, rssi_frontiers=False, rssi_diagnostics=False, frontier_rss
             observation["radio_decision"] = policy.radio_decision
         if rssi_diagnostics and policy.pointnav_target is not None:
             observation["pointnav_target"] = policy.pointnav_target
+        if capture_native:
+            observation["native_sample"] = policy.sample
         yield int(previous.item()), observation
 
 
@@ -301,7 +355,8 @@ if __name__ == "__main__":
         return pickle.load(sys.stdin.buffer)
 
     with redirect_stdout(sys.stderr):
-        for response in worker(camera, rssi_frontiers="--rssi-frontiers" in sys.argv[2:],
+        for response in worker(camera, capture_native="--capture-native" in sys.argv[2:],
+                               rssi_frontiers="--rssi-frontiers" in sys.argv[2:],
                                rssi_diagnostics="--rssi-diagnostics" in sys.argv[2:],
                                frontier_rssi=query_frontier_rssi if "--frontier-oracle" in sys.argv[2:] else None,
                                frontier_risk=query_frontier_rssi if "--frontier-risk" in sys.argv[2:] else None):

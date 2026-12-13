@@ -27,3 +27,48 @@ class CollectTests(unittest.TestCase):
         self.assertIsNone(nearest(poses,readings,0,(1,0)))
         self.assertEqual(nearest(poses,readings,2,(1,0)),-80)
         self.assertEqual(nearest(poses,readings,3,(1,0)),-40)
+
+
+class NativeMapTests(unittest.TestCase):
+    def setUp(self):
+        import numpy as np
+        from types import SimpleNamespace
+        grid = np.zeros((10,10),dtype=bool)
+        self.mapper = SimpleNamespace(_map=grid,explored_area=grid.copy(),pixels_per_meter=10.,
+            _xy_to_px=lambda xy: np.rint(xy[:,::-1]*[ -10,10]+5).astype(int),
+            _px_to_xy=lambda px: (px[:,::-1]-5)*[.1,-.1],
+            frontiers=np.array([[.2,.3],[-.1,-.2]]))
+        self.cache = dict(robot_xy=[.1,0.],robot_heading=.4,frontier_sensor=self.mapper.frontiers)
+        self.mapper._map[5,4] = True
+        self.mapper.explored_area[6,5] = True
+
+    def test_native_pose_stays_on_blocked_steps(self):
+        from objectnav_vlfm_baseline import native_sample
+        a,b = [native_sample(i,self.cache,self.mapper) for i in (0,1)]
+        self.assertEqual(a[1],b[1])
+        self.assertEqual(a[1],[.1,0.,.4])
+        self.assertIsNone(b[2])
+
+    def test_native_crop_preserves_axes_and_frontier_order(self):
+        import base64
+        import numpy as np
+        from objectnav_vlfm_baseline import native_sample
+        _,_,v = native_sample(3,self.cache,self.mapper)
+        self.assertEqual(v["frontier_xy"],self.mapper.frontiers.tolist())
+        state = np.frombuffer(base64.b64decode(v["state_b64"]),np.uint8).reshape(v["shape"])
+        self.assertEqual(state[1,2],2)
+        self.assertEqual(state[2,3],1)
+        self.assertEqual(state[0,0],0)
+        np.testing.assert_allclose(v["first_center_xy"],[-.1,.3])
+        np.testing.assert_allclose(v["row_step_xy"],[.1,0])
+        np.testing.assert_allclose(v["column_step_xy"],[0,-.1])
+        self.assertEqual(self.mapper._map.sum(),1)
+
+    def test_empty_and_mixed_map(self):
+        import numpy as np
+        from objectnav_vlfm_baseline import native_sample
+        self.cache["frontier_sensor"] = np.array([])
+        with self.assertRaises(ValueError):
+            native_sample(0,self.cache,self.mapper)
+        self.mapper.frontiers = np.array([])
+        self.assertEqual(native_sample(0,self.cache,self.mapper)[2]["frontier_xy"],[])

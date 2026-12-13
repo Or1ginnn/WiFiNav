@@ -17,6 +17,7 @@ INDEX = "9795b71f1692bb309d60b5772e23757e321de3cb4626c0582d21763d521d99ff"
 REF = ROOT / "configs/benchmark/wifinav_v2_references.json"
 SEED = "wifi-v2-vlfm-train-01"
 WARMUP = 20
+MAP_SOURCE = "vlfm_native_xy_v1"
 
 
 def check(condition, message):
@@ -59,7 +60,7 @@ def freeze(out):
     check(len(train) == 7432 and len({r["scene"] for r in train}) == 109, "Unexpected train split")
     rev = commit()
     subprocess.run(["git","diff","--exit-code",rev,"--","scripts","src","configs"],check=True)
-    record = dict(commit=rev, seed=SEED, index=INDEX, reference=ref, profile=digest(PROFILE),
+    record = dict(map_source=MAP_SOURCE, commit=rev, seed=SEED, index=INDEX, reference=ref, profile=digest(PROFILE),
                   model=VLFM.metadata(load(PROFILE)["camera"]), warmup=WARMUP, tasks=train[:5000])
     path = out/"manifest.json"
     if path.exists():
@@ -88,12 +89,40 @@ def nearest(pose, signal, step, point):
     return float(signal[i])
 
 
-def label(folder, trace, task, field, mask):
+def export_native(folder, samples, trace, task, geometry, finder):
+    """Persist the real policy inputs. Only this offline evaluator uses world coordinates."""
+    import numpy as np
+    from objectnav_vlfm_baseline import NATIVE_STRIDE
+    from audit_objectnav_robot_ap import basis
+    positions = np.asarray(trace["positions"][:-1])[:,[0,2]]
+    check(len(samples) == len(positions) == len(trace["actions"]), "Missing native observations")
+    q = task["start_rotation"]
+    transform = basis(2*math.atan2(q[1],q[3]))
+    height = geometry["floors"][task["floor"]]["y"]
+    tol = geometry["config"]["floor_tolerance_m"]
+    checks, poses = [], []
+    with gzip.open(folder/"robot.maps.gz","xt") as frames:
+        for i,(step,pose,view) in enumerate(samples):
+            check(step == i and (view is None) == bool(step % NATIVE_STRIDE), "Invalid native frame")
+            poses.append(pose)
+            if view is None:
+                continue
+            frames.write(json.dumps([step,pose[:2],view],allow_nan=False,separators=(",",":"))+"\n")
+            for j,point in enumerate(view["frontier_xy"]):
+                x,z = positions[0] + point @ transform
+                xyz = [float(x),height,float(z)]
+                checks.append([step,j,xyz,bool(finder.is_navigable(np.array(xyz),tol))])
+    drift = np.linalg.norm((positions-positions[0]) @ transform.T - np.array(poses)[:,:2],axis=1)
+    check(max(drift) < .001, "VLFM pose and physical position differ by at least 1 mm")
+    save(folder/"robot.eval.json", dict(checks=checks,max_drift=float(max(drift)),last=len(poses)-1))
+    return poses
+
+
+def label(folder, trace, task, field, mask, poses):
     import numpy as np
     from scipy.spatial import cKDTree
-    from objectnav_robot_ap import action_odometry
+    from objectnav_vlfm_baseline import NATIVE_STRIDE
     from audit_objectnav_robot_ap import basis
-    poses = list(action_odometry(trace["actions"][:-1]))
     positions = np.array(trace["positions"][:-1])[:, [0,2]]
     angle = 2 * math.atan2(task["start_rotation"][1], task["start_rotation"][3])
     transform = basis(angle)
@@ -119,7 +148,7 @@ def label(folder, trace, task, field, mask):
     with gzip.open(folder/"robot.maps.gz","rt") as frames:
         for line in frames:
             step, xy, view = json.loads(line)
-            check(step == counts["frames"]*3 and math.dist(xy,poses[step][:2]) < 1e-6, "Frame drift")
+            check(step == counts["frames"]*NATIVE_STRIDE and math.dist(xy,poses[step][:2]) < 1e-6, "Frame drift")
             counts["frames"] += 1
             for j,point in enumerate(view["frontier_xy"]):
                 xyz, ok = checks.pop((step,j))
@@ -143,7 +172,7 @@ def label(folder, trace, task, field, mask):
                         elif estimate >= -75:
                             counts["miss"] += 1
                 labels.append([step,j,reason,truth,float(distance)])
-    check(not checks and counts["frames"] == (len(poses)+2)//3, "Missing frames")
+    check(not checks and counts["frames"] == math.ceil(len(poses)/NATIVE_STRIDE), "Missing frames")
     save(folder/"labels.json", labels)
     counts["unique"] = len(unique)
     return dict(counts=counts,max_drift=audit["max_drift"], max_sample_m=float(max(dist)))
@@ -154,7 +183,6 @@ def collect(folder, row, meta, idx, scene):
     from run_objectnav_eval import simulator, execute
     from objectnav_floor_protocol import prepare
     from objectnav_vlfm_baseline import VLFM
-    from pilot_robot_frontier_data import capture
     name, floor = row["scene"], row["floor"]
     rel = f"radio02/{name}.geometry.json"
     g = load(verified(BASE/rel, scene["files"][rel]))
@@ -172,7 +200,7 @@ def collect(folder, row, meta, idx, scene):
     with simulator(g,render=True,gpu_device=0,rgbd=True,profile=profile) as sim:
         ep, rules, views, bounds = prepare(sim.pathfinder,g,src,task,action_budget=profile["max_actions"])
         del src
-        policy = VLFM(profile["camera"],rssi_diagnostics=True)
+        policy = VLFM(profile["camera"],rssi_diagnostics=True,capture_native=True)
         try:
             trace = execute(sim,ep,rules,task,policy=policy,trace_target=True)
         finally:
@@ -181,15 +209,12 @@ def collect(folder, row, meta, idx, scene):
         check(score["termination"] != "incomplete" and not any(trace[k] for k in
               ("labeled_frames","observed_rssi_samples","observed_rssi_missing")), "NoSignal audit")
         save(folder/"navigation.json",dict(trace=trace,score=score,decisions=policy.radio_decisions))
-    spec = dict(profile=str(PROFILE.relative_to(ROOT)),profile_sha256=meta["profile"],floor=floor,
-                scored_actions=len(trace["actions"]),limit=profile["max_actions"])
-    capture(folder, ["robot"], read_case=lambda *_: (spec,dict(g,tasks=[task]),trace),
-            gpu_device=0,tolerance=g["config"]["floor_tolerance_m"])
+        poses = export_native(folder,policy.native_samples,trace,task,g,sim.pathfinder)
     m = idx["masks"][name+"/"+floor]
     check(not m["exclusion"] and m["partition"] == "train", "Excluded floor")
     with np.load(verified(BASE/f"radio02/{name}.{floor}.npz",m["channel_sha"])) as radio, \
          np.load(verified(PACKAGE/m["file"],m["sha"])) as mask:
-        stats = label(folder,trace,task,radio,mask)
+        stats = label(folder,trace,task,radio,mask,poses)
     return dict(stats,termination=score["termination"],sha={p.name:digest(p) for p in folder.iterdir()})
 
 
@@ -202,6 +227,8 @@ def main():
         return
     path = out/"manifest.json"
     meta, sha = load(path), digest(path)
+    if mode == "worker":
+        check(meta.get("map_source") == MAP_SOURCE, "Start a new batch for the native map")
     idx = load(verified(PACKAGE/"index.json",meta["index"]))
     scenes = {v["scene"]:v for v in load(verified(BASE/"audit03/manifest.json",idx["manifest"]))["scenes"]}
     counts, ends = Counter(), Counter()
