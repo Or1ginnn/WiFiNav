@@ -121,7 +121,11 @@ def audit(folder, task, record, mask, *, native=False, old=None):
                     continue
                 d, k = tree.query(xyz[0] + point @ rotation.T)
                 check(abs(clean[k]-value)<1.e-4,"Wrong label")
-                unique.add(tuple(np.rint(np.array(point)/.2)))
+                key = tuple(np.rint(np.array(point)/.2))
+                first = key not in unique
+                unique.add(key)
+                if first:
+                    metrics["unique_severe"] += int(value < -75)
                 metrics["over_15cm"] += int(d>.15)
                 if not native:
                     metrics["after_stall_check"] += int(corrected[i]>.2)
@@ -138,6 +142,12 @@ def audit(folder, task, record, mask, *, native=False, old=None):
                         metrics["command_hit5"] += int(abs(value-rssi[j_old]) <= 5)
                         metrics["command_miss"] += int(value < -75 <= rssi[j_old])
                         metrics["command_false_alarm"] += int(rssi[j_old] < -75 <= value)
+                        if first:
+                            for tag,t in (("unique_command_",j_old),("unique_",p)):
+                                metrics[tag+"hit3"] += int(abs(value-rssi[t]) <= 3)
+                                metrics[tag+"hit5"] += int(abs(value-rssi[t]) <= 5)
+                                metrics[tag+"miss"] += int(value < -75 <= rssi[t])
+                                metrics[tag+"false_alarm"] += int(rssi[t] < -75 <= value)
                     err = abs(value-rssi[p])
                     metrics["hit3"] += int(err <= 3)
                     metrics["hit5"] += int(err <= 5)
@@ -146,6 +156,9 @@ def audit(folder, task, record, mask, *, native=False, old=None):
                         metrics["drift_miss"] += int(value < -75 <= rssi[p])
                     metrics["false_alarm"] += int(rssi[p] < -75 <= value)
                 else:
+                    if first:
+                        metrics["unique_abstain"] += 1
+                        metrics["unique_severe_abstain"] += int(value < -75)
                     metrics["abstain"] += 1
                     metrics["severe_abstain"] += int(value < -75)
     check(not labels and all(metrics[k] == record["counts"].get(k,0) for k in
