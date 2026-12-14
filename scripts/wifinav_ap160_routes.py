@@ -75,16 +75,19 @@ def project(job):
     for i in range(0,len(xyz),BLOCK):
         name=chunkname(f,j,i)
         meta=load(checked(root/"blocks"/(name+".json"),blocks[name]))
-        assert all(c<CAP or size>1 for _,size,c in meta["counts"])
-        saturations+=sum(c>=CAP for _,_,c in meta["counts"])
+        if meta["counts"] is None:
+            assert meta["origin"]=="recertified"
+        else:
+            assert all(c<(1200000 if phase==4 else CAP) or size>1 for phase,size,c in meta["counts"])
+            saturations+=sum(c>=(1200000 if phase==4 else CAP) for phase,_,c in meta["counts"])
         with np.load(checked(root/"blocks"/(name+".npz"),meta["sha"])) as z:
             assert len(z["clean"])==len(z["method"])==meta["n"]==min(BLOCK,len(xyz)-i)
-            assert np.bincount(z["method"],minlength=4).tolist()==meta["source"]
+            assert np.bincount(z["method"],minlength=5).tolist()==meta["source"]
             power.append(z["clean"])
             modes.append(z["method"])
     db=np.concatenate(power)
     method=np.concatenate(modes)
-    assert np.all(np.isfinite(db)) and np.isin(method,[1,2,3]).all()
+    assert np.all(np.isfinite(db)) and np.isin(method,[1,2,3,4]).all()
     channel=f"channel/{stem}.npz"
     with (folder/channel).open("xb") as file:
         np.savez_compressed(file,xyz=xyz,clean=db,method=method)
@@ -102,21 +105,21 @@ def project(job):
         radio=np.array(r["route"])
         assert np.array_equal(geo[[0,-1]],radio[[0,-1]])
         assert measure(field,geo)==r["geo"] and r["geo"]["no_path"]==r["radio"]["no_path"]==0
-        gs=sensitivity(field,geo,method==3)
-        rs=sensitivity(field,radio,method==3)
+        gs=sensitivity(field,geo,method>=3)
+        rs=sensitivity(field,radio,method>=3)
         kind,robust=classify(r["geo"]["longest"],r["radio"]["longest"],gs["best"],rs["worst"])
         rows.append(dict(row=r["row"],category=r["category"],geo=r["geo"],radio=r["radio"],
                          geobest=gs["best"],radioworst=rs["worst"],kind=kind,robust=robust,
                          gdirect=gs["direct_m"],rdirect=rs["direct_m"]))
     save(folder/"result.json",dict(files=rec["files"],sha=sha,rows=rows,
-         mode=np.bincount(method,minlength=4).tolist(),cap_split=saturations))
+         mode=np.bincount(method,minlength=5).tolist(),cap_split=saturations))
     return folder.name,digest(folder/"result.json")
 
 
 def assemble(out,p,pins):
     tab=[]
     total=dict(old=[],chosen=[],loo=[])
-    modes=np.zeros(4,int)
+    modes=np.zeros(5,int)
     splits=0
     for f in p["floors"]:
         sets=[]
@@ -136,17 +139,19 @@ def assemble(out,p,pins):
     transitions={k:dict(gained=sum(a["robust"] and not b["robust"] for a,b in zip(total[k],total["old"])),
                         lost=sum(b["robust"] and not a["robust"] for a,b in zip(total[k],total["old"])))
                  for k in ("chosen","loo")}
-    return dict(floors=tab,stats=results,changes=transitions,modes=modes.tolist(),cap_split=splits)
+    return dict(floors=tab,stats=results,changes=transitions,modes=modes.tolist(),logged_cap_split=splits)
 
 
 def main(root,out,workers):
     p=plan(root)
     meta=load(root/"radio.json")
     assert meta["schedule"]==digest(root/"schedule.json")
+    recovery=load(checked(root/"recovery.json",meta["recovery"]))
+    assert meta["schedule"]==recovery["schedule"]
     assert len(meta["blocks"])==16*sum((f["sites"]+BLOCK-1)//BLOCK for f in p["floors"])
     assert __debug__ and ROOT/"runtime/diagnostics" in out.parents
     out.mkdir()
-    save(out/"protocol.json",dict(commit=commit(),solver=p["commit"],source=PIN,
+    save(out/"protocol.json",dict(commit=commit(),solver=p["commit"],recovery=recovery["commit"],source=PIN,
          radio=digest(root/"radio.json"),config=RULES,planner=CONFIG,script=digest(Path(__file__))))
     pins={}
     with ProcessPoolExecutor(workers) as pool:

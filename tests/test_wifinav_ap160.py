@@ -42,3 +42,16 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(choices["loo"],[0]+[1]*9)
         with self.assertRaises(ValueError):
             compare([plain,list(reversed(special))]+[plain]*14)
+
+    def test_post_run_validation_rejects_corrupt_controls_and_nonfinite_values(self):
+        from wifinav_ap160_recover import validate
+        original=np.array([-67.,np.nan,np.nan,np.nan])
+        db=np.array([-67.,-73.,-150.,-145.])
+        z=dict(clean=db,method=np.array([1,2,3,4]))
+        self.assertEqual(validate(z,original,True),[0,1,1,1,1])
+        db[0]=-68.
+        with self.assertRaises(AssertionError):
+            validate(z,original,True)
+        db[1]=np.nan
+        with self.assertRaises(AssertionError):
+            validate(z,original,False)
