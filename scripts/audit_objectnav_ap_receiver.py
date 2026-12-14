@@ -104,7 +104,7 @@ def sampled_receiver_poses(trace, geom, turn_deg, last):
 
 def simulate(world, structure, geometry, row, positions, offsets, *, max_interactions=1, deterministic=False, consolidate_rays=False,
              ray_samples=RAY_SAMPLES, specular=True, diagnostic=False, path_limit=RAY_SAMPLES,
-             candidate_counts=None, skip_receivers=0, components=None):
+             candidate_counts=None, skip_receivers=0, components=None, solver=None, receiver_offsets=None):
     """The complete scene and AP are used only to generate the observation and evaluation strata."""
     from sionna.rt import PathSolver, Receiver, Transmitter
     from sionna.rt.constants import InteractionType
@@ -119,7 +119,8 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
     world.add(Transmitter(name="transmitter", position=tx.tolist(), power_dbm=TX_DBM))
     for idx, p in enumerate(rx):
         world.add(Receiver(name=f"rx-{idx}", position=p.tolist()))
-    solver = PathSolver(deterministic=True) if deterministic else PathSolver()
+    if solver is None:
+        solver = PathSolver(deterministic=True) if deterministic else PathSolver()
     if candidate_counts is not None:
         # Sionna RT 2.2, before validation. Fail closed if the instrumentation changes.
         validate = solver._image_method
@@ -141,10 +142,19 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
     seed = int.from_bytes(hashlib.sha256(row["case"].encode()).digest()[:8], "big")
     rng = np.random.default_rng(seed)
     # Keep each receiver's original timing and complex noise draws across batch splits.
-    for _ in range(skip_receivers):
-        rng.uniform(60e-9, 100e-9)
-        rng.normal(size=(2, offsets.shape[1], len(FREQUENCIES)))
+    if receiver_offsets is None:
+        receiver_offsets = range(skip_receivers, skip_receivers+len(gains))
+    if len(receiver_offsets) != len(gains) or (skip_receivers and receiver_offsets[0] != skip_receivers):
+        raise ValueError("Receiver sequence changed")
+    cursor = 0
     for i, gain in enumerate(gains):
+        if receiver_offsets[i] < cursor:
+            raise ValueError("Receiver offsets must be strictly increasing")
+        while cursor < receiver_offsets[i]:
+            rng.uniform(60e-9, 100e-9)
+            rng.normal(size=(2, offsets.shape[1], len(FREQUENCIES)))
+            cursor += 1
+        cursor += 1
         kept = valid[i].copy()
         duplicates = 0
         if vertices is not None and kept.any():
