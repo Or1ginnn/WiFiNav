@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-14 训练楼层 AP 选址
+
+沿用服务器 Sionna RT 2.2 与 Habitat 0.3.0 的 CPU 环境。`runtime/diagnostics/wifinav_ap160_20261214/{radio01,cert01,routes01}` 保留初跑、恢复、路线。160 个布局已核对，本机报告 `runtime/reports/wifinav_ap160_20261214/index.html` 不进入托管与服务器。[原始异常、校验和及命令](experiments/wifinav_ap160_2026-12-14.md)
+
 ## 2026-12-14 验证集无线补算
 
 服务器 `~/WiFiNav/runtime/diagnostics/wifinav_val_completion_20261214/`。在项目根目录设 `PYTHONPATH=scripts:src:tests`、`CUDA_VISIBLE_DEVICES=""`、`OMP_NUM_THREADS=1`、`OPENBLAS_NUM_THREADS=1`。几何和核验使用 `py=/opt/anaconda3/envs/habitat0.3.0/bin/python`，无线求解使用 `ray=runtime/envs/sionna_rt_2_2_0_py311/bin/python`。仅为无线进程设 `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6` 和 `DRJIT_LIBLLVM_PATH=/opt/anaconda3/pkgs/libllvm19-19.1.2-ha7bfdaf_0/lib/libLLVM-19.so`。未修改共享环境。正式产物为 `full01`、`refine02`、`check02`、`stops01.json` 和 `stress01`。旧文件、异常退出记录保留。[实验与复现](experiments/wifinav_val_completion_2026-12-14.md)。

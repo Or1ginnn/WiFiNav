@@ -12,14 +12,16 @@
 <div class="bar" id="message"></div>
 <div id="overview">
 <section class="summary"><div class="row"><h2>同一批任务，三种选址方式</h2><button id="first" class="primary">查看案例 →</button></div>
-<p class="hint">每一行均为 184 个任务。先看最短路线是否超限，再看无线路线能否达标。单次布局每层仅开启一个 AP。</p>
+<p class="hint">每行均为同一批 184 个任务的离线参考路线。先看最短路线是否超限，再看无线路线能否达标。单次布局每层仅开启一个 AP。</p>
 <div class="scroll"><table><thead><tr><th>布点方式</th><th>两线均达标</th><th>改道后达标</th><th>其中稳健</th><th>两线均超限</th><th>改道反而超限</th><th>平均多走</th><th>平均少走严重弱区</th></tr></thead><tbody id="totals"></tbody></table></div>
-<div class="note" id="reading"></div></section>
+<div class="note" id="reading"></div>
+<div class="layers" id="examples"><b>重点看这三条</b> <button data-case="114">114 · 少走弱区</button><button data-case="106">106 · 绕行较远</button><button data-case="140">140 · 反而超限</button></div>
+<p id="limit" class="hint"></p></section>
 <section class="summary"><h2>10 个楼层的选址结果</h2><p class="hint">点击楼层查看所有 AP 和路线。条形图显示推荐位置下的任务构成　<span style="color:#628da0">■ 两线达标</span>　<span class="strong">■ 改道达标</span>　<span style="color:#bf7947">■ 均超限</span>　<span style="color:#944681">■ 改道超限</span></p>
 <div class="scroll"><table><thead><tr><th>场景 / 楼层</th><th>任务</th><th>原位置</th><th>推荐</th><th>稳健任务数变化</th><th>推荐布局的任务构成</th><th>改道达标</th><th>均超限</th><th>留出后稳健</th></tr></thead><tbody id="floorrows"></tbody></table></div></section>
 </div>
 <div id="compare" hidden>
-<div class="inputs"><select id="floor" aria-label="楼层"></select><select id="filter" aria-label="按推荐布局筛选"><option value="all">全部任务</option><option value="gain">推荐新增的稳健任务</option><option value="robust">推荐 · 稳健改道达标</option><option value="both">推荐 · 两线均超限</option><option value="other">其他 AP 可以改道达标</option><option value="fragile">推荐 · 依赖穿透估计</option></select><input id="search" type="search" placeholder="编号或目标物" aria-label="任务搜索">
+<div class="inputs"><select id="floor" aria-label="楼层"></select><select id="filter" aria-label="按推荐布局筛选"><option value="all">全部任务</option><option value="gain">推荐新增的稳健任务</option><option value="robust">推荐 · 稳健改道达标</option><option value="both">推荐 · 两线均超限</option><option value="lost">推荐 · 改道反而超限</option><option value="other">其他 AP 可以稳健改道达标</option><option value="fragile">推荐 · 依赖穿透估计</option></select><input id="search" type="search" placeholder="编号或目标物" aria-label="任务搜索">
 <button id="clear">全部 184 条</button><span id="counter" class="hint"></span><div class="right"><button id="prev">← 上一条</button> <button id="next">下一条 →</button></div></div>
 <div class="grid"><div><section id="none" hidden>没有匹配的任务，请切换楼层或清除筛选。</section>
 <section id="detail">
@@ -47,8 +49,8 @@
 </div>
 <section id="methods" class="prose" hidden><h2>怎样判断换位置有价值</h2>
 <h3>01　同一楼层，共用一个 AP</h3><p>从原 Train 500 任务池按场景取任务最多的一层，至少 10 条。将合格楼层按可通行采样点数排序，取十个等分区间的中点，保留所选楼层的全部任务。AP-01 为原位置，接下来每次选距已选位置最近距离最大的合法点，直至 16 个。每个布局均只有一个 AP，功率 15 dBm，高度 1.6 米，接收高度 0.6 米。</p>
-<h3>02　什么叫改道达标</h3><p>在相同的起点和参考停点之间，黄线只考虑几何距离，蓝线先减少低于 −75 dBm 的累计距离，再减少低于 −67 dBm 的累计距离，最后比路长。最长连续低于 −75 dBm 的区间超过 2 米就算超限。黄线超限、蓝线达标时记作改道达标。两条都超限时，其他路线或其他合法停点仍有可能达标。</p>
-<h3>03　为什么另报稳健任务数</h3><p>10 cm 信号采样，5 cm 规划。Sionna 先用 5 万射线和最多 6 次反射与穿透，未找到路径再用 20 万和 12 次。仅直线穿透估计的格点和穿透未解后单点加密得到的格点都按保守核验段处理。将这部分全部视为正常，黄线仍超限，并且全部视为严重弱区时蓝线仍达标，才记为稳健。这个判断只检验对该近似的依赖。标签不代表真实设备收包或实测吞吐。</p>
+<h3>02　什么叫改道达标</h3><p>在相同的起点和参考停点之间，黄线只考虑几何距离，蓝线先减少低于 −75 dBm 的累计距离，再减少低于 −67 dBm 的累计距离，最后比路长。最长连续低于 −75 dBm 的区间超过 2 米就算超限。黄线超限、蓝线达标时记作改道达标。累计距离和最长连续距离可能反向变化，例如任务 140。两条都超限时，其他路线或其他合法停点仍有可能达标。</p>
+<h3>03　为什么另报稳健任务数</h3><p>10 cm 信号采样，5 cm 规划。Sionna 先用 5 万射线和最多 6 次反射与穿透，未找到路径再用 20 万和 12 次。仅直线穿透估计的格点和穿透未解后单点加密得到的格点都按保守核验段处理。将这部分全部视为正常，黄线仍超限，并且全部视为严重弱区时蓝线仍达标，才记为稳健。这个判断只检验对该近似的依赖。标签不代表真实设备收包或实测吞吐。与验证集全量补算不同，本次只对仍无解的点额外加密。</p>
 <h3>04　怎样选择布局</h3><p>两线均超限的任务数不超过原位置与本层任务数 20% 两者中的较大值。达标候选中选择稳健任务数最多的，平局先选两线均超限最少的，再比额外总路程和编号。相同布局覆盖整层任务。留出检验逐一排除当前任务，用同层其余任务重选 AP，再统计被排除的任务，因此该行可对应多个 AP。</p>
 <h3>05　如何读结果</h3><p>这是一次离线布点诊断。选址时可以看信号全图和参考路线，不能把这些信息交给机器人。选址和统计重用同一批任务会高估收益，逐条留出仍共享楼层。任务可能共享路线和目标，按 10 个场景审阅，不能把 2,944 个组合当作独立任务。原验证集和采集数据保持原样。</p>
 <h3>核验信息</h3><div id="identity"></div></section>
@@ -61,14 +63,17 @@ const status=t=>'<span class="tag '+(t.kind==='rescue'&&!t.robust?'fragile':t.ki
 const tasks=F.flatMap((f,i)=>f.tasks.map((v,j)=>({i,j,v,old:f.aps[0].traces[j],pick:f.aps[f.selected].traces[j]})))
 tasks.forEach((t,id)=>t.id=id)
 const gains=tasks.filter(t=>t.pick.robust&&!t.old.robust)
-const filt={all:t=>true,gain:t=>t.pick.robust&&!t.old.robust,robust:t=>t.pick.robust,both:t=>t.pick.kind==='both',other:t=>!t.pick.robust&&F[t.i].aps.some(a=>a.traces[t.j].robust),fragile:t=>!t.pick.robust&&t.pick.kind==='rescue'}
+const filt={all:t=>true,gain:t=>t.pick.robust&&!t.old.robust,robust:t=>t.pick.robust,both:t=>t.pick.kind==='both',lost:t=>t.pick.kind==='lost',other:t=>!t.pick.robust&&F[t.i].aps.some(a=>a.traces[t.j].robust),fragile:t=>!t.pick.robust&&t.pick.kind==='rescue'}
 const num=t=>pad(t.id+1,3)
 const tile=(title,v)=>'<div><small>'+title+'</small><b>'+v+'</b></div>'
 function kpi(z){return z.robust+' <span>/ 184　'+pct(z.robust)+'</span>'}
 $('stats').innerHTML=tile('训练集 · 10 个楼层','160 <span>个单 AP 布局</span>')+tile('原布局 · 稳健改道达标',kpi(O))+tile('推荐布局 · 稳健改道达标',kpi(S))+tile('逐任务留出 · 稳健改道达标',kpi(L))
-$('message').textContent='当几何最短路连续经过超过 2 米的严重弱区，而无线路线能达标，且结论不依赖仅穿透估计时，记为稳健改道达标。以下都是离线参考路线。'
+$('message').textContent='黄线走最短路，蓝线考虑信号。若黄线连续超过 2 米低于 −75 dBm，蓝线没有超限，且把保守核验段按最不利情况处理也不改变判断，就算一次稳健改道达标。'
 $('totals').innerHTML=[['原位置',O],['每层固定推荐位置',S],['逐任务留出检验',L]].map(([title,z])=>'<tr><td>'+title+'</td>'+[z.ok,z.rescue,z.robust,z.both,z.lost].map((x,k)=>'<td class="'+(k===2?'strong':'')+'">'+x+'</td>').join('')+'<td>'+m(z.extra/z.n)+' m</td><td>'+m((z.geo_severe-z.radio_severe)/z.n)+' m</td></tr>').join('')
 $('reading').textContent='换到推荐位置后，新增 '+D.changes.chosen.gained+' 条稳健改道任务，同时失去 '+D.changes.chosen.lost+' 条，净变化 '+signed(S.robust-O.robust)+' 条。若不让被评估的任务参与选址，净变化为 '+signed(L.robust-O.robust)+' 条。推荐布局中有 '+S.short+' 条稳健任务的无线路线不超过几何最短路的 1.5 倍。'
+const best=F.reduce((sum,f)=>sum+Math.max(...f.aps.map(a=>a.robust)),0)
+const flexible=tasks.filter(t=>F[t.i].aps.some(a=>a.traces[t.j].robust)).length
+$('limit').textContent='在这 16 个候选位置里，即使不限制两条路线都超限的任务数，每层固定一个 AP 最多也只有 '+best+' 条能稳健改道达标。若每个任务都能单独换 AP，上限为 '+flexible+' 条。两者只用于判断选址空间。'
 function chart(a){return '<div class="chart">'+['ok','rescue','both','lost'].map((k,i)=>'<i style="background:'+['#7499aa','#178467','#d7935d','#a05791'][i]+';width:'+a[k]/a.n*100+'%" title="'+names[k]+' '+a[k]+'"></i>').join('')+'</div>'}
 $('floorrows').innerHTML=F.map((f,i)=>{
  let old=f.aps[0],a=f.aps[f.selected]
@@ -94,13 +99,14 @@ function filter(preferred){
  if(!active.length){++token;img=null;current=null;$('next').disabled=$('prev').disabled=true;return}
  select(active.includes(preferred)?preferred:active[0])
 }
-function jump(i){
+function jump(i,example){
  const any=i===undefined,match=t=>any||t.i===i
  $('floor').value=any?'-1':String(i);$('filter').value='all';$('search').value=''
- const t=gains.find(match)||tasks.find(t=>match(t)&&t.pick.robust)||tasks.find(match)
- tab('compare');filter(t);window.scrollTo(0,0)
+ const t=example||gains.find(match)||tasks.find(t=>match(t)&&t.pick.robust)||tasks.find(match)
+ tab('compare');filter(t);update(F[t.i].selected);window.scrollTo(0,0)
 }
 $('first').onclick=()=>jump()
+$('examples').onclick=e=>{const id=e.target.closest('[data-case]')?.dataset.case;if(id)jump(undefined,tasks[Number(id)-1])}
 $('floorrows').onclick=e=>{const b=e.target.closest('tr');if(b)jump(+b.dataset.f)}
 $('tasklist').onclick=e=>{const b=e.target.closest('button');if(b)select(tasks[+b.dataset.task])}
 $('floor').onchange=$('filter').onchange=$('search').oninput=()=>filter()
@@ -127,7 +133,7 @@ function select(t){
  const b=$('task'+t.id);if(b){b.classList.add('on');let p=$('tasklist');const d=b.getBoundingClientRect().top-p.getBoundingClientRect().top;if(d<0||d+b.offsetHeight>p.clientHeight)p.scrollTop+=d-5}
  $('prev').disabled=t===active[0];$('next').disabled=t===active.at(-1)
  $('title').textContent='任务 '+num(t)+' · 找'+label[t.v.category]+'　'+f.stem.replace('.',' / ')
- $('meta').textContent='源行 '+t.v.row+'　·　层高 Y '+f.y.toFixed(2)+' m　·　本层 '+f.tasks.length+' 条任务　·　留出本条会选 '+ap(f.loo[t.j])
+ $('meta').textContent='源行 '+t.v.row+'　·　楼层 Y '+f.y.toFixed(2)+' m　·　本层 '+f.tasks.length+' 条任务　·　留出本条会选 '+ap(f.loo[t.j])
  $('ap').innerHTML=f.aps.map((a,i)=>'<option value="'+i+'">'+ap(i)+(i===f.selected?' · 推荐':'')+'</option>').join('')
  img=null;views={}
  for(let k of ['left','right'])$(k).width=1
