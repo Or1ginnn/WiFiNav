@@ -66,9 +66,31 @@ def export(dest):
                 sha=digest(dest/"manifest.json"))
 
 
-def render(stream, target):
+def add_stress(raw,folder):
+    test=load(folder/"stress.json")
+    meta=load(checked(folder/"files.json",test["files"]))
+    schedule=load(checked(folder/"schedule.json",meta["schedule"]))
+    assert schedule["source"]["manifest"]==raw["sha"]
+    assert schedule["config"]["samples"]==1000000
+    raw["stress"]=test["stats"]
+    raw["stress_sha"]=digest(folder/"stress.json")
+    rows={(stem,row,label):(value,rec) for stem,row,label,value,rec in test["results"]}
+    assert len(rows)==len(test["results"])==2000
+    for t in raw["tasks"]:
+        for label in ("fixed","after"):
+            v,d=rows.pop((t["stem"],t["row"],label))
+            assert v["length"]==t[label]["length"] and v["no_path"]==0
+            t[label+"_stress"]=dict(longest=v["longest"],**d)
+    for label in ("fixed","after"):
+        assert sum(t[label+"_stress"]["sensitive"] for t in raw["tasks"])==test["stats"][label+"_sensitive"]
+        assert sum(t[label+"_stress"]["longest"]<=2 for t in raw["tasks"])==test["stats"][label+"_pass"]
+
+
+def render(stream, target, stress=None):
     raw=json.load(stream)
     assert len(raw["tasks"])==1000 and len(raw["floors"])==75 and sum(raw["counts"])==301576
+    if stress:
+        add_stress(raw,stress)
     page=Path(__file__).with_suffix(".html").read_text()
     shared=Path(__file__).with_name("wifinav_v2_review.html").read_text()
     style=shared[shared.index("<style>"):shared.index("</style>")+8]
@@ -81,6 +103,6 @@ if __name__=="__main__":
     if sys.argv[1]=="export":
         print(json.dumps(export(Path(sys.argv[2])),allow_nan=False,separators=(",",":")))
     elif sys.argv[1]=="render":
-        render(sys.stdin,Path(sys.argv[2]))
+        render(sys.stdin,Path(sys.argv[2]),Path(sys.argv[3]) if len(sys.argv)>3 else None)
     else:
         raise ValueError("Use export or render")

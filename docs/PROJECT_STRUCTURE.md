@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 验证集无线补算（2026-12-14）
+
+`scripts/wifinav_val_{complete,refine,replan}.py` 补算信号与重建参考。配置 `configs/benchmark/wifinav_val_completion.json` 与 `scripts/wifinav_val_overlay.py` 读取新场。独立敏感性复查用 `scripts/wifinav_val_stress.py`，审阅用 `scripts/wifinav_val_review.py` 与同名 HTML 模板。报告仅放本机 `runtime/reports/wifinav_val_completion_20261214/index.html`。[完整记录](experiments/wifinav_val_completion_2026-12-14.md)。
+
 ## 首批 500 条 Train 轨迹（2026-12-14）
 
 [验收记录](experiments/wifinav_train500_2026-12-14.md) · [采集器](../scripts/wifinav_collect.py) · [报告导出与渲染](../scripts/wifinav_collection_review.py) · [模板](../scripts/wifinav_collection_review.html)。本机报告 `runtime/reports/wifinav_train500_20261214/index.html` 不入库。

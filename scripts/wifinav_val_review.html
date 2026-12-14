@@ -9,7 +9,7 @@ __STYLE__
 <main class="wrap"><div class="metrics" id="stats"></div>
 <section id="review"><div class="label" id="lead"></div>
 <div class="tools">
-<select id="group" aria-label="筛选"><option value="affected">原判定受未解影响的 65 条</option><option value="all">全部 1,000 条</option><option value="failed">原有 76 条超限</option><option value="fixed">原路线补算后达标（原超限）</option><option value="since">重规划后达标（原超限）</option><option value="still">重规划后超限</option><option value="caution">重规划后仍对穿透近似敏感</option><option value="change">重规划后路线改变</option></select>
+<select id="group" aria-label="筛选"><option value="affected">原判定受未解影响的 65 条</option><option value="all">全部 1,000 条</option><option value="failed">原有 76 条超限</option><option value="fixed">原路线补算后达标（原超限）</option><option value="since">重规划后达标（原超限）</option><option value="still">重规划后超限</option><option value="caution">仅穿透段可能改变结论</option><option value="stress" id="extra">加密复查后仍有不确定性</option><option value="change">重规划后路线改变</option></select>
 <input type="search" id="query" placeholder="任务编号、场景或源行" aria-label="查找">
 <button id="clear">查看全部</button><span id="count"></span></div>
 <div class="grid"><section id="detail" class="panel">
@@ -35,11 +35,16 @@ const data=__PAYLOAD__,s=data.stats,$=k=>document.getElementById(k),n=v=>v.toFix
 const labels={plant:'盆栽',bed:'床',sofa:'沙发',tv_monitor:'电视',toilet:'马桶',chair:'椅子'};
 const kinds=['图外','原有数值','20 万条射线','5 万条射线','22.5 万条射线','25 万条射线','50 万条射线','仅直线穿透'];
 const tasks=data.tasks,fail=p=>p.longest>2,affected=t=>fail(t.before)&&t.before.known_longest<=2;
-const filters={all:t=>true,affected,failed:t=>fail(t.before),fixed:t=>fail(t.before)&&!fail(t.fixed),since:t=>fail(t.before)&&!fail(t.after),still:t=>fail(t.after),caution:t=>t.after_test.sensitive,change:t=>JSON.stringify(t.current)!==JSON.stringify(t.original)};
+const filters={all:t=>true,affected,stress:t=>t.after_stress?.sensitive,failed:t=>fail(t.before),fixed:t=>fail(t.before)&&!fail(t.fixed),since:t=>fail(t.before)&&!fail(t.after),still:t=>fail(t.after),caution:t=>t.after_test.sensitive,change:t=>JSON.stringify(t.current)!==JSON.stringify(t.original)};
 const counts=data.counts,decimal=v=>v.toLocaleString('en-US');
 $('stats').innerHTML=[['原未解格点',decimal(301576-counts[0])],['加密搜索找回',decimal(28040-counts[6])],['仅直线穿透',decimal(counts[6])],['原版达标',s.before.passed+' / 1000'],['原线补算后达标',s.fixed.passed+' / 1000'],['重规划后达标',s.after.passed+' / 1000']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('');
-$('lead').textContent='原来受未解段影响的 65 条中，保留路线重新计量后有 '+s.fixed.saved65+' 条达标，重新规划后有 '+s.after.saved65+' 条达标。1,000 条新路线中有 '+s.after.sensitive+' 条的判定取决于仅穿透估算。';
+$('lead').textContent='原来受未解段影响的 65 条中，保留路线重新计量后有 '+s.fixed.saved65+' 条达标，重新规划后有 '+s.after.saved65+' 条达标。1,000 条新路线中有 '+s.after.sensitive+' 条的达标判断可能受仅穿透估算影响。';
 $('methods').innerHTML='<h2>补算能确定什么</h2><p>原有 36 个场景、75 个场景楼层组合和 1,000 个导航任务。AP、起点、参考停车点和指标不变。编号按原审阅文件中的条目顺序从 0001 开始。</p><h3>01　只重算原来没有结果的采样点</h3><p>原有 '+decimal(counts[0])+' 个有值点保持原样。原来 6 次交互、5 万射线找不到路径的地方，将反射和穿透合计上限提高到 12 次。以下从上到下采用首个可用结果，不按信号强弱挑选。</p><table>'+counts.slice(1).map((v,i)=>'<tr><td>'+kinds[i+2]+'</td><td>'+decimal(v)+' 点</td></tr>').join('')+'</table><h3>02　只有直线穿透时</h3><p>沿 AP 与接收点之间的线段寻找穿过的结构表面，用 Sionna 对每次穿透计算电磁衰减。此值可能遗漏反射等路径，不能证明真实环境中的强弱。没有用周围点的平均值替代。模型仍使用统一的 12 cm 混凝土材料，未在真机上校准。</p><h3>03　固定路线与重新选路</h3><p>先在原路线上重新计量。再用同样的 5 cm 规划规则，按顺序减少累计严重弱区、累计弱区和路长，信号格为 10 cm。最长连续严重弱段 ≤ 2 m 记为达标。累计最少不保证连续段最短。</p><p>将所有仅穿透段分别按严重弱区或正常处理，固定新路线时有 '+s.after.lower_pass+' 至 '+s.after.upper_pass+' 条达标。该范围只反映这一项假设，不是统计置信区间。结果仅针对离线参考路线，不代表机器人的找物成功率。</p><small>核验清单 SHA-256　<code>'+data.sha+'</code></small>';
+$('extra').hidden=!data.stress
+if(data.stress){
+ const a=data.stress
+ $('methods').innerHTML+='<h3>04　再用 100 万条射线复查</h3><p>对新旧路线经过的全部 '+a.total+' 个仅穿透点复查。另找到 '+a.recovered+' 个有传播路径的点，其中 '+a['-75']+' 个达到 −75 dBm。固定原路线有 '+a.fixed_changed+' 条改变判定，固定新路线有 '+a.after_changed+' 条改变判定。新路线中还有 '+a.after_sensitive+' 条在把剩余仅穿透点都假设为正常时会改变判定。此项只测试结果对搜索密度的敏感性，地图和主表仍为全图统一补算的结果。</p><small>复查 SHA-256　<code>'+data.stress_sha+'</code></small>'
+}
 let active=[],id=-1,t,f,img,mode,power,raster,view,token=0;
 function paint(){
  const [h,w]=f.size; raster=document.createElement('canvas');raster.width=w;raster.height=h;
@@ -107,6 +112,10 @@ async function show(i){
  }).join('')
  const a=t.after_test
  $('verdict').innerHTML='<p class="'+(a.sensitive?'warn':'good')+'">'+(a.direct_m>0?'把新路线中仅穿透段分别当作正常和严重弱区时，最长连续严重弱区为 '+n(a.best)+' 至 '+n(a.worst)+' m。'+(a.sensitive?'结论仍受该假设影响。':'达标判断不变。'):'新路线未经过仅靠直线穿透估算的区间。')+'</p>'
+ if(data.stress&&a.direct_m>0){
+  const q=t.after_stress
+  $('verdict').innerHTML+='<div class="note">100 万射线复查 · 保持新路线不动，最长连续严重弱区 '+n(q.longest)+' m，'+(fail(t.after)===fail(q)?'判定不变。':'判定翻转。')+'剩余仅穿透段 '+n(q.direct_m)+' m。'+(q.sensitive?'若将剩余段视作正常，结论仍可能改变。':'剩余段不影响达标判断。')+'</div>'
+ }
  f=data.floors[t.stem];mode=decode(f.methods);power=new Float32Array(decode(f.power).buffer)
  if(mode.length!==f.size[0]*f.size[1]||mode.length!==power.length)throw Error(t.stem)
  const picture=new Image();picture.src='data:image/webp;base64,'+f.texture.rgba_webp_base64;await picture.decode()
@@ -117,7 +126,7 @@ function filter(){
  const q=$('query').value.trim().toLowerCase(),pred=filters[$('group').value]
  active=tasks.map((t,i)=>i).filter(i=>pred(tasks[i])&&[num(i),tasks[i].stem,tasks[i].row].join(' ').toLowerCase().includes(q))
  $('count').textContent=active.length+' / 1000 条'
- $('list').innerHTML=active.map(i=>{const v=tasks[i];return '<button id="t'+i+'" class="item" data-id="'+i+'"><div class="row"><b>'+num(i)+' · '+labels[v.category]+'</b><span class="tag '+(fail(v.after)?'warn':'')+'">'+n(v.after.longest)+' m</span></div><small>'+v.stem+' · 源行 '+v.row+(v.after_test.sensitive?' · 敏感':'')+'</small></button>'}).join('')||'<p>没有匹配的任务</p>'
+ $('list').innerHTML=active.map(i=>{const v=tasks[i];return '<button id="t'+i+'" class="item" data-id="'+i+'"><div class="row"><b>'+num(i)+' · '+labels[v.category]+'</b><span class="tag '+(fail(v.after)?'warn':'')+'">'+n(v.after.longest)+' m</span></div><small>'+v.stem+' · 源行 '+v.row+(v.after_test.sensitive?' · 待核':'')+'</small></button>'}).join('')||'<p>没有匹配的任务</p>'
  $('detail').hidden=!active.length;$('list').scrollTop=0
  if(active.length)show(active[0]);else{++token;t=null}
 }

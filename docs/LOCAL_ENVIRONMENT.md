@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-14 验证集无线补算
+
+服务器 `~/WiFiNav/runtime/diagnostics/wifinav_val_completion_20261214/`。在项目根目录设 `PYTHONPATH=scripts:src:tests`、`CUDA_VISIBLE_DEVICES=""`、`OMP_NUM_THREADS=1`、`OPENBLAS_NUM_THREADS=1`。几何和核验使用 `py=/opt/anaconda3/envs/habitat0.3.0/bin/python`，无线求解使用 `ray=runtime/envs/sionna_rt_2_2_0_py311/bin/python`。仅为无线进程设 `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6` 和 `DRJIT_LIBLLVM_PATH=/opt/anaconda3/pkgs/libllvm19-19.1.2-ha7bfdaf_0/lib/libLLVM-19.so`。未修改共享环境。正式产物为 `full01`、`refine02`、`check02`、`stops01.json` 和 `stress01`。旧文件、异常退出记录保留。[实验与复现](experiments/wifinav_val_completion_2026-12-14.md)。
+
 ## 2026-12-14 首批 500 条采集
 
 服务器 `~/WiFiNav/runtime/diagnostics/wifinav_train500_20261214/run03`，0、1、2 号卡并行 VLFM，随后 40 个 CPU 进程做随车无线，6 个进程做对照验收。导航与无线程序已结束，锁已释放。使用 `train500.3234605.radio/body` 和同级 `verification.json`。本机 HTML 仅存本机，详见[批次说明](experiments/wifinav_train500_2026-12-14.md)。
