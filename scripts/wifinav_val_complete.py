@@ -51,6 +51,11 @@ def batches(indices):
             yield group[pos:pos+BATCH]
 
 
+def control_block(pool):
+    block = pool[len(pool)//2]//128
+    return pool[pool//128==block][:BATCH]
+
+
 def priority(dense, deep, through):
     if not np.isfinite(through):
         raise ValueError("Missing deterministic propagation, not a valid received power")
@@ -166,8 +171,7 @@ def run(job):
             for pool in (np.flatnonzero(np.isfinite(known)),np.flatnonzero(np.isnan(known))):
                 if not len(pool):
                     continue
-                n = pool[len(pool)//2]//128*128
-                group = pool[pool//128==n][:BATCH]
+                group = control_block(pool)
                 ctr,sg,full = [solve(group,k) for k in ("control","single","through")]
                 for i,(u,v,w) in zip(group,zip(ctr,sg,full)):
                     assert np.isclose(u[0],known[i],rtol=0,atol=.01,equal_nan=True)

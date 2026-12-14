@@ -1,9 +1,13 @@
 import unittest
 import numpy as np
-from wifinav_val_complete import priority, batches
+from wifinav_val_complete import priority, batches, control_block
 
 
 class CompletionTests(unittest.TestCase):
+    def test_control_uses_block_id_instead_of_absolute_offset(self):
+        ids = np.array([36,398,399,400,820])
+        np.testing.assert_array_equal(control_block(ids),[398,399,400])
+
     def test_priority_does_not_cherry_pick_power(self):
         self.assertEqual(priority(-103., -45., -71.), 1)
         self.assertEqual(priority(np.nan, -92., -50.), 2)
