@@ -13,7 +13,7 @@ from wifinav_val_complete import (ROOT, OLD, CHUNK, SETTINGS, batches, digest, c
 REFINE = dict(samples=500000, cap=800000, depth=12, seed=86, scope="all_through_only")
 
 
-def simulate_floor(job):
+def simulate_floor(job, config=REFINE):
     from audit_objectnav_ap_receiver import make_scene, simulate, WAVELENGTH
     scene, floor, ids, dest = job
     from sionna.rt import PathSolver
@@ -23,17 +23,20 @@ def simulate_floor(job):
     sides = np.array([[-1,-1],[-1,1],[1,-1],[1,1]])*WAVELENGTH/4
     counts = []
     def search(group):
+        if len(group)>config.get("batch",16):
+            a,b=np.array_split(group,2)
+            return search(a)+search(b)
         off=int(group[0])//128*128
         row=dict(case=f"train-v2/{g['source_ref']}/{floor}/{off}",floor=floor)
         log=[]
         _, packets, obs=simulate(world,structure,g,row,xyz[group],
-            np.broadcast_to(sides,(len(group),4,2)),max_interactions=REFINE["depth"],
-            deterministic=True,consolidate_rays=True,ray_samples=REFINE["samples"],
-            path_limit=REFINE["cap"],candidate_counts=log,solver=PathSolver(deterministic=True),
+            np.broadcast_to(sides,(len(group),4,2)),max_interactions=config["depth"],
+            deterministic=True,consolidate_rays=True,ray_samples=config["samples"],
+            path_limit=config["cap"],candidate_counts=log,solver=PathSolver(deterministic=True),
             receiver_offsets=(group-off).tolist())
         count,=log
         counts.append([int(group[0]),len(group),count])
-        if count>=REFINE["cap"]:
+        if count>=config["cap"]:
             if len(group)==1:
                 raise ValueError("Saturated singleton")
             a,b=np.array_split(group,2)
