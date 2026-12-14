@@ -72,3 +72,22 @@ class RefinementTests(unittest.TestCase):
         np.testing.assert_array_equal(data["method"],[0,1,5,6,5])
         np.testing.assert_array_equal(data["clean"],[-92.,-86.,-65.,-112.,-115.])
         check_channel(data)
+
+    def test_rebuild_reads_source_hash_before_registering_new_output(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from unittest.mock import patch
+        from wifinav_val_replan import merge_floor, digest
+        with TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            out=base/"updated"
+            (base/"radio01").mkdir()
+            (out/"radio01").mkdir(parents=True)
+            name="radio01/S.L1.npz"
+            np.savez(base/name,clean=np.array([-88.]),measured=np.array([np.nan]),
+                     receipt=np.array([False]),csi=np.zeros((1,4,64)),xyz=np.zeros((1,3)))
+            record=dict(prior={name:digest(base/name)},files={})
+            with patch("wifinav_val_replan.BASE",base):
+                merge_floor(base,out,"S.L1",np.array([],int),record,base,{})
+            self.assertEqual(record["files"][name],digest(out/name))
+            self.assertEqual(record["prior"][name],digest(base/name))

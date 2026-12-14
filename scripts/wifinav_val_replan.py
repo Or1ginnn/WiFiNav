@@ -23,7 +23,7 @@ def check_channel(data):
 
 def merge_floor(root, dest, stem, ids, rec, refine, extra):
     name = "radio01/"+stem+".npz"
-    with np.load(checked(BASE/name,rec["files"][name])) as original:
+    with np.load(checked(BASE/name,rec["prior"][name])) as original:
         data = dict(original)
         shape = data["clean"].shape
         for k in ("dense","deep","retry1","retry2","through"):
