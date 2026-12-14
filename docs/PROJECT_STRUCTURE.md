@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 首批 500 条 Train 轨迹（2026-12-14）
+
+[验收记录](experiments/wifinav_train500_2026-12-14.md) · [采集器](../scripts/wifinav_collect.py) · [报告导出与渲染](../scripts/wifinav_collection_review.py) · [模板](../scripts/wifinav_collection_review.html)。本机报告 `runtime/reports/wifinav_train500_20261214/index.html` 不入库。
+
 ## 随车天线和训练样本复验（2026-12-13）
 
 [12 条验收](experiments/wifinav_body_radio_2026-12-13.md) · [后处理入口](../scripts/wifinav_finalize_radio.sh) · [定向仿真和标签](../scripts/wifinav_body_radio.py) · [定位与权重核验](../tests/audit_wifinav_body_radio.py)。原生地图批次作为输入，当前训练区 12 条用服务器 `runtime/diagnostics/wifinav_body_radio_20261213/run01/tasks`。

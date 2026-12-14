@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-14 首批 500 条采集
+
+服务器 `~/WiFiNav/runtime/diagnostics/wifinav_train500_20261214/run03`，0、1、2 号卡并行 VLFM，随后 40 个 CPU 进程做随车无线，6 个进程做对照验收。导航与无线程序已结束，锁已释放。使用 `train500.3234605.radio/body` 和同级 `verification.json`。本机 HTML 仅存本机，详见[批次说明](experiments/wifinav_train500_2026-12-14.md)。
+
 ## 2026-12-13 随车天线复验
 
 原轨迹后处理复用 Habitat 0.3.0、Sionna RT 2.2.0 py311 单线程 LLVM（12 个进程）与 Anaconda Python 3.11。未启用 GPU 或启动导航模型，未更改共享安装。项目锁已释放。[复现与验收](experiments/wifinav_body_radio_2026-12-13.md)

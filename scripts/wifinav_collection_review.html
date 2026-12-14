@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav ｜ 训练轨迹验收</title>
+<style>
+:root{--ink:#18352f;--green:#006e5a;--line:#d9e4df;--muted:#597069;--alert:#ae441e;--paper:#f4f7f5;--mint:#e5f4ee}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}button,select,input{font:inherit;color:inherit;accent-color:var(--green)}button,select,input[type=search]{border:1px solid #cddbd6;border-radius:7px;padding:6px 11px;background:white;max-width:100%}button,select,label{cursor:pointer}button:hover,button:focus-visible{background:#ebf5f0;border-color:#7bb6a4}button.on{background:var(--green);color:white;border-color:var(--green)}button:disabled{opacity:.45;cursor:default}small,.muted{color:var(--muted);font-size:13px}
+header{background:#103c34;color:white;border-bottom:3px solid #62c2a6}main,.top{max-width:1620px;margin:auto;padding:19px 2.5vw}.top,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font:600 12px monospace;letter-spacing:2px;color:#91dfc5;margin-bottom:5px}h1{font-size:25px;letter-spacing:1px}h2{font-size:19px}h3{font-size:16px}header p{color:#c1e2d6;margin-top:4px}nav{display:flex;gap:5px}nav button{background:transparent;color:#e2f6ef;border-color:#568278}nav button.on,nav button:hover{background:#f4fffa;color:#123d35;border-color:#f4fffa}
+.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}.cards div,article,aside,.panel{border:1px solid var(--line);border-radius:12px;background:white;min-width:0}.cards div{padding:12px 16px}.cards strong{display:block;font-size:25px;letter-spacing:-.5px;color:#0c5b4b}.split{display:grid;grid-template-columns:minmax(300px,24%) minmax(0,1fr);gap:16px;align-items:start}
+aside{overflow:hidden;position:sticky;top:10px}.filters{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}.filters select{width:100%;min-width:0;padding:6px}.list{overflow:auto;max-height:calc(100vh - 248px);min-height:285px;border-top:1px solid var(--line);scrollbar-gutter:stable}.list button{display:flex;gap:10px;border:0;border-bottom:1px solid #e6eeea;border-radius:0;padding:10px 12px;text-align:left;align-items:center;width:100%}.list button.sel{box-shadow:inset 4px 0 var(--green);background:var(--mint)}.list .id{color:#57776d;font:14px monospace}.list span:nth-child(2){flex:1}.list small{display:block;font-size:12px}.list span:last-child{text-align:right}.good{color:var(--green)}.bad{color:var(--alert)}.soft{background:#f3f7f5;border-radius:6px;padding:3px 8px;font-weight:500;font-size:13px}
+article{overflow:hidden;margin-bottom:14px}.pad,.panel{padding:16px 20px}.ln{border-top:1px solid var(--line)}.flex,.layers{display:flex;gap:6px 13px;flex-wrap:wrap;align-items:center}.layers{background:#f6f9f7;padding:9px 16px;border-top:1px solid var(--line)}.layers label{white-space:nowrap;display:flex;align-items:center;gap:3px}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:9px}.stats strong{font-size:16px;margin-left:6px}
+#map{display:block;width:100%;height:clamp(355px,47vh,640px);background:#e8efeb;touch-action:none;cursor:grab}.legend{font-size:13px;padding:9px 16px}.legend b{font-size:17px;vertical-align:middle}.scale{display:inline-block;width:75px;height:9px;border-radius:5px;background:linear-gradient(90deg,#694785,#4174ab,#37a793,#efbd47)}
+.controls{padding:12px 16px 14px}.controls button{padding:4px 10px}.controls input{width:100%;margin:8px 0 3px}.callout{margin-top:10px;padding:10px 12px;border-radius:7px;background:#ecf6f1;color:#205c50;overflow-wrap:anywhere}.plot{height:147px;display:block;width:100%;cursor:crosshair}#channel{height:95px;display:block;width:100%}.subtitle{margin:4px 0 12px;color:var(--muted)}
+.scroll{max-height:360px;overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}td,th{padding:8px 12px;text-align:right;border-bottom:1px solid #e6eeea}th{position:sticky;top:0;background:#f3f7f5;text-align:right;color:#45685f;font-weight:500;z-index:1}td:first-child,th:first-child{text-align:left}tr.active td{background:#daf1e8}tbody tr:hover{background:#f0f6f3}td button{padding:2px 8px}.panel{margin-bottom:14px}.panel p{line-height:1.85;margin:6px 0;overflow-wrap:anywhere}.panel h3{margin-top:16px}.panel code{overflow-wrap:anywhere}details summary{cursor:pointer;color:var(--green)}.bar{height:8px;display:inline-block;background:#5da88e;border-radius:2px;margin-right:10px}.barbox{width:165px;display:inline-block;text-align:left}.right{text-align:right}#error{background:#fee4d6;color:#7f260e;padding:15px}.note{font-size:13px;line-height:1.7;color:#4e6961}
+[hidden]{display:none!important}@media(max-width:1150px){.cards{grid-template-columns:repeat(3,1fr)}.split{grid-template-columns:282px minmax(0,1fr)}.pad{padding:14px}.cards strong{font-size:22px}}@media(max-width:820px){.split{display:block}aside{position:static;margin-bottom:12px}.list{max-height:165px;min-height:0}.cards{grid-template-columns:repeat(2,1fr);gap:6px}.cards div{padding:8px 10px}.cards strong{font-size:20px}main{padding:12px}.filters{padding:10px}#map{height:330px}h1{font-size:21px}.top{padding:15px}.panel{padding:12px}.barbox{width:75px}}
+</style></head>
+<body>
+<header><div class="top"><div><div class="brand">WIFINAV　/　OBJECTNAV　　TRAIN</div><h1>训练轨迹验收</h1><p id="sub"></p></div><nav><button data-page="tasks" class="on">逐条回放</button><button data-page="overview">统计与检查</button><button data-page="notes">采集说明</button></nav></div></header>
+<div id="error" hidden></div>
+<main>
+<div id="cards" class="cards"></div>
+<section id="tasks" class="split">
+<aside><div class="filters">
+<div class="row wide"><h3>任务清单</h3><small id="matches"></small><button id="clear">重置</button></div>
+<input type="search" class="wide" id="search" placeholder="编号、场景或源行" aria-label="搜索任务">
+<select id="category" aria-label="目标类别"><option value="">所有目标</option></select><select id="result" aria-label="导航结果"><option value="">所有结果</option></select>
+<select id="special" class="wide" aria-label="检查项"><option value="">全部检查项</option><option value="paired">有候选和对应历史包</option><option value="noRx">整条没有收到包</option><option value="unpaired">有候选、无可用历史包</option><option value="low">存在低于收包门槛的时刻</option><option value="missing">存在仿真未解时刻</option><option value="weak">首次记录含严重弱信号候选</option><option value="miss">首次记录被漏判的严重弱点</option><option value="none">没有可评分候选</option><option value="far">末次 AP 误差超过 2 m</option><option value="overconfident">末次 AP 已确认但偏差超过 2 m</option><option value="noap">结束时无 AP 坐标</option><option value="corrected">包含精确补算</option></select>
+</div><div id="list" class="list"></div></aside>
+<div id="detail">
+<article>
+<div class="pad"><div class="row"><h2 id="heading">正在读取任务…</h2><div class="flex"><button id="back">← 上一条</button><button id="next">下一条 →</button></div></div><p class="muted" id="meta"></p><div class="stats" id="stats"></div></div>
+<div class="layers"><select id="mode" aria-label="切换地图"><option value="global">离线全图</option><option value="native">VLFM 当时的地图</option></select>
+<div id="layers" class="flex">
+<label><input type="checkbox" id="texture" checked>场景纹理</label><label><input type="checkbox" id="rf" checked>RSSI 热力</label><label><input type="checkbox" id="real" checked>实走轨迹</label><label><input type="checkbox" id="oracle">无线参考</label><label><input type="checkbox" id="short">几何参考</label><label><input type="checkbox" id="views">目标视点</label><label><input type="checkbox" id="front" checked>候选点</label><label><input type="checkbox" id="aps" checked>AP</label>
+</div><span id="nkey" hidden>浅灰未知　白色已探索　深色障碍　蓝圈探索候选</span><div class="flex" style="margin-left:auto;gap:4px"><button id="minus">−</button><button id="plus">＋</button><button id="fit">复位</button></div></div>
+<canvas id="map" aria-label="Habitat 俯视图、实走路径和无线格点"></canvas>
+<div class="legend" hidden id="nlegend"></div><div class="flex legend" id="glegend"><span><b style="color:#13734f">●</b> 起点</span><span><b>⊗</b> 当前位置</span><span><b style="color:#c1344a">◆</b> 真 AP</span><span><b style="color:#1766d2">◎</b> 估计 AP</span><span><b style="color:#007260">━</b> 已收包</span><span><b style="color:#ad420e">━</b> 低于门槛</span><span><b style="color:#66547b">━</b> 未解</span><span>−95 <i class="scale"></i> −45 dBm</span></div>
+<div class="controls ln">
+<div class="row"><div class="flex"><button id="play">播放</button><button id="prevStep">−1</button><button id="nextStep">+1</button><strong id="stepText"></strong></div><div class="flex"><button data-jump="0">起点</button><button data-jump="25">第 25 步</button><button data-jump="50">第 50 步</button><button data-jump="-1">末次观测</button></div></div>
+<input type="range" id="step" min="0" max="1" aria-label="当前步"><div id="signal"></div><div id="apnote" class="callout"></div>
+<p class="note" id="mapnote"></p></div>
+</article>
+<article class="pad">
+<div class="row"><h3>沿途接收信号</h3><small id="packets"></small></div>
+<p class="subtitle">点击曲线跳到该步。实线为收到的 RSSI，灰色虚线为仿真干净信号。紫色底标记未解时刻。</p>
+<canvas id="chart" class="plot"></canvas><div class="row ln" style="padding-top:14px"><h3>当前 CSI · 四根天线 × 64 个子载波</h3><small>等效接收功率　−95 <i class="scale"></i> −45 dBm</small></div>
+<canvas id="channel"></canvas><p class="note">每个色块展示单根天线在一个子载波上的等效功率，取整到 1 dB。仿真原始复数 CSI 保留在服务器。缺包时不填数值。</p>
+</article>
+<article><div class="pad"><div class="row"><h3>可评分的探索候选</h3><select id="filterQ"><option value="all">全部时刻</option><option value="first">每个位置首次</option><option value="miss">严重弱点漏判</option><option value="weak">严重弱点</option></select></div><p id="qinfo" class="subtitle"></p><p class="note">点击步号定位到地图。对照值取当时离候选最近的有效历史读数。红色为低于 −75 dBm 却被判为非严重弱点的记录。</p></div>
+<div class="scroll"><table><thead><tr><th>步号 / 点号</th><th>仿真值</th><th>最近读数</th><th>绝对误差</th><th>权重</th><th>位置</th></tr></thead><tbody id="qrows"></tbody></table></div></article>
+</div></section>
+<section id="overview" hidden></section><section id="notes" hidden></section>
+</main>
+<script>
+const [info,assets]=__PAYLOAD__;
+const $=s=>document.getElementById(s),all=s=>[...document.querySelectorAll(s)],tasks=info.tasks;
+const fmt=(a,d=1)=>a==null?'—':a.toFixed(d),nt=n=>n.toLocaleString('en-US'),pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—',num=i=>String(i).padStart(3,'0'),tot=(key,rows=tasks)=>rows.reduce((v,t)=>v+t[key],0);
+const cats={sofa:'沙发',chair:'椅子',toilet:'马桶',plant:'盆栽',bed:'床',tv_monitor:'电视'},terms={success:'成功',invalid_stop:'停错',floor_violation:'跨层',budget:'耗尽步数'},states={confirmed:'已确认',provisional:'暂定',unavailable:'无坐标'},acts={turn_left:'左转',turn_right:'右转',move_forward:'前进',stop:'停车'};
+const sign=(v)=>v==null?'—':fmt(v)+' dBm',cn=t=>cats[t.category]||t.category,floorKey=t=>t.scene+'.'+t.floor;
+const toBytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
+function fail(error){$('error').hidden=false;$('error').textContent='读取失败，请使用新版 Chrome 或 Safari 打开本机完整文件。 '+String(error)}
+window.addEventListener('error',e=>fail(e.message));window.addEventListener('unhandledrejection',e=>fail(e.reason))
+async function get(key){
+ const stream=new Blob([toBytes(assets[key])]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return JSON.parse(await new Response(stream).text());
+}
+let T,D,F,S=0,active=[],sequence=0,zoom=1,pan=[0,0],selected=-1,clock=null,img,field,spots=[];
+const viewport=(can)=>{const w=can.clientWidth,h=can.clientHeight,r=Math.min(2,devicePixelRatio||1);can.width=w*r;can.height=h*r;const g=can.getContext('2d');g.scale(r,r);return [g,w,h]};
+const palette=[[109,65,130],[62,110,169],[30,161,158],[97,184,139],[252,191,67]];
+function color(db){let a=Math.min(3.999,Math.max(0,4*(db+95)/50)),i=Math.floor(a);return palette[i].map((n,k)=>Math.round(n+(a-i)*(palette[i+1][k]-n)))}
+function raster(f){
+ const [h,w]=f.size,c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d'),pix=g.createImageData(w,h),raw=toBytes(f.grid);
+ for(let i=0;i<raw.length;i++){let v=raw[i];if(v)pix.data.set(v==1?[126,120,140,172]:[...color(v-162),178],4*i)}
+ g.putImageData(pix,0,0);return c;
+}
+// Rebuild only the current crop. Earlier unknown cells stay unknown.
+function nativeRaster(m){
+ if(D.local&&D.local.m>m)D.local=null
+ for(let i=D.local?D.local.m+3:0;i<=m;i+=3){
+  const [r,c,h,w,diff]=D.maps[i],canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  const g=canvas.getContext('2d'),old=D.local
+  if(old)g.drawImage(old.canvas,old.c-c,old.r-r)
+  const bytes=toBytes(diff),changes=new DataView(bytes.buffer),pixels=g.getImageData(0,0,w,h)
+  let index=0
+  for(let j=0;j<bytes.length;j+=4){
+   const v=changes.getUint32(j,true);index+=v>>>2
+   if(index>=w*h)throw Error('地图解码越界')
+   pixels.data.set([[0,0,0,0],[255,255,255,255],[53,85,78,255]][v%4],4*index)
+  }
+  g.putImageData(pixels,0,0);D.local={canvas,r,c,m:i}
+ }
+ return D.local
+}
+function nativeDraw(){
+ const m=S-S%3,{canvas,r,c}=nativeRaster(m),[g,w,h]=viewport($('map'));
+ const k=Math.min((w-50)/Math.max(25,canvas.width),(h-46)/Math.max(25,canvas.height))*zoom
+ const x0=(w-k*canvas.width)/2+pan[0],y0=(h-k*canvas.height)/2+pan[1]
+ const pt=([x,y])=>[x0+(-y*20-c+.5)*k,y0+(x*20-r+.5)*k]
+ g.imageSmoothingEnabled=false;g.drawImage(canvas,x0,y0,k*canvas.width,k*canvas.height)
+ g.lineWidth=2.2;g.strokeStyle='#009379';g.beginPath()
+ for(let i=0;i<=m;i++)g.lineTo(...pt(D.pose[i]))
+ g.stroke();spots=[]
+ for(let [,,j,,a,b] of D.frames[m]){
+  let xy=pt([a,b]);if(j!=null)spots.push([...xy,j])
+  g.beginPath();g.arc(...xy,j===selected?8:5,0,Math.PI*2);g.fillStyle='#fff';g.fill();g.strokeStyle=j===selected?'#d87320':'#2664a7';g.stroke()
+ }
+ const [a,b,theta]=D.pose[m]
+ g.save();g.translate(...pt([a,b]));g.rotate(theta+Math.PI/2)
+ g.beginPath();g.moveTo(12,0);g.lineTo(-8,-7);g.lineTo(-6,0);g.lineTo(-8,7);g.closePath();g.fillStyle='#006d5b';g.strokeStyle='white';g.stroke();g.fill();g.restore()
+ g.fillStyle='#173d38';g.font='600 12px system-ui';g.fillText('1 m',15,h-22);g.fillRect(15,h-16,k*20,3)
+ $('nlegend').textContent='第 '+m+' 步的 VLFM 地图　·　前方 '+fmt(a,2)+' m　·　左方 '+fmt(b,2)+' m　·　相对起点朝向 '+fmt(theta*180/Math.PI,1)+'°　·　原始候选 '+D.frames[m].length+' 个。起点朝前对应图中向下。'
+}
+function draw(){
+ if(!D||$('tasks').hidden)return;
+ if($('mode').value==='native')return nativeDraw();
+ const [g,w,h]=viewport($('map')),k=Math.min((w-38)/(F.width*F.mpp),(h-36)/(F.height*F.mpp))*zoom;
+ const x0=(w-F.width*F.mpp*k)/2+pan[0],y0=(h-F.height*F.mpp*k)/2+pan[1],p=([x,z])=>[x0+(x-F.origin[0])*k,y0+(z-F.origin[1])*k];
+ if($('texture').checked)g.drawImage(img,x0,y0,F.width*F.mpp*k,F.height*F.mpp*k);
+ if($('rf').checked||!$('texture').checked){g.imageSmoothingEnabled=false;g.globalAlpha=$('rf').checked?1:.23;g.drawImage(field,...p(F.center.map(n=>n-.05)),F.size[1]*k*.1,F.size[0]*k*.1);g.globalAlpha=1}
+ g.lineJoin='round';g.lineCap='round';
+ function line(pts,col,width,dash=[]){if(pts.length<2)return;g.beginPath();pts.forEach((xy,i)=>i?g.lineTo(...p(xy)):g.moveTo(...p(xy)));g.setLineDash(dash);g.strokeStyle=col;g.lineWidth=width;g.stroke();g.setLineDash([])}
+ function dot(pos,col,r,type=''){let [x,y]=p(pos);g.save();g.translate(x,y);if(type==='diamond')g.rotate(Math.PI/4);g.beginPath();if(type==='diamond')g.rect(-r,-r,r*2,r*2);else g.arc(0,0,r,0,Math.PI*2);g.fillStyle=col;g.fill();g.lineWidth=1.8;g.strokeStyle='white';g.stroke();if(type==='cross'){g.strokeStyle='#123833';g.lineWidth=2;g.beginPath();g.moveTo(-4,-4);g.lineTo(4,4);g.moveTo(4,-4);g.lineTo(-4,4);g.stroke()}g.restore()}
+ function text(pos,label,col){let [x,y]=p(pos);g.font='bold 12px sans-serif';g.strokeStyle='white';g.lineWidth=3.6;g.fillStyle=col;g.strokeText(label,x+9,y-7);g.fillText(label,x+9,y-7)}
+ if($('views').checked)for(const q of D.views)dot(q,'#df9e1b',3);
+ if($('oracle').checked){line(D.route,'#fff',5);line(D.route,'#175ee6',3)}
+ if($('short').checked){line(D.geo,'#3e3324',4,[6,5]);line(D.geo,'#ffe171',2.4,[6,5])}
+ if($('real').checked){
+ const finish=S===T.steps-1?D.score.scored_actions:S;
+ line(D.track.slice(0,finish+1),'#fff',5.4);
+ for(let i=0;i<finish;i++){let [a,b]=D.r[i];line([D.track[i],D.track[i+1]],a!=null?'#007260':b==null?'#66547b':'#ad420e',3.1)}
+ if(finish>S&&Math.hypot(...D.track[S].map((v,j)=>v-D.track[finish][j]))>.001)dot(D.track[finish],'#264e61',5,'diamond')
+ }
+ spots=[];const m=S-S%3;
+ if($('front').checked)for(let q of D.frames[m]||[]){let [x,y,j]=q;if(j==null)continue;
+ dot(q,D.queries[j][8]?'#a73d25':'#3c679f',j===selected?8:4);spots.push([...p([x,y]),j])}
+ const est=D.ap[S]
+ if($('aps').checked){dot(F.ap,'#c1344a',6,'diamond');text(F.ap,'AP','#922139');if(est?.[0]){line([F.ap,est[0]],'#1655b9',1.7,[4,4]);dot(est[0],'#1655b9',8);dot(est[0],'#fff',2.5);text(est[0],'估计','#164d9e')}}
+ dot(D.track[0],'#13734f',6);dot(D.track[S],'#173d38',8);dot(D.track[S],'#fff',6,'cross')
+ g.fillStyle='#153831';let meters=k<19?5:k<36?2:1;g.fillRect(16,h-15,k*meters,3);g.font='600 12px system-ui';g.fillText(meters+' m',16,h-21)
+}
+function plots(){
+ const [g,w,h]=viewport($('chart')),left=39,x=i=>left+(w-left-12)*i/Math.max(1,T.steps-1);
+ const vals=D.r.flat().filter(a=>a!=null),lo=Math.min(-100,Math.floor(Math.min(...vals)/10)*10),hi=Math.max(-35,Math.ceil(Math.max(...vals)/10)*10);
+ const y=a=>10+(h-36)*(hi-a)/(hi-lo);g.font='11px system-ui';
+ D.r.forEach((d,i)=>{if(d[1]==null){g.fillStyle='#f0eaf4';g.fillRect(x(i)-.5*(x(1)-left),8,Math.max(1,x(1)-left),h-33)}})
+ for(let v of [hi,-67,-75,-84,lo]){
+  g.strokeStyle=v===-84?'#e6c6ac':'#cddbd6';g.fillStyle='#526963';g.fillText(v,5,y(v)+3);g.beginPath();g.moveTo(left,y(v));g.lineTo(w-12,y(v));g.stroke()}
+ for(let j of [1,0]){
+ g.strokeStyle=j?'#899491':'#006e5a';g.lineWidth=j?1.3:1.9;g.setLineDash(j?[4,3]:[]);g.beginPath();let gap=true;
+ D.r.forEach((d,i)=>{if(d[j]==null){gap=true;return}if(gap){g.moveTo(x(i),y(d[j]));g.lineTo(x(i)+.5,y(d[j]))}else g.lineTo(x(i),y(d[j]));gap=false});g.stroke()}
+ g.setLineDash([]);g.fillStyle='#bd522d';g.fillRect(x(S)-.75,2,1.5,h-24);
+ g.fillStyle='#526963';g.textAlign='center';for(let i=0;i<=4;i++){let j=Math.round(i*(T.steps-1)/4);g.fillText(j,x(j),h-6)}
+ const [a,W,H]=viewport($('channel'));a.font='12px system-ui';a.fillStyle='#58716d'
+ if(D.r[S][0]==null){a.fillText('该步没有收到 CSI 包',8,45);return}
+ const cursor=D.packetID[S]*256,unit=(W-58)/64;
+ for(let r=0;r<4;r++){a.fillStyle='#405952';a.fillText('天线 '+(r+1),0,r*19+14);
+ for(let j=0;j<64;j++){a.fillStyle='rgb('+color(D.matrix[cursor+r*64+j]-120).join(',')+')';a.fillRect(52+j*unit,19*r,Math.ceil(unit),17)}}
+ for(let j of [1,16,32,48,64]){a.fillStyle='#526963';a.fillText(j,52+(j-1)*unit-3,H-4)}
+}
+function step(value,q=-1){
+ if(!D)return;S=Math.max(0,Math.min(T.steps-1,Math.floor(value)));selected=q;$('step').value=S;
+ $('stepText').textContent='第 '+S+' 步 / '+(T.steps-1)
+ const [r,clean]=D.r[S],m=S-S%3
+ $('signal').innerHTML='<b>'+acts[D.actions[S]]+'</b>　'+(r!=null?'收到 RSSI <b>'+sign(r)+'</b>':clean!=null?'低于门槛，未收包':'仿真未解，未收包')+'　<span class="muted">离线干净信号 '+sign(clean)+' · 地图快照取自第 '+m+' 步</span>'
+ const ap=D.ap[S];
+ $('apnote').textContent=ap?'AP 定位 · '+states[ap[1]]+'　'+ap[2]+' 个有效观测'+(ap[0]?'　误差 '+fmt(ap[3],2)+' m':'　截至该步未给出位置'):'AP 估计仅展示第 25、50 步及末次观测，不使用未来结果回填。'
+ if(q>=0){const row=D.queries[q];$('apnote').textContent+='　选中点 '+row[1]+' · '+sign(row[4])+' · 训练权重 '+fmt(row[6],4)}
+ all('#qrows tr.active').forEach(t=>t.classList.remove('active'));if(q>=0)$('q'+q)?.classList.add('active')
+ draw();plots()
+}
+function listQueries(){
+ const filter=$('filterQ').value;
+ let content='';D.queries.forEach(([i,j,x,z,v,t,wt,first,weak,miss],k)=>{
+ if((filter==='first'&&!first)||(filter==='miss'&&!miss)||(filter==='weak'&&!weak))return
+ const pred=t==null?null:D.r[t][0];content+='<tr id="q'+k+'" class="'+(miss?'bad ':'')+(selected===k?'active':'')+'"><td><button data-query="'+k+'">'+i+' / '+j+'</button></td><td>'+sign(v)+'</td><td>'+sign(pred)+'</td><td>'+(pred==null?'—':fmt(Math.abs(v-pred))+' dB')+'</td><td>'+fmt(wt,4)+'</td><td>'+(first?'首次':'重复')+'</td></tr>'
+ })
+ $('qrows').innerHTML=content||'<tr><td colspan="6">没有符合条件的候选记录</td></tr>'
+}
+function stop(){clearInterval(clock);clock=null;$('play').textContent='播放'}
+function fit(){zoom=1;pan=[0,0];draw()}
+async function select(t){
+ if(!t)return;stop();let ticket=++sequence;D=null;T=t;$('detail').hidden=false;
+ $('heading').textContent='正在加载任务 '+num(t.id)+'…';
+ all('#list button').forEach(b=>b.classList.toggle('sel',Number(b.dataset.id)===t.id))
+ $('back').disabled=active.indexOf(t)<=0;$('next').disabled=active.indexOf(t)===active.length-1;
+ const [task,floor]=await Promise.all([get(t.id),get(floorKey(t))])
+ let picture=new Image();picture.src='data:image/webp;base64,'+floor.image;await picture.decode();
+ if(ticket!==sequence)return
+ D=task;F=floor;img=picture;field=raster(floor);D.matrix=toBytes(D.csi);let rx=0;D.packetID=D.r.map(v=>v[0]==null?-1:rx++)
+ if(rx!==T.rx||D.matrix.length!==rx*256||D.queries.filter(q=>q[5]!=null).length!==t.paired)throw Error('CSI 对齐失败')
+ zoom=1;pan=[0,0];selected=-1
+ $('heading').innerHTML='任务 '+num(t.id)+'　寻找'+cn(t)+'　<span class="soft '+(t.term==='success'?'good':'bad')+'">'+terms[t.term]+'</span>'
+ $('meta').textContent=t.scene+' / '+t.floor+'　·　目标 '+t.category+'　·　源行 '+t.row+'　·　Episode '+t.episode
+ $('stats').innerHTML=[['实走',fmt(t.length,2)+' m'],['动作',t.steps],['碰撞',t.collisions],['收包',pct(t.rx,t.steps)],['有效候选',t.usable],['去重位置',t.unique]].map(([a,b])=>'<span>'+a+'<strong>'+b+'</strong></span>').join('')
+ $('mapnote').textContent='蓝实线为 5 cm 无线参考，黄虚线为几何参考。金点是可选目标视点。候选小点中棕色表示严重弱信号，蓝灰色表示其余有标签的点。地图灰紫格为未解。可拖动或缩放。'+(t.term==='floor_violation'?' 跨层后停止，只显示有效前缀。':t.term==='budget'?' 末次观测后若有移动，深色菱形标出实际终点。':'')
+ $('packets').textContent='收到 '+t.rx+'　低于门槛 '+t.low+'　未解 '+t.missing
+ $('step').max=t.steps-1;all('[data-jump]').forEach(b=>b.disabled=Number(b.dataset.jump)>=t.steps);
+ $('qinfo').textContent='原始 '+t.raw+' 条，热身 '+t.warmup+'，不可通行 '+t.off+'，信号未解 '+t.unknown+'，可评分 '+t.usable+'，其中 '+t.paired+' 条已有历史包。精确补算 '+t.corrected+' 条接收或候选记录。'
+ $('filterQ').value='all';listQueries();step(t.steps-1)
+}
+function filter(){
+ const cat=$('category').value,end=$('result').value,search=$('search').value.trim().toLowerCase(),sp=$('special').value
+ active=tasks.filter(t=>(!cat||cat===t.category)&&(!end||end===t.term)&&[num(t.id),t.scene,t.row,t.episode].join(' ').toLowerCase().includes(search)&&(!sp||({none:t.usable===0,noRx:t.rx===0,unpaired:t.usable>0&&!t.paired,far:t.ap>2,overconfident:t.state==='confirmed'&&t.ap>2,noap:t.ap==null}[sp]??t[sp]>0)))
+ $('matches').textContent=active.length+' / '+tasks.length
+ $('list').innerHTML=active.map(t=>'<button data-id="'+t.id+'"><span class="id">'+num(t.id)+'</span><span><b>找'+cn(t)+'</b><small>'+t.scene+' / '+t.floor+'</small></span><span class="'+(t.term==='success'?'good':'bad')+'">'+terms[t.term]+'<small>'+t.unique+' 处</small></span></button>').join('')||'<p class="pad">无匹配任务，请更换筛选条件。</p>'
+ if(!active.length){++sequence;D=null;stop();$('detail').hidden=true;return}
+ let next=active.includes(T)?T:active[0];select(next);$('list').scrollTop=active.indexOf(next)*64
+}
+function events(){
+ for(const [id,choices] of [['category',cats],['result',terms]])for(const [value,text] of Object.entries(choices))$(id).add(new Option(text,value))
+ for(const id of ['search','category','result','special'])$(id).oninput=filter;
+ $('clear').onclick=()=>{for(const id of ['search','category','result','special'])$(id).value='';filter()}
+ $('list').onclick=e=>{const btn=e.target.closest('button');if(btn)select(tasks[Number(btn.dataset.id)])}
+ for(const [key,dir] of [['back',-1],['next',1]])$(key).onclick=()=>{select(active[active.indexOf(T)+dir]);document.querySelector('#list .sel')?.scrollIntoView({block:'nearest'})}
+ $('filterQ').onchange=()=>{if(D)listQueries()};$('qrows').onclick=e=>{let q=e.target.closest('[data-query]');if(q&&D){stop();$('front').checked=true;step(D.queries[q.dataset.query][0],+q.dataset.query);$('map').scrollIntoView({block:'center'})}}
+ $('step').oninput=e=>{stop();step(+e.target.value)}
+ $('prevStep').onclick=()=>{stop();step(S-1)};$('nextStep').onclick=()=>{stop();step(S+1)}
+ all('[data-jump]').forEach(btn=>btn.onclick=()=>{stop();step(+btn.dataset.jump<0?T.steps-1:+btn.dataset.jump)})
+ $('play').onclick=()=>{if(!D||clock)return stop();if(S===T.steps-1)step(0);$('play').textContent='暂停';clock=setInterval(()=>{if(S>=T.steps-1)stop();else step(S+1)},145)}
+ $('chart').onclick=e=>{if(!D)return;stop();step(Math.round((e.offsetX-39)/($('chart').clientWidth-51)*(T.steps-1)))}
+ $('mode').onchange=()=>{const native=$('mode').value==='native';$('layers').hidden=$('glegend').hidden=$('mapnote').hidden=native;$('nkey').hidden=$('nlegend').hidden=!native;fit()}
+ $('layers').onchange=draw;$('fit').onclick=fit;
+ for(const [key,factor] of [['plus',1.35],['minus',1/1.35]])$(key).onclick=()=>{zoom=Math.max(.45,Math.min(8,zoom*factor));draw()}
+ let anchor=null;const map=$('map');
+ map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);anchor=[e.clientX,e.clientY,...pan]}
+ map.onpointermove=e=>{if(!anchor)return;pan=[anchor[2]+e.clientX-anchor[0],anchor[3]+e.clientY-anchor[1]];draw()}
+ map.onpointerup=e=>{if(!anchor||!D)return;let dist=Math.hypot(e.clientX-anchor[0],e.clientY-anchor[1]);anchor=null;if(dist>5)return
+ let pos=spots.find(([x,y])=>Math.hypot(x-e.offsetX,y-e.offsetY)<10);if(pos){stop();step(D.queries[pos[2]][0],pos[2])}}
+ map.onpointercancel=()=>anchor=null;window.onresize=()=>{if(D&&!$('tasks').hidden){draw();plots()}}
+ all('[data-page]').forEach(btn=>btn.onclick=()=>{stop();all('main>section').forEach(s=>s.hidden=s.id!==btn.dataset.page);all('[data-page]').forEach(b=>b.classList.toggle('on',btn===b));if(D&&!$('tasks').hidden){draw();plots()}})
+}
+function overview(){
+ const count=tasks.length,c=info.counts,scenes=new Set(tasks.map(t=>t.scene)).size,floors=new Set(tasks.map(floorKey)).size;
+ const completed=tasks.filter(t=>t.term==='success').length,unique=tot('unique'),judged=unique-(c.new_skip||0);
+ $('sub').textContent='WiFiNav v2　·　'+scenes+' 个场景　/　'+floors+' 个场景楼层组合　/　仅 Train　·　VLFM 自主找物，信号离线补算'
+ $('cards').innerHTML=[['已采集任务',nt(count),'源序号 '+num(0)+' – '+num(count-1)],['导航成功',pct(completed,count),completed+' / '+count+' 条'],['动作与观测',nt(c.states),'碰撞 '+nt(tot('collisions'))+' 次'],['收到无线包',pct(c.rx,c.states),nt(c.rx)+' 次 RSSI 与 CSI'],['可评分候选',nt(tot('usable')),'已排除热身及无效点'],['任务内去重',nt(unique),'严重弱信号 '+nt(c.weak)+' 处']].map(([l,v,n])=>'<div>'+l+'<strong>'+v+'</strong><small>'+n+'</small></div>').join('')
+ function table(cols,rows){return '<div class="scroll"><table><thead><tr>'+cols.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(k=>'<td>'+k+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+ const section=(title,body)=>'<article class="panel"><h2>'+title+'</h2>'+body+'</article>';
+ const row=(title,a)=>[title,a.length,new Set(a.map(t=>t.scene)).size,pct(a.filter(t=>t.term==='success').length,a.length),pct(tot('rx',a),tot('steps',a)),nt(tot('usable',a)),nt(tot('unique',a)),nt(tot('weak',a))];
+ const apRows=Object.entries(info.summary.body).map(([k,r])=>[k==='last'?'末次观测':'第 '+k+' 步',r.eligible,r.returned,r.status.confirmed||0,r.status.provisional||0,r.eligible-r.returned,r.within_2m,fmt(r.median_m,2),fmt(r.max_m,2)]);
+ $('overview').innerHTML=section('任务分布与导航结果','<p>'+Object.entries(terms).map(([k,l])=>l+' '+tasks.filter(t=>t.term===k).length+' 条').join('　·　')+'。各类可能共享场景。</p>'+
+ table(['目标','任务','场景','成功率','收包率','可评分','去重位置','严重弱点'],[...Object.entries(cats).map(([k,l])=>row(l,tasks.filter(t=>t.category===k))),row('合计',tasks)])+
+ '<p class="note">采集保留每条轨迹的真实退出原因。这里只统计找物成功，不计算通信达标成功率，也不代表验证集成绩。</p>')+
+ section('样本去向','<p class="callout">有标签的任务 '+tasks.filter(t=>t.usable).length+' 条，其中 '+tasks.filter(t=>t.paired).length+' 条具备候选和同步历史包，合计 '+nt(tot('paired'))+' 条候选记录。'+tasks.filter(t=>t.usable&&!t.paired).length+' 条任务有候选标签但没有对应的历史包。</p><p>共 '+nt(tot('raw'))+' 次候选。按任务内 20 cm 网格去重，同一格每次出现的训练权重之和为 1。'+tasks.filter(t=>!t.usable).length+' 条轨迹没有可评分候选。</p>'+
+ table(['去向','记录','占原始候选'],[['热身期','warmup'],['不在可通行范围','off'],['无线仿真未解','unknown'],['保留评分','usable']].map(([name,k])=>[name,nt(tot(k)),pct(tot(k),tot('raw'))]))+
+ '<p>接收端共 '+nt(c.states)+' 次观测，收到 '+nt(c.rx)+' 包，低于门槛 '+nt(tot('low'))+' 次，仿真未解 '+nt(tot('missing'))+' 次。整条没有收到包的任务有 '+tasks.filter(t=>!t.rx).length+' 条，其中全程未解 '+tasks.filter(t=>t.missing===t.steps).length+' 条，全程低于门槛 '+tasks.filter(t=>t.low===t.steps).length+' 条，两种原因都出现的 '+tasks.filter(t=>!t.rx&&t.low&&t.missing).length+' 条。精确补算接收端 '+nt(c.exact_rx||0)+' 次、候选 '+nt(c.exact_labels||0)+' 次。</p>'+
+ '<p>原地转向且前后收包 '+nt(c.turn_new)+' 对，CSI 完全相同 '+nt(c.same_new)+' 对。</p>')+
+ section('仅用历史接收包估计 AP','<p>误差单位为米，按有坐标的任务计算中位数和最大值。暂定坐标也参与统计，短轨迹不补足步数。末次观测时有 '+tasks.filter(t=>t.state==='confirmed'&&t.ap>2).length+' 条虽已确认但误差仍超过 2 m，左侧可筛查。</p>'+table(['时间','到达该步','有坐标','已确认','暂定','无坐标','误差 ≤ 2 m','中位误差','最大误差'],apRows))+
+ section('最近读数对照','<p>每个任务内位置仅取首次有效候选。共 '+nt(unique)+' 处，其中 '+nt(judged)+' 处有历史包，'+nt(unique-judged)+' 处没有历史包。</p>'+
+ table(['范围','命中或误判','占有读数的位置'],[['误差 ≤ 3 dB',nt(c.new_3),pct(c.new_3,judged)],['误差 ≤ 5 dB',nt(c.new_5),pct(c.new_5,judged)],['严重弱点判为非严重',nt(c.new_miss),pct(c.new_miss,c.weak-(c.new_weak_skip||0))],['非严重判为严重弱点',nt(c.new_false),pct(c.new_false,judged-c.weak+(c.new_weak_skip||0))]])+
+ '<p>仿真值低于 −75 dBm 的 '+nt(c.weak)+' 处中，有 '+nt(c.new_weak_skip||0)+' 处无读数。漏判和误报分别按有读数的严重弱点和非严重点计算。这个对照仅用来检查数据，未训练模型。</p>')
+ $('notes').innerHTML=section('怎样验收这批数据','<h3>1　看任务和轨迹</h3><p>按冻结清单的顺序采集。左侧编号从 000 开始，源行是该场景内的任务行号。VLFM 只接收找物任务和原有导航观测。切换到“VLFM 当时的地图”可查看当时已建图的部分、机器人朝向和原始探索候选，未扫描处保留未知。RSSI、CSI、真实 AP 和两条参考路线均未参与选路。成功需要发出停车动作并满足目标视点距离等条件，允许多个合法视点。</p><p>播放时显示动作前的观测，第 0 步对应初始位置。图上轨迹截至选中观测，末次观测同时展示最后一步的有效位移，跨层动作不计入有效距离。蓝色无线参考在 5 cm 图上按既定通信代价求解，黄色虚线为几何参考，均供离线对照。</p>'+
+ '<h3>2　看无线观测</h3><p>底图展示 10 cm 无线格的离线信号，实际收包使用随车转动的天线阵列和必要的精确补算。仿真干净信号低于 −84 dBm 时不收包。仿真未解表示没有可靠的仿真数值，不能直接当作真实断网。每段轨迹颜色对应出发时的收包情况。AP 估计仅使用截至该时刻的观测，评分时再转到俯视图坐标。</p>'+
+ '<h3>3　看候选点</h3><p>每 3 步记录一次 VLFM 自己地图里的探索候选，前 20 步仅积累观测。可评分候选点具有离线仿真标签。最近读数对照从机器人当时及之前收包的位置中，找离候选最近的一次。列表保留重复候选，汇总按任务内首次出现计数。颜色和判定使用原始数值，显示值有四舍五入。</p>')+
+ section('版本与校验','<p>以下为生成本页时核对的版本和文件 SHA-256。原始数据保留在服务器，本页只读，无需联网。</p>'+Object.entries({commit:'导航采集',sim:'无线重算',model:'VLFM',raw:'原始清单',body:'随车无线清单',verification:'验收记录'}).map(([k,l])=>'<p><b>'+l+'</b>　<code>'+info[k]+'</code></p>').join(''))
+}
+overview();events();filter()
+</script>
+</body></html>
