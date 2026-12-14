@@ -178,6 +178,15 @@ def label(folder, trace, task, field, mask, poses):
     return dict(counts=counts,max_drift=audit["max_drift"], max_sample_m=float(max(dist)))
 
 
+def train_spawn(geometry):
+    """Use the same audited horizontal projection limit as score_wifinav_v2."""
+    cfg = geometry["config"]
+    check(geometry["split"] == "train" and cfg["scope"] == "v2_train10000"
+          and "navmesh" in geometry and cfg.get("start_snap_max_xz_m", .05) == .05,
+          "Expected the frozen v2 Train start protocol")
+    return {**geometry, "config": {**cfg, "start_snap_max_xz_m": .05}}
+
+
 def collect(folder, row, meta, idx, scene):
     import numpy as np
     from run_objectnav_eval import simulator, execute
@@ -198,7 +207,7 @@ def collect(folder, row, meta, idx, scene):
     profile = load(verified(PROFILE,meta["profile"]))
     check(VLFM.metadata(profile["camera"]) == meta["model"], "Policy mismatch")
     with simulator(g,render=True,gpu_device=0,rgbd=True,profile=profile) as sim:
-        ep, rules, views, bounds = prepare(sim.pathfinder,g,src,task,action_budget=profile["max_actions"])
+        ep, rules, views, bounds = prepare(sim.pathfinder,train_spawn(g),src,task,action_budget=profile["max_actions"])
         del src
         policy = VLFM(profile["camera"],rssi_diagnostics=True,capture_native=True)
         try:

@@ -1,9 +1,18 @@
 import math
 import unittest
-from wifinav_collect import classify, nearest, schedule
+from wifinav_collect import classify, nearest, schedule, train_spawn
 
 
 class CollectTests(unittest.TestCase):
+    def test_train_spawn_matches_v2_scorer(self):
+        scene = dict(config=dict(scope="v2_train10000"), split="train", navmesh="frozen")
+        self.assertEqual(train_spawn(scene)["config"]["start_snap_max_xz_m"], .05)
+        self.assertNotIn("start_snap_max_xz_m", scene["config"])
+        for bad in (dict(scene, split="val"), dict(scene, config=dict(scope="v2_train500")),
+                    dict(scene, config=dict(scene["config"], start_snap_max_xz_m=.002))):
+            with self.assertRaises(ValueError):
+                train_spawn(bad)
+
     def test_schedule(self):
         rows = [dict(scene=s, row=i, partition="train") for s in "abc" for i in range(3)]
         ordered = schedule(rows, {"b"})
