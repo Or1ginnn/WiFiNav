@@ -14,9 +14,9 @@ BASE = ROOT/'runtime/diagnostics/wifinav_v2_val1000_20261212'
 OLD = BASE/'radio01'
 REF = ROOT/'runtime/diagnostics/wifinav_v2_route5_20261212/val01'
 REF_SHA = "d4e1d42d8ef57fe8f9888fc7a48fa9ccf7b61a729e37d89cd57203ecb59d3635"
-SETTINGS = dict(source=PINS["val"][1], routes=REF_SHA, seed=86, samples=[50000,200000],
+SETTINGS = dict(source=PINS["val"][1], routes=REF_SHA, seed=86, samples=[50000,200000,225000,250000],
                 depth=12, direct_limit=32, cap=CAP, receivers=BATCH, gate=-84.,
-                priority=["original","dense","deep","through"])
+                priority=["original","dense","deep","retry1","retry2","through"])
 CHUNK = 256
 
 
@@ -56,14 +56,12 @@ def control_block(pool):
     return pool[pool//128==block][:BATCH]
 
 
-def priority(dense, deep, through):
+def priority(dense, deep, retry1, retry2, through):
     if not np.isfinite(through):
         raise ValueError("Missing deterministic propagation, not a valid received power")
-    if np.isfinite(dense):
-        return 1
-    if np.isfinite(deep):
-        return 2
-    return 3
+    for j,v in enumerate((dense,deep,retry1,retry2,through),1):
+        if np.isfinite(v):
+            return j
 
 
 def transmitted(mi_scene, src_positions, tgt_positions, max_depth, **kwargs):
@@ -130,7 +128,7 @@ def run(job):
     def solve(group, mode):
         direct = mode=="through"
         depth = {"control":6, "through":32}.get(mode,12)
-        samples = 200000 if mode=="dense" else 50000
+        samples = {"dense":200000,"retry1":225000,"retry2":250000}.get(mode,50000)
         solver = PathSolver(deterministic=True)
         if direct:
             solver._candidate_generator = transmitted
@@ -156,16 +154,25 @@ def run(job):
     with TemporaryDirectory(dir=root) as scratch:
         world,structure = make_scene(g,Path(scratch))
         output = []
-        for group in batches(ids):
-            result = [solve(group,mode) for mode in ("dense","deep","through")]
-            for i,(a,b,c) in zip(group,zip(*result)):
-                kind = priority(a[0],b[0],c[0])
-                chosen = [a,b,c][kind-1]
-                assert c[1]==1 and c[2] is not None
-                dbm,_,_,packet = chosen
-                assert (packet is not None)==(dbm>=-84)
-                value,h = packet if packet is not None else (np.nan,np.zeros((4,64),complex))
-                output.append((int(i),kind,dbm,value,h,a[0],b[0],c[0],c[2],a[1],b[1]))
+        runs = {}
+        todo = ids
+        for mode in SETTINGS["priority"][1:]:
+            if mode.startswith("retry"):
+                todo = np.array([i for i in todo if not any(np.isfinite(res[i][0])
+                                 for res in runs.values())],dtype=int)
+            else:
+                todo = ids
+            runs[mode] = {i:r for group in batches(todo) for i,r in zip(group,solve(group,mode))}
+        for i in ids:
+            choices = [res.get(i,(np.nan,0,None,None)) for res in runs.values()]
+            powers = [v[0] for v in choices]
+            kind = priority(*powers)
+            c = choices[-1]
+            assert c[1]==1 and c[2] is not None
+            dbm,_,_,packet = choices[kind-1]
+            assert (packet is not None)==(dbm>=-84)
+            value,h = packet if packet is not None else (np.nan,np.zeros((4,64),complex))
+            output.append((int(i),kind,dbm,value,h,*powers,c[2],choices[0][1],choices[1][1]))
         if start==0:
             # Independent controls: original known powers and native single through paths.
             for pool in (np.flatnonzero(np.isfinite(known)),np.flatnonzero(np.isnan(known))):
@@ -180,7 +187,7 @@ def run(job):
     path = root/"blocks"/f"{stem}.{start}.npz"
     with path.open("xb") as stream:
         np.savez_compressed(stream,**dict(zip(
-            ("index","method","clean","measured","csi","dense","deep","through","hits","dense_paths","deep_paths"),
+            ("index","method","clean","measured","csi","dense","deep","retry1","retry2","through","hits","dense_paths","deep_paths"),
             zip(*output))))
     return dict(stem=stem,start=start,sha=digest(path),counts=counts,controls=evidence)
 
