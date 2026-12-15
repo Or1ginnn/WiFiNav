@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-15 信号图主计算加速
+
+沿用服务器项目 Sionna RT 2.2.0 py311 与 `cuda_ad_mono_polarized`。物理 GPU 2、1 先后独立完成 `runtime/diagnostics/wifinav_radio_speed_20261215/{run01,run02}`。两卡已释放。未修改共享环境或旧数据。[计时、校验与命令](experiments/wifinav_radio_speed_2026-12-15.md)
+
 ## 2026-12-14 训练楼层 AP 选址
 
 沿用服务器 Sionna RT 2.2 与 Habitat 0.3.0 的 CPU 环境。`runtime/diagnostics/wifinav_ap160_20261214/{radio01,cert01,routes01}` 保留初跑、恢复、路线。160 个布局已核对，本机报告 `runtime/reports/wifinav_ap160_20261214/index.html` 不进入托管与服务器。[原始异常、校验和及命令](experiments/wifinav_ap160_2026-12-14.md)
