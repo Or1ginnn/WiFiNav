@@ -166,7 +166,7 @@ def main(out, repair, workers):
         raise ValueError("Fresh output under the diagnostic directory required")
     src = load(checked(BASE/"manifest.json",PIN))
     floors = load(checked(BASE/"summary.json",src["summary"]))["floors"]
-    root = PARENT/"converge01"
+    root = PARENT/"refine01"
     patch = load(checked(root/"manifest.json",repair))["files"] if repair else None
     jobs = []
     for f in floors:
