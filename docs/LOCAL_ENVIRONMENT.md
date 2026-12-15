@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-15 补算加速切换
+
+13:14 已切换到 `wifinav-grid2-03`，使用父目录 `runtime/diagnostics/wifinav_grid2_20261215/` 下的 start03.sh 和 run03.log，保留 run01 制品目录及 batch01 验收凭据。勿再通过 start01.sh 或 start02.sh 续跑。见[加速实验与检查命令](experiments/wifinav_batch2_2026-12-15.md)。
+
 ## 2026-12-15 双网格联合生产
 
 12:58 计划内暂停旧会话，保留 run01 数据。服务器 tmux 会话改为 `wifinav-grid2-02`，父目录 `runtime/diagnostics/wifinav_grid2_20261215/`，启动脚本 start02.sh。GPU 0/1/2 每卡一个进程，导航 8 个 CPU 进程。仅验证分区信号和路线全部验收后再做训练来源。见[运行记录和检查命令](experiments/wifinav_dual2_2026-12-15.md)。
