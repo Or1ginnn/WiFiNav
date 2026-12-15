@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 双网格正式入口
+
+`tools/wifinav_grid2_pipeline.py` 依次执行 Val 无线、Val 导航及放行、Train 无线、Train 导航及放行。`tools/wifinav_nav2.py` 在每层上构建 2 cm 离线参考。`tests/test_wifinav_dual_grid.py` 验证续算和放行。见[目录、日志和验收要求](experiments/wifinav_dual2_2026-12-15.md)。
+
 ## 2 cm 无线生产与导航计时
 
 `scripts/wifinav_grid2.py` 管理无线图分块、重启和校验。`tests/test_wifinav_grid2.py` 为相应回归测试。`tests/time_wifinav_nav2.py` 独立给导航图计时。服务器 `runtime/diagnostics/wifinav_grid2_20261215/` 下的 run01 和 nav01 区分生产与计时。见[方法和结果](experiments/wifinav_grid2_2026-12-15.md)。
