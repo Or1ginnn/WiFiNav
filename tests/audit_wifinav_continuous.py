@@ -40,6 +40,9 @@ def gaps(field, route, score):
 def audit(folder, pin):
     assert __debug__
     config,result,patch = read(folder,pin)
+    guard,guard_report,guarded = read(PARENT/"guard02",
+        "c74bc6930110401107e96cf818f673f35ee360d0c6f3fcdb71fed9ae13031c64")
+    assert guard["recovery"]==.05 and guard["repair"]==config["repair"] and guard["input"]==PIN
     oldconfig,prior,before = read(PARENT/"base01",ORIGINAL)
     assert config["solver"]==oldconfig["solver"] and config["input"]==oldconfig["input"]==PIN
     overlay = PARENT/"refine01"
@@ -48,7 +51,8 @@ def audit(folder, pin):
     src = load(checked(BASE/"manifest.json",PIN))
     flips = {k:{g:[] for g in (.01,.05,.10)} for k in ("geo","old","new")}
     changed,labels,sites = [],[],0
-    rows = []
+    rows, guarded_rows = [], []
+    guard_changes = 0
     for key,meta in updates.items():
         checked(overlay/(key+".jsonl"),meta["raw"])
         base = BASE/key
@@ -65,10 +69,13 @@ def audit(folder, pin):
             assert np.isfinite(z["clean"]).all()
             field.db[ix] = z["clean"]
             sites += len(ix)
-        triples = (patch[key]["rows"],before[key]["rows"],ref["tasks"])
+        triples = (patch[key]["rows"],before[key]["rows"],ref["tasks"],guarded[key]["rows"])
         assert len(set(map(len,triples)))==1
-        for r,b,old in zip(*triples):
+        for r,b,old,h in zip(*triples):
             rows.append(r)
+            guarded_rows.append(h)
+            guard_changes += h["path"]!=r["path"]
+            assert h["row"]==r["row"] and h["old"]==r["old"] and h["geo"]==r["geo"]
             i = len(rows)
             assert r["row"]==b["row"]==old["row"]
             if b["path"]!=r["path"]:
@@ -76,11 +83,18 @@ def audit(folder, pin):
             if any((r[k]["longest"]>2)!=(b[k]["longest"]>2) for k in flips):
                 labels.append(i)
             geo = np.asarray(tasks[str(r["row"])]["local"])
+            route = np.asarray(h["route"])
+            assert np.array_equal(route[[0,-1]],geo[[0,-1]])
+            assert measure(field,route)==h["new"] and .05 not in gaps(field,route,h["new"])
+            assert (h["lo"] is None)==(h["peaks"][2]<=2)
             for k,p in zip(flips,(geo,np.asarray(old["route"]),np.asarray(r["route"]))):
                 assert np.array_equal(p[[0,-1]],geo[[0,-1]]) and measure(field,p)==r[k]
                 for gap in gaps(field,p,r[k]):
                     flips[k][gap].append(i)
     assert sites==radio["total"]==117 and len(rows)==184 and result==summarize(rows)
+    over = [sum(r["peaks"][j]>2 for r in guarded_rows) for j in range(3)]
+    assert guard_report==dict(summarize(guarded_rows),guarded_over=over)
+    print("guard changes",guard_changes,"over",over,"rejected",sum(len(h["rejected"]) for h in guarded_rows))
     assert prior==summarize([r for v in before.values() for r in v["rows"]])
     print("signal threshold changes",sum(v["changed"] for v in patch.values()),
           "route changes",changed,"label changes",labels)

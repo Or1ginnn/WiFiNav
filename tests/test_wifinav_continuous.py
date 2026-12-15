@@ -84,3 +84,39 @@ class ContinuousTests(unittest.TestCase):
         connect(g,1,2,[(-65,5.96e-8)],.05)
         connect(g,2,3,[(-80,1.5)],.05)
         self.assertIsNone(search(g,0,3,2))
+
+    def test_sustained_recovery_against_expanded_graph(self):
+        # Independent transitions in centimetres. A short gap counts only
+        # once a subsequent severe segment ends it. Include walks with cycles.
+        rng = random.Random(140)
+        for _ in range(60):
+            graph = [[] for i in range(4)]
+            links = [[] for i in graph]
+            for u,v in [(0,1),(1,2),(2,3),(0,2),(1,3)]:
+                runs = [(rng.choice([True,False]),rng.choice([1,4,6,80,135,150]))
+                        for _ in range(rng.randint(1,3))]
+                connect(graph,u,v,[(-80 if bad else -70,d/100) for bad,d in runs],.05)
+                links[u].append((v,runs))
+                links[v].append((u,runs[::-1]))
+            costs = {(0,0,0):0}
+            while True:
+                before = costs.copy()
+                for (u,tail,pending),c in before.items():
+                    for v,runs in links[u]:
+                        t,p = tail,pending
+                        for bad,d in runs:
+                            if bad:
+                                t,p = t+p+d,0
+                                if t>200:
+                                    break
+                            elif t:
+                                p+=d
+                                if p>=5:
+                                    t,p = 0,0
+                        else:
+                            costs[v,t,p] = min(costs.get((v,t,p),math.inf),c+sum(d for _,d in runs))
+                if costs==before:
+                    break
+            best = min((c for (v,t,p),c in costs.items() if v==3),default=math.inf)
+            result = search(graph,0,3,2)
+            self.assertEqual(best,math.inf if result is None else round(100*result[1]))
