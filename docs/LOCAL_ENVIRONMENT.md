@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-15 正式无线图与导航计时
+
+服务器 `~/WiFiNav` 的 tmux 会话 `wifinav-grid2-01` 已用 4090 第 0、1、2 卡启动 Val → Train 的分块求解。GPU 3 未使用于本项目。六个独立 CPU 进程的导航计时已经结束。见[状态检查命令和版本边界](experiments/wifinav_grid2_2026-12-15.md)。运行期间保持 scripts、src、索引及源文件不变。
+
 ## 2026-12-15 无线网格分档计时
 
 服务器 `runtime/diagnostics/wifinav_grid_timing_20261215/` 保留 grid01、gpu01、repeat01、gpu02 及日志。使用原有 Habitat 0.3.0、Sionna RT 和物理 GPU 2，已释放。未启动全图重建。[计时清单](experiments/wifinav_grid_timing_2026-12-15.md)
