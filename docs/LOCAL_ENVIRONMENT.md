@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-15 信号图未解点复核
+
+服务器 `runtime/diagnostics/wifinav_radio_repair_20261215/` 的 run01/02、stress01/02、confirm01/02 各自独立保存，复用项目 GPU 仿真环境。物理 GPU 1、2 已释放，未修改共享环境。[清单和脚本](experiments/wifinav_radio_repair_2026-12-15.md)
+
 ## 2026-12-15 信号图主计算加速
 
 沿用服务器项目 Sionna RT 2.2.0 py311 与 `cuda_ad_mono_polarized`。物理 GPU 2、1 先后独立完成 `runtime/diagnostics/wifinav_radio_speed_20261215/{run01,run02}`。两卡已释放。未修改共享环境或旧数据。[计时、校验与命令](experiments/wifinav_radio_speed_2026-12-15.md)
