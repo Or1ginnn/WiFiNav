@@ -18,3 +18,11 @@ class RayTests(unittest.TestCase):
         self.assertEqual(stats(a)["single"]["pairs"],1)
         self.assertEqual(stats(a)["single"]["flips"],1)
         self.assertEqual(stats(a)["anchored"]["pairs"],0)
+
+    def test_pooled_conflict_and_no_echo(self):
+        from wifinav_ray_convergence import summarize
+        result = summarize(np.array([[-74,-75,-76],[-90,-90,-90],[-80,-81,-82]]),
+                           np.array([[1,1,2],[0,0,0],[1,2,3]]))
+        self.assertEqual(result['flips'],1)
+        self.assertEqual(result['through_only'],1)
+        self.assertEqual(result['supported'],1)
