@@ -35,8 +35,8 @@ def project(weight, primary, rates, hard_cost, seed=SEED):
     return initial,misses,total,bands
 
 
-def audit(pin):
-    cfg,timer = read('gpu01',pin)
+def audit(pin,folder='gpu01'):
+    cfg,timer = read(folder,pin)
     src,grids = read('grid01',cfg['grid'])
     assert cfg['script']==src['script'] and list(grids)==list(timer)
     assert sum(g['tasks'] for g,_ in grids.values())==184
@@ -89,8 +89,28 @@ def audit(pin):
     print('mean first ms/site',np.round(1000*primary/w.sum(axis=0),3))
     print('estimated total miss pct',np.round(100*count/w.sum(axis=0),3))
 
+    return cfg,timer
+
+
+def compare(a,b):
+    src,first = a
+    cfg,second = b
+    assert src['grid']==cfg['grid'] and src['script']==cfg['script']
+    assert list(first)==list(second)
+    for key,(meta,data) in first.items():
+        right,z = second[key]
+        assert meta['calls']==right['calls'] and meta['primary_calls']==right['primary_calls']
+        assert data.keys()==z.keys()
+        for field,arr in data.items():
+            assert np.array_equal(arr,z[field],equal_nan=True),(key,field)
+    print('identical coordinates, samples, states, powers and ray counts across both passes')
+
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('gpu_sha')
-    audit(cli.parse_args().gpu_sha)
+    cli.add_argument('--second')
+    args = cli.parse_args()
+    first = audit(args.gpu_sha)
+    if args.second:
+        compare(first,audit(args.second,'gpu02'))
