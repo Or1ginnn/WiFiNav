@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-15 极小穿透分量修复后续算
+
+14:21 原 03b 停止。15:11 服务器 `runtime/diagnostics/wifinav_grid2_20261215/start04.sh` 在会话 `wifinav-grid2-04` 恢复 GPU 0/1/2，保留 run01 数据。以 `run04.log` 和 `run01/val/attempt_20261215_151133/` 为准。勿再用 start01 至 start03 续算。共享环境未改。[证据及检查命令](experiments/wifinav_through_2026-12-15.md)。
+
 ## 2026-12-15 扩批复验后恢复
 
 13:54 恢复原 pair，入口仍为 `runtime/diagnostics/wifinav_grid2_20261215/start03.sh`，tmux 会话 `wifinav-grid2-03b`，当前日志 `run03b.log`。wide01、wide02 仅为独立复验，后者有 OptiX 异常。见[恢复记录](experiments/wifinav_wide_2026-12-15.md)。
