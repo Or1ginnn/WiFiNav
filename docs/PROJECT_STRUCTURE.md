@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 补算扩批复验
+
+`tools/wifinav_wide.py` 与 `tests/test_wifinav_wide.py` 复查更大批量。实验入口 `tools/wifinav_wide_run.py` 仅允许验收通过的报告。本轮两档均未通过，正式生产继续使用原 pair。[实验记录](experiments/wifinav_wide_2026-12-15.md)。
+
 ## 双网格补算加速
 
 `tools/wifinav_batch2.py` 负责同卡配对重放及接收点分组。`tools/wifinav_batch2_run.py` 复读凭据并接入原有分区流程，`tests/test_wifinav_batch2.py` 检查精度与块来源。[加速与验收记录](experiments/wifinav_batch2_2026-12-15.md)。
