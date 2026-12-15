@@ -64,3 +64,16 @@ class ContinuousTests(unittest.TestCase):
             ans = search(g,0,3,2)
             self.assertEqual(best,math.inf if ans is None else 2*ans[1])
             self.assertEqual(bool(ans),bool(search(g,3,0,2,existence=True)))
+
+    def test_dust_and_split_recovery(self):
+        from wifinav_continuous import guarded_peak
+        for gap,possible in [(1e-8,False),(.049,False),(.05,True)]:
+            g = [[],[],[]]
+            left = [(-80,1.4),(-75,gap/2)]
+            right = [(-70,gap/2),(-80,1.4)]
+            connect(g,0,1,left,.05)
+            connect(g,1,2,right,.05)
+            self.assertEqual(bool(search(g,0,2,2)),possible)
+            self.assertEqual(bool(search(g,2,0,2)),possible)
+            self.assertEqual(guarded_peak(left+right,.05)<=2,possible)
+        self.assertEqual(guarded_peak([(-80,2),(-70,.02)],.05),2)

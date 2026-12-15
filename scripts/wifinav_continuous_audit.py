@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from check_wifinav_cell_boundaries import cells
-from wifinav_continuous import connect, solve, search, PRECISION, LIMIT
+from wifinav_continuous import guarded_peak, connect, solve, search, PRECISION, LIMIT
 from wifinav_radio_speed import BASE, PIN, ROOT, commit, digest, load, save
 from wifinav_v2_route5 import measure, key
 from wifinav_val_complete import checked
@@ -14,21 +14,21 @@ from wifinav_val_complete import checked
 PARENT = ROOT/"runtime/diagnostics/wifinav_continuous_20261215"
 
 
-def extend(graph, points, field, edges, blocked):
+def extend(graph, points, field, edges, blocked, recovery):
     for j in range(0,len(edges),4096):
         batch = [e for e in edges[j:j+4096] if e not in blocked]
         if not batch:
             continue
         parts = cells(points,batch,field.tree,field.db)
         for a,b in batch:
-            connect(graph,a,b,parts[a,b])
+            connect(graph,a,b,parts[a,b],recovery)
 
 
 def task_run(shared, entry, task):
     from audit_objectnav_benchmark import physical_check
     from wifinav_v2_routes import legal
     from wifinav_val_replan import sensitivity
-    field, uncertain, finder, rule, y, tol, base, adj, raw = shared
+    field, uncertain, finder, rule, y, tol, base, adj, raw, recovery = shared
     points = np.vstack((base,task["local"]))
     a, b = len(base),len(points)-1
     geo, prior = points[a:],points[entry["path"]]
@@ -37,6 +37,13 @@ def task_run(shared, entry, task):
     assert np.array_equal(prior, entry["route"]) and raw["spl_reference_m"]==entry["reference_m"]
     assert rule.is_stop(geo[-1],np.array(raw["verified_viewpoints_xyz"]))
     g, prev = measure(field,geo), measure(field,prior)
+    def longest(p,score):
+        if not recovery:
+            return score["longest"]
+        parts = cells(p,[(i,i+1) for i in range(len(p)-1)],field.tree,field.db)
+        return guarded_peak((pair for values in parts.values() for pair in values),recovery)
+
+    gp, op = longest(geo,g),longest(prior,prev)
     graph = adj.copy()+[[] for _ in geo]
     blocked = set(map(tuple,entry["blocked"]))
     more = sorted(set(key(*e) for e in entry["extra"])-blocked)
@@ -46,7 +53,7 @@ def task_run(shared, entry, task):
     for u,v in blocked:
         for i,j in ((u,v),(v,u)):
             graph[i] = [e for e in graph[i] if e[0]!=j]
-    extend(graph,points,field,more,blocked)
+    extend(graph,points,field,more,blocked,recovery)
     # Local native path and prior reference were already certified. All other
     # selected segments must also pass the bidirectional no-sliding check.
     certified = {key(i,i+1) for i in range(a,b)}
@@ -55,7 +62,7 @@ def task_run(shared, entry, task):
     physical_check(finder,prior.tolist(),y,tol)
     rejected = []
     while True:
-        (path,cost),lo,cap = solve(graph,a,b,min(g["longest"],prev["longest"]),points)
+        (path,cost),lo,cap = solve(graph,a,b,min(gp,op),points)
         bad = set()
         for u,v in zip(path,path[1:]):
             pair = key(u,v)
@@ -79,15 +86,16 @@ def task_run(shared, entry, task):
     route = points[path]
     physical_check(finder,route.tolist(),y,tol)
     now = measure(field,route)
-    assert abs(cost-now["length"])<1e-7 and now["longest"]<=cap+1e-9
-    assert (lo is None)==(now["longest"]<=LIMIT)
-    for baseline in (g,prev):
-        if baseline["longest"]<=LIMIT:
+    npk = longest(route,now)
+    assert abs(cost-now["length"])<1e-7 and npk<=cap+1e-9
+    assert (lo is None)==(npk<=LIMIT)
+    for baseline,peak in ((g,gp),(prev,op)):
+        if peak<=LIMIT:
             assert lo is None and cost<=baseline["length"]+1e-7
     gs = sensitivity(field,geo,uncertain)
     rs = sensitivity(field,route,uncertain)
     return dict(row=entry["row"],category=entry["category"],geo=g,old=prev,new=now,
-                path=path,route=route.tolist(),lo=lo,hi=cap,rejected=rejected,
+                peaks=[gp,op,npk],path=path,route=route.tolist(),lo=lo,hi=cap,rejected=rejected,
                 repeated=len(path)-len(set(path)),geo_bounds=gs,new_bounds=rs)
 
 
@@ -96,7 +104,7 @@ def run(job):
     from objectnav_floor_protocol import SingleFloor
     from solve_objectnav_rssi_graph import navigation_mesh_path
     from wifinav_v2_routes import Field
-    out, stem, label, sha, repair = job
+    out, stem, label, sha, repair, recovery = job
     folder = BASE/label
     scene,fid = stem.split(".")
     meta = load(checked(folder/"result.json",sha))
@@ -132,11 +140,11 @@ def run(job):
     assert finder.load_nav_mesh(str(navigation_mesh_path(geom)))
     rule = SingleFloor(finder,y,tol,.2,500)
     adj = [[] for _ in base]
-    extend(adj,base,field,edges,set())
+    extend(adj,base,field,edges,set(),recovery)
     rows = []
     for entry in ref["tasks"]:
         row = entry["row"]
-        result = task_run((field,uncertain,finder,rule,y,tol,base,adj,raw[row]),entry,old[str(row)])
+        result = task_run((field,uncertain,finder,rule,y,tol,base,adj,raw[row],recovery),entry,old[str(row)])
         if not repair:
             assert result["geo"]==entry["geo"] and result["old"]==entry["radio"]
         rows.append(result)
@@ -161,7 +169,7 @@ def summarize(rows):
     return out
 
 
-def main(out, repair, workers):
+def main(out, repair, workers, recovery):
     if not __debug__ or out.parent!=PARENT or workers<1:
         raise ValueError("Fresh output under the diagnostic directory required")
     src = load(checked(BASE/"manifest.json",PIN))
@@ -171,9 +179,9 @@ def main(out, repair, workers):
     jobs = []
     for f in floors:
         key = f["stem"]+".%02d"%(f["selected"]+1)
-        jobs.append((out,f["stem"],key,src["files"][key],(root,patch[key]) if patch else None))
+        jobs.append((out,f["stem"],key,src["files"][key],(root,patch[key]) if patch else None,recovery))
     out.mkdir()
-    save(out/"config.json",dict(commit=commit(),input=PIN,repair=repair,workers=workers,
+    save(out/"config.json",dict(commit=commit(),input=PIN,repair=repair,workers=workers,recovery=recovery,
          script=digest(Path(__file__)),solver=digest(Path(__file__).with_name("wifinav_continuous.py")),
          threshold=-75,cap_m=LIMIT,fallback_precision_m=PRECISION))
     with ProcessPoolExecutor(max_workers=workers) as pool:
@@ -181,6 +189,8 @@ def main(out, repair, workers):
     rows = [r for k,v in files.items() for r in load(checked(out/(k+".json"),v))["rows"]]
     assert len(files)==10 and len(rows)==184
     report = summarize(rows)
+    if recovery:
+        report["guarded_over"] = [sum(r["peaks"][j]>LIMIT for r in rows) for j in range(3)]
     if not repair:
         assert report["geo"]["over"]==46 and report["old"]["over"]==10
     save(out/"summary.json",report)
@@ -194,5 +204,6 @@ if __name__=="__main__":
     cli.add_argument("destination",type=Path)
     cli.add_argument("--repair",help="SHA256 of the converged sample manifest")
     cli.add_argument("--workers",type=int,default=6)
+    cli.add_argument("--recovery",type=float,choices=(0.,.05),default=0.)
     args = cli.parse_args()
-    main(args.destination.resolve(),args.repair,args.workers)
+    main(args.destination.resolve(),args.repair,args.workers,args.recovery)
