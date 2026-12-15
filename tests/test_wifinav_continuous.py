@@ -77,3 +77,10 @@ class ContinuousTests(unittest.TestCase):
             self.assertEqual(bool(search(g,2,0,2)),possible)
             self.assertEqual(guarded_peak(left+right,.05)<=2,possible)
         self.assertEqual(guarded_peak([(-80,2),(-70,.02)],.05),2)
+
+    def test_overlapping_graph_nodes_cannot_earn_recovery(self):
+        g = [[],[],[],[]]
+        connect(g,0,1,[(-80,1.5)],.05)
+        connect(g,1,2,[(-65,5.96e-8)],.05)
+        connect(g,2,3,[(-80,1.5)],.05)
+        self.assertIsNone(search(g,0,3,2))

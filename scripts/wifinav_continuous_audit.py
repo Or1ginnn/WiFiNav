@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from check_wifinav_cell_boundaries import cells
-from wifinav_continuous import guarded_peak, connect, solve, search, PRECISION, LIMIT
+from wifinav_continuous import TICKS_PER_M, guarded_peak, connect, solve, search, PRECISION, LIMIT
 from wifinav_radio_speed import BASE, PIN, ROOT, commit, digest, load, save
 from wifinav_v2_route5 import measure, key
 from wifinav_val_complete import checked
@@ -183,7 +183,7 @@ def main(out, repair, workers, recovery):
     out.mkdir()
     save(out/"config.json",dict(commit=commit(),input=PIN,repair=repair,workers=workers,recovery=recovery,
          script=digest(Path(__file__)),solver=digest(Path(__file__).with_name("wifinav_continuous.py")),
-         threshold=-75,cap_m=LIMIT,fallback_precision_m=PRECISION))
+         recovery_ticks_per_m=TICKS_PER_M,threshold=-75,cap_m=LIMIT,fallback_precision_m=PRECISION))
     with ProcessPoolExecutor(max_workers=workers) as pool:
         files = dict(pool.map(run,jobs))
     rows = [r for k,v in files.items() for r in load(checked(out/(k+".json"),v))["rows"]]

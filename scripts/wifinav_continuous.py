@@ -4,6 +4,7 @@ from heapq import heappop, heappush
 
 LIMIT = 2.
 PRECISION = .0001
+TICKS_PER_M = 10000
 
 
 def segment(parts):
@@ -50,13 +51,17 @@ def advance(state, runs, recovery, cap):
             since += d
             if since>cap:
                 return None
-            need = recovery
+            need = math.ceil(recovery*TICKS_PER_M)
         elif need:
-            if d+1e-12>=need:
+            # Never earn recovery from cycling between virtually identical
+            # nodes of overlapping graphs. Quantize only good-distance credit,
+            # conservatively per interval. Keep physical path and outage lengths.
+            credit = math.floor(d*TICKS_PER_M)
+            if credit>=need:
                 since, need = 0., 0.
             else:
                 since += d
-                need -= d
+                need -= credit
     return since, need
 
 
