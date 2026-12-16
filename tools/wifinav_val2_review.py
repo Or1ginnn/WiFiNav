@@ -152,7 +152,14 @@ def export(preview=False):
             i = r['row']
             a = raw[i]
             assert old['row']==i and r['reference_m']==a['spl_reference_m']
-            paths = [a['native'],old['route'],r['route']]
+            # Match the exact split points used by plan_one and its recovery
+            # counter. A coarser polyline has the same endpoints but may round
+            # recovery credit differently at interval boundaries.
+            geometry = coarse['tasks'][str(i)]['local']
+            assert np.array_equal(np.asarray(geometry)[[0,-1]],np.asarray(a['native'])[[0,-1]])
+            assert abs(math.fsum(map(math.dist,geometry,geometry[1:]))-
+                       math.fsum(map(math.dist,a['native'],a['native'][1:])))<1e-7
+            paths = [geometry,old['route'],r['route']]
             assert all(np.array_equal(np.asarray(p)[[0,-1]],np.asarray(paths[0])[[0,-1]]) for p in paths)
             routes = [path_review(p,field,indices,mask,r[name],peak)
                       for p,name,peak in zip(paths,['geo','old','new'],r['peaks'])]
