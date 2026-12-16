@@ -201,13 +201,13 @@ def export(preview=False,diagnostic=False):
                 edges = [(j,j+1) for j in range(len(simple)-1)]
                 cells = cpu_cells(simple,edges,field.tree,indices)
                 routes[2]['simplePeak'] = guarded_peak(
-                    ((field.db[idx],d) for e in edges for idx,d in cells[e] if d>0),.05)
+                    ((field.db[int(idx)],d) for e in edges for idx,d in cells[e] if d>0),.05)
             if routes[2]['low']<=2<routes[2]['high'] or r['new_bounds']['sensitive']:
                 from wifinav_chords import cpu_cells
                 p = np.asarray(r['route'])
                 edges = [(j,j+1) for j in range(len(p)-1)]
                 cells = cpu_cells(p,edges,field.tree,indices)
-                ids = sorted({idx for e in edges for idx,d in cells[e] if d>0 and mask[idx]})
+                ids = sorted({int(idx) for e in edges for idx,d in cells[e] if d>0 and mask[int(idx)]})
                 assert ids
                 routes[2]['evidence'] = [dict(idx=int(idx),xz=xyz[idx,[0,2]].tolist(),
                                               powers=powers[idx].tolist()) for idx in ids]
