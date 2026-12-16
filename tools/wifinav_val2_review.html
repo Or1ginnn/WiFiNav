@@ -36,13 +36,14 @@ footer{padding:18px 0 28px;color:var(--quiet);font-size:12px}#empty{padding:42px
 <nav><button data-page="review" class="selected">路线审阅</button><button data-page="overview">全量统计</button><button data-page="method">计算与验收</button></nav></div></header>
 <main class="wrap">
 <div id="metrics" class="metrics"></div>
+<div id="hold" class="note warn" style="margin:0 0 16px" hidden></div>
 <section class="layout" id="review"><aside class="box"><div class="filter">
 <div class="flex"><h3>任务清单 <small id="count"></small></h3><button id="clear">重置筛选</button></div>
 <input id="query" type="search" aria-label="检索任务" placeholder="搜编号、场景、目标或源行">
 <select id="group" aria-label="路线类型"></select>
 <div class="split"><select id="place" aria-label="楼层"></select><select id="object" aria-label="目标"></select></div>
 <select id="sort" aria-label="排序"><option value="id">按原任务编号</option><option value="gain">连续弱区减少最多</option><option value="detour">额外路程最长</option><option value="peak">连续弱区最长</option></select>
-<small>右侧数值为新路线的最长连续严重弱区</small></div><div id="list"></div></aside>
+<small>右侧为新路线最长连续严重弱区。△ 表示需复查。</small></div><div id="list"></div></aside>
 <article id="detail" class="box"><div class="detailHead flex"><div><h2 id="heading"></h2><div class="sub" id="meta"></div></div>
 <div class="controls"><button id="flag">☆ 标记复查</button><button id="prev">← 上一条</button><button id="next">下一条 →</button></div></div>
 <div class="layers" id="layers">
@@ -78,7 +79,8 @@ const now=t=>t.routes[2],geo=t=>t.routes[0],old=t=>t.routes[1],pass=r=>r.peak<=2
 const saved=t=>!pass(geo(t))&&pass(now(t)), over=t=>!pass(now(t)),affected=t=>now(t).low<=2&&now(t).high>2;
 const count=(f,a=tasks)=>a.filter(f).length, sum=(a,f)=>a.reduce((v,t)=>v+f(t),0),mean=(a,f)=>sum(a,f)/a.length;
 const keys=Object.keys(floors).sort(),scenes=new Set(keys.map(k=>k.split('.')[0])),n=tasks.length,total=sum(Object.values(floors),f=>f.count),unc=sum(Object.values(floors),f=>f.uncertain.length);
-const byId=new Map(tasks.map(t=>[t.id,t])),key='wifinav-review-'+(data.meta.routes||'preview');
+const byId=new Map(tasks.map(t=>[t.id,t])),key='wifinav-review-'+(data.meta.routes||data.meta.haltedFiles||'preview');
+const relies=t=>pass(now(t))&&now(t).simplePeak>2;
 let flags=new Set();
 try{flags=new Set(JSON.parse(localStorage.getItem(key)||'[]').filter(i=>byId.has(i)))}catch{}
 const filters={
@@ -86,7 +88,7 @@ const filters={
  over:['新线仍超限',over],before:['旧线超限 → 新线达标',t=>!pass(old(t))&&pass(now(t))],
  detour:['比几何路线多走至少 1 m',t=>delta(t)>=1],same:['与几何路线等长（差 < 1 cm）',t=>Math.abs(delta(t))<.01],
  retry:['经过重复节点',t=>t.repeat>0],unc:['新线经过不确定点',t=>now(t).uncertain>0],
- flip:['不确定点可能改变判定',affected],flag:['已标记复查',t=>flags.has(t.id)]
+ flip:['不确定点可能改变判定',affected],loop:['去掉折返后超限',relies],flag:['已标记复查',t=>flags.has(t.id)]
 };
 const options=a=>a.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
 $('place').innerHTML=options([['','全部楼层'],...keys.map(k=>[k,k.replace('.',' / ')])]);
@@ -99,8 +101,8 @@ function groups(){
 groups();
 const cards=[
  ['all','验证任务',int(n),'条',scenes.size+' 个场景 · '+keys.length+' 个楼层',''],
- ['ok','新路线达标',int(n-count(over)),'条',fmt(100*(1-count(over)/n),1)+'% · 连续严重弱区 ≤ 2 m','ok'],
- ['saved','换路后达标',count(saved),'条','几何路线原本超限 '+count(t=>!pass(geo(t)))+' 条','blue'],
+ ['ok','新路线按当前值达标',int(n-count(over)),'条',fmt(100*(1-count(over)/n),1)+'% · 连续严重弱区 ≤ 2 m','ok'],
+ ['saved',data.diagnostic?'换路后达标（暂计）':'换路后达标',count(saved),'条','几何路线原本超限 '+count(t=>!pass(geo(t)))+' 条','blue'],
  ['over','换路后仍超限',count(over),'条','固定参考停点 · 点击逐条查看','bad']
 ];
 $('metrics').innerHTML=cards.map(([id,l,v,u,n,c])=>`<button class="metric" data-group="${id}"><span>${l}</span><strong class="${c}">${v}<small>${u}</small></strong><small>${n}</small></button>`).join('');
@@ -115,6 +117,12 @@ function limit(group='all',place='',category=''){
  $('query').value='';$('object').value=category;$('place').value=place;$('group').value=group;$('sort').value='id';tab('review');filter();window.scrollTo(0,0)
 }
 $('metrics').onclick=e=>{const el=e.target.closest('button');if(el)limit(el.dataset.group)};
+if(data.diagnostic){
+ $('hold').hidden=false;
+ $('hold').innerHTML='<b>验收暂停</b>　路线已全部算完。上方按当前信号值统计。两条信号待核路线也包含在折返组内。　<button id="seeFlip">查看 '+count(affected)+' 条信号待核路线</button> <button id="seeLoop">查看 '+count(relies)+' 条去掉折返后超限的路线</button> <button id="seeTail">查看最后一层</button>';
+ $('seeTail').onclick=()=>limit('all',tasks.at(-1).stem);
+ $('seeFlip').onclick=()=>limit('flip');$('seeLoop').onclick=()=>limit('loop');
+}
 $('clear').onclick=()=>limit();
 function setFlag(){
  const on=flags.has(task.id);
@@ -134,7 +142,7 @@ function filter(){
  if(cmp)active.sort((a,b)=>cmp(b)-cmp(a)||a.id-b.id);
  document.querySelectorAll('.metric').forEach(el=>el.classList.toggle('selected',el.dataset.group===k));
  $('count').textContent=active.length+' / '+n;
- $('list').innerHTML=active.map(t=>`<button class="item" id="t${t.id}" data-i="${t.id}"><div class="flex"><b><span class="id">${pad(t.id)}</span>找${names[t.category]}<i>${flags.has(t.id)?' ★':''}</i></b><span class="peak ${over(t)?'bad':'ok'}">${fmt(now(t).peak)} m</span></div><small>${t.stem.replace('.',' / ')} · 源行 ${t.row}</small></button>`).join('');
+ $('list').innerHTML=active.map(t=>`<button class="item" id="t${t.id}" data-i="${t.id}"><div class="flex"><b><span class="id">${pad(t.id)}</span>找${names[t.category]}<i>${flags.has(t.id)?' ★':''}</i></b><span class="peak ${over(t)?'bad':'ok'}">${affected(t)||relies(t)?'△ ':''}${fmt(now(t).peak)} m</span></div><small>${t.stem.replace('.',' / ')} · 源行 ${t.row}</small></button>`).join('');
  $('list').scrollTop=$('list').scrollLeft=0;
  $('empty').hidden=!!active.length;$('detail').hidden=!active.length;$('csv').disabled=!active.length;
  if(active.length)show(active[0]);else{ticket++;task=null;view=null}
@@ -151,14 +159,28 @@ document.addEventListener('keydown',e=>{
  if($('review').hidden||!task||/SELECT|INPUT|TEXTAREA/.test(e.target.tagName))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
 });
+function loopSpot(t){
+ // Display only. Diagnosis uses unrounded node IDs in the Python export.
+ if(!t.repeat)return null;
+ const r=now(t),seen=new Map();
+ for(const [j,p] of r.points.entries()){
+   const key=p.join(','),i=seen.get(key);
+   if(i!==undefined&&r.distance[j]-r.distance[i]>.00001)return {p,i,j};
+   seen.set(key,j)
+ }
+ return null
+}
 function verdict(t){
  const r=now(t),d=delta(t),travel=Math.abs(d)<.01?'路程相差不足 1 cm':(d>0?'多走 ':'少走 ')+fmt(Math.abs(d))+' m';
  let text=`与几何路线相比，${travel}，最长连续严重弱区从 <b>${fmt(geo(t).peak,3)} m</b> 变为 <b>${fmt(r.peak,3)} m</b>。`;
  if(over(t))text+='在当前路网和固定停点下，搜索未找到符合 2 m 要求的路线。';
- else if(saved(t))text+='这次改道让路线达标。';
+ else if(saved(t))text+=relies(t)?'按当前信号值计入达标，但结果依赖折返。':'这次改道让路线达标。';
  else if(pass(geo(t)))text+='几何路线本身已达标。';
- if(t.repeat)text+=` 新线有 ${t.repeat} 次重复经过节点，建议放大检查折返。`;
- if(r.uncertain>0)text+=` 经过不确定点的路程为 ${fmt(r.uncertain,4)} m，按两种极端情况复算，${affected(t)?'达标判断可能改变':'达标判断保持不变'}。`;
+ if(t.repeat)text+=` 新线有 ${t.repeat} 次重复经过节点。去掉回到同一节点的绕行，最长连续严重弱区为 <b>${fmt(r.simplePeak,3)} m</b>，${r.simplePeak>2?'超限':'达标'}。这项检查没有重新选路。`;
+ const loop=loopSpot(t);
+ if(loop)text+=` <button data-focus="loop">看第一次折返</button>　从距起点 ${fmt(r.distance[loop.i],3)} m 处出发，行走 ${fmt(100*(r.distance[loop.j]-r.distance[loop.i]),2)} cm 回到同一点。`;
+ if(r.uncertain>0)text+=` 经过不确定点的路程为 ${fmt(r.uncertain*100,2)} cm，将这些点分别按正常和严重弱信号计，最长连续严重弱区为 ${fmt(r.low,3)} m 和 ${fmt(r.high,3)} m，${affected(t)?'达标判断可能改变':'达标判断保持不变'}。`;
+ for(const [i,e] of (r.evidence||[]).entries())text+=`<br><button data-focus="${i}">放大查看采样点 ${e.idx}</button>　两组仿真 ${fmt(e.powers[0])} / ${fmt(e.powers[1])} dBm，合并结果 ${fmt(e.powers[2])} dBm。`;
  return text;
 }
 function bytes(b){
@@ -179,10 +201,10 @@ async function show(t){
  $('prev').disabled=t===active[0];$('next').disabled=t===active.at(-1);
  document.querySelector('.item.active')?.classList.remove('active');$('t'+t.id)?.classList.add('active');
  setFlag();
- $('heading').innerHTML=`${pad(t.id)}　寻找${names[t.category]} <span class="tag ${over(t)?'bad':''}">${over(t)?'连续弱区超限':'路线达标'}</span>`;
+ $('heading').innerHTML=`${pad(t.id)}　寻找${names[t.category]} <span class="tag ${over(t)||affected(t)||relies(t)?'bad':''}">${affected(t)?'信号待核':over(t)?'连续弱区超限':relies(t)?'依赖折返':'路线达标'}</span>`;
  $('meta').textContent=`${t.stem.replace('.',' / ')}　·　源行 ${t.row}　·　楼层高度 ${fmt(f.y)} m　·　−67 dBm 覆盖 ${fmt(100*f.coverage,1)}%　·　参考停点 ${fmt(now(t).stop,1)} dBm`;
  $('compare').innerHTML=t.routes.map((r,j)=>`<tr class="${j===2?'focus':''}"><td><i class="line ${lineType[j]}"></i>${labels[j]}</td>${[r.length,r.weak,r.severe,r.peak].map(x=>'<td title="'+x+'">'+fmt(x,3)+'</td>').join('')}<td class="${pass(r)?'ok':'bad'}">${pass(r)?'达标':'超限'}</td></tr>`).join('');
- $('note').classList.toggle('warn',over(t)||affected(t));$('note').innerHTML=verdict(t);
+ $('note').classList.toggle('warn',over(t)||affected(t)||relies(t));$('note').innerHTML=verdict(t);
  $('meta').title='AP 地面投影 (x, z) = ('+fmt(f.ap[0],3)+', '+fmt(f.ap[2],3)+') m · 同层 '+int(f.count)+' 个采样点 · 不确定 '+f.uncertain.length+' 个';
  $('map').width=1;$('hint').textContent='正在读取楼层…';
  setProfile();
@@ -226,6 +248,15 @@ function fit(tight){
  const l=Math.min(...xs)-margin,r=Math.max(...xs)+margin,top=Math.min(...zs)-margin,b=Math.max(...zs)+margin;
  view={x:(l+r)/2,z:(top+b)/2,dx:r-l,dz:b-top,zoom:1};draw()
 }
+$('note').onclick=e=>{
+ const i=e.target.dataset.focus;
+ if(i===undefined||!view)return;
+ const loop=i==='loop'?loopSpot(task):null;
+ const [x,z]=loop?loop.p:now(task).evidence[i].xz;
+ const size=loop?Math.max(.15,1.35*(now(task).distance[loop.j]-now(task).distance[loop.i])):.28;
+ view={x,z,dx:size,dz:size,zoom:1,loop};
+ $('new').checked=true;draw();$('map').scrollIntoView({block:'center'})
+};
 function draw(){
  if(!view||!$('map').clientWidth||cache?.f!==floor)return;
  const {g,w,h}=setup('map'),tex=floor.texture;
@@ -252,6 +283,10 @@ function draw(){
  if($('new').checked)path(now(task),'#6de2ff',[],5);
  if($('old').checked)path(old(task),'#ff965e',[9,8],3.2);
  if($('geo').checked)path(geo(task),'#ffe47a',[4,7],2.8);
+ if(view.loop&&$('new').checked){
+   const {i,j}=view.loop;
+   path({points:now(task).points.slice(i,j+1)},'#f955b2',[],5)
+ }
  if($('markPeak').checked&&route.peak>0){
    const [lo,hi]=route.span;
    path({points:[pointAt(lo),...route.points.filter((_,i)=>route.distance[i]>lo&&route.distance[i]<hi),pointAt(hi)]},'#ff603f',[],4.2)
@@ -267,6 +302,10 @@ function draw(){
  dot([floor.ap[0],floor.ap[2]],'#e84b3b','AP',-10);
  dot(now(task).points[0],'#007b55','起点',16);
  dot(now(task).points.at(-1),'#ffcc54','参考停点',-9);
+ for(const e of now(task).evidence||[]){
+   const [x,y]=pt(e.xz),s=Math.max(8,step/2);
+   g.lineWidth=3;g.strokeStyle='#d30e88';g.strokeRect(x-s,y-s,2*s,2*s);
+ }
  if(cursor)dot(cursor,'#382557','',0);
  const m=[.01,.02,.05,.1,.2,.5,1,2,5,10].filter(m=>m*k<90).at(-1)||.01;
  g.fillStyle='#ffffffdf';g.fillRect(10,h-42,m*k+18,34);g.fillStyle='#183e39';g.fillRect(19,h-17,m*k,2.5);
@@ -383,6 +422,7 @@ $('overview').onclick=e=>{
 };
 $('method').innerHTML=`<h2>${data.preview?'开发预览 · 不作为全量验收结论':'验证集复核 · WiFiNav v2'}</h2>
 <p>${int(n)} 条 HM3D ObjectNav 验证任务，${scenes.size} 个场景，共 ${keys.length} 个单层布局。编号沿用上一版审阅顺序，源行为该场景原始任务记录。每层共用一个冻结的 AP。报告只用于验收，不能把 AP、目标视点或全图提供给机器人。</p>
+${data.diagnostic?'<div class="note warn">该批次尚未通过自动验收。程序核对了 75 份楼层完成记录，未生成正式路线清单。原始连续长度检查和加入 5 cm 恢复要求的复算都发现 0989、0991 两条路线可能受影响。信号待核和折返两组有重叠，不能直接相加。</div>':''}
 <h3>01　怎样读地图</h3>
 <p>绿色是起点，红色是 AP，黄色是本次用于公平对照的参考停点。机器人搜索的是目标类别，可以有多个合法停车位置。这里的路线只通向一个固定停点。切换图层不会改变 AP 或重算任务。用“看路线”放大后，AP 可能在画面外，点击“全楼层”可恢复。</p>
 <p>地图纹理来自场景俯视图，彩色方格覆盖同层可通行采样点。空白区域代表没有采样的区域，不代表信号为零。热力图在 −95 到 −45 dBm 之间着色，超出范围用两端颜色。按“信号分区”看低于 −75、−75 至 −67、达到 −67 dBm 的区域。地图与曲线显示值约到 0.01 dB，阈值附近保持分区不变，统计使用未舍入数据。</p>
@@ -393,15 +433,16 @@ $('method').innerHTML=`<h2>${data.preview?'开发预览 · 不作为全量验收
 <p>几何路线只看距离，旧线沿用上一版 5 cm 导航图得到的路径。新版蓝线使用 2 cm 导航图及补充连边，在固定起终点之间，先找出每段连续严重弱信号都不超过 2 m 的走法，再从中选路程最短的。如果找不到，就先尽量缩短最长连续严重弱区，再比较路长。搜索精度为 0.0001 m。结论限于当前候选路网，不能代表所有连续空间和所有可选停点。</p>
 <p>信号低于 −75 dBm 开始计入严重弱区。短暂回升后，连续恢复至少 5 cm 才重新计数。如果不足 5 cm 就再次变弱，中间的短间隙也计入连续长度。恢复距离按每小段向下取整至 0.1 mm，连续长度使用物理路程。累计严重弱区只加低于阈值的路段，可能比含短间隙的连续长度小。参考路线允许经过同一节点，名单可单独筛选。</p>
 <h3>04　复核与留痕</h3>
-<p>报告读取路线清单、楼层地图及原始任务，核对源行与起终点，对三条路线独立复算累计路程、连续弱区和阈值判断。SPL 仍沿用原任务定义。星号标记只保存在本机当前浏览器，可导出复查清单。CSV 的距离单位为米。</p>
-${Object.entries(data.meta).map(([k,v])=>'<p><b>'+({signal:'信号清单',method:'路线配置',order:'原始编号文件',commit:'路线代码提交',grid:'采样网格',routes:'路线清单',exporter:'导出脚本'}[k]||k)+'</b>　<code>'+v+'</code></p>').join('')}`;
+<p>新线有 ${count(t=>t.repeat>0)} 条重复经过节点。依次遍历路径，每次回到同一节点就删去中间的回路，沿剩余原路段复算，有 ${count(relies)} 条从达标变为超限。这是检查结果对折返是否敏感，不能据此推断是否存在另一条合规路线。地图上洋红色方框标出需核实信号的采样点。</p>
+<p>报告读取各楼层结果、楼层地图及原始任务，核对源行与起终点，对三条路线独立复算累计路程、连续弱区和阈值判断。SPL 仍沿用原任务定义。星号标记只保存在本机当前浏览器，可导出复查清单。CSV 的距离单位为米。</p>
+${Object.entries(data.meta).map(([k,v])=>'<p><b>'+({signal:'信号清单',method:'路线配置',order:'原始编号文件',commit:'路线代码提交',grid:'采样网格',routes:'路线清单',exporter:'导出脚本',haltedFiles:'暂停批次楼层摘要',haltedSummary:'暂停批次统计摘要'}[k]||k)+'</b>　<code>'+v+'</code></p>').join('')}`;
 function download(name,text,type){
  const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
 $('saveFlags').onclick=()=>download('WiFiNav-review.json',JSON.stringify({meta:data.meta,tasks:tasks.filter(t=>flags.has(t.id)).map(t=>({id:t.id,stem:t.stem,row:t.row,category:t.category}))},null,2),'application/json');
 $('csv').onclick=()=>{
- const cols=['编号','楼层','源行','目标','路线','路长m','累计弱区m','累计严重弱区m','最长连续严重弱区m','停点dBm','2m达标','不确定点路程m','标记'];
- const lines=active.flatMap(t=>t.routes.map((r,i)=>[t.id,t.stem,t.row,names[t.category],labels[i],r.length,r.weak,r.severe,r.peak,r.stop,+pass(r),r.uncertain,+flags.has(t.id)].join(',')));
+ const cols=['编号','楼层','源行','目标','路线','路长m','累计弱区m','累计严重弱区m','最长连续严重弱区m','停点dBm','按当前值2m达标','不确定点路程m','标记','信号待核','去回路后最长段m','全批验收暂停'];
+ const lines=active.flatMap(t=>t.routes.map((r,i)=>[t.id,t.stem,t.row,names[t.category],labels[i],r.length,r.weak,r.severe,r.peak,r.stop,+pass(r),r.uncertain,+flags.has(t.id),+(r.low<=2&&r.high>2),r.simplePeak??'',+data.diagnostic].join(',')));
  download('WiFiNav-val-'+active.length+'.csv','\ufeff'+[cols.join(','),...lines].join('\r\n'),'text/csv;charset=utf-8')
 };
 filter();

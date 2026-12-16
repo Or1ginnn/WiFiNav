@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-17 验证集验收暂停
+
+`runtime/diagnostics/wifinav_grid2_20261215/run05.log` 记录末层写出和审计退出。`run01/status.json` 为 `val/halted`，`run01/val/navigation_cuda01/` 内有 75 层完成记录与 summary，无正式路线 manifest。Train 未启动，勿按旧队列状态重复拉起。本机以只读方式导出诊断数据，在 Mac 渲染 HTML。见[验收记录](experiments/wifinav_val2_review_2026-12-17.md)。
+
 ## 2026-12-16 路线并行补算
 
 辅助会话 `wifinav-grid2-05-parallel` 23:29 启动，已交付队尾 36 层后退出。`run05_parallel.log` 仅记录这一次调度，`run05.log`、`run01/status.json` 与 `navigation_cuda01/` 仍为主验收依据。不要重复启动辅助会话。
