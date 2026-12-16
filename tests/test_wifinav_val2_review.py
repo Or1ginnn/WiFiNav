@@ -13,6 +13,28 @@ import wifinav_val2_review as report
 
 
 class Val2ReviewTest(unittest.TestCase):
+    def test_loop_diagnostic_preserves_only_existing_edges(self):
+        nodes = [0,1,2,3,2,1,4,5,4,6]
+        points = [[x,0,0] for x in nodes]
+        self.assertEqual(report.erase_loops(nodes,points),[points[i] for i in (0,1,6,9)])
+        points[5][0] = 30
+        with self.assertRaises(AssertionError):
+            report.erase_loops(nodes,points)
+
+    def test_diagnostic_is_distinct_from_acceptance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'index.html'
+            raw=dict(preview=False,diagnostic=True,tasks=[{}]*1000,meta={'routes':'release'})
+            with self.assertRaises(ValueError):
+                report.render(json.dumps(raw),path)
+            raw['meta']=dict(haltedFiles=report.HALTED_FILES,haltedSummary=report.HALTED_SUMMARY)
+            raw['diagnostic']=False
+            with self.assertRaises(ValueError):
+                report.render(json.dumps(raw),path)
+            raw['diagnostic']=True
+            report.render(json.dumps(raw),path)
+            self.assertTrue(path.exists())
+
     def test_longest_location_bridges_only_short_good_gaps(self):
         v=[(-60.,1.),(-80.,1.2),(-65.,.04),(-81.,.9),(-60.,.06),(-90.,1.7),(-65.,.03)]
         np.testing.assert_allclose(report.peak_location(v),[1.,3.14])

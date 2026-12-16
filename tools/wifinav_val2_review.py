@@ -2,10 +2,30 @@
 import argparse
 import base64
 import gzip
+import hashlib
 import json
 import math
 from pathlib import Path
 import sys
+
+
+HALTED_SUMMARY = '2bcf656a579163143eb27eae2eecaa687b345203a92b73b76c8d6dc80ac54a8d'
+HALTED_FILES = 'e9a53092f6a96c94d7bd108b611aca025f67a6585aa1508e0eeead3ac1b233cb'
+
+
+def erase_loops(nodes,points):
+    """Diagnostic only. Keep existing edges, erase cycles back to a visited node."""
+    assert len(nodes)==len(points)
+    keep, seen = [], {}
+    for i,u in enumerate(nodes):
+        if u in seen:
+            assert points[keep[seen[u]]]==points[i]
+            while len(keep)>seen[u]+1:
+                del seen[nodes[keep.pop()]]
+        else:
+            seen[u]=len(keep)
+            keep.append(i)
+    return [points[i] for i in keep]
 
 
 def encode(blob):
@@ -97,7 +117,7 @@ def path_review(points, field, indices, uncertain, metrics, peak):
                 stop=float(field.values(p[-1:])[0][0]))
 
 
-def export(preview=False):
+def export(preview=False,diagnostic=False):
     import numpy as np
     from wifinav_val_parallel import OUT, DEST, METHOD, RADIO, ROOT, RUN, checked, load, digest
     from wifinav_val_complete import BASE, SETTINGS
@@ -115,8 +135,18 @@ def export(preview=False):
     metadata = dict(signal=RADIO,method=METHOD,order=order_sha,commit=method['commit'],
                     grid=signal['grid'],exporter=digest(Path(__file__)))
     summary = {}
-    if not preview:
+    assert not (preview and diagnostic)
+    if diagnostic:
+        # Inspect the immutable run05 halt without creating a release manifest.
+        summary = load(checked(DEST/'summary.json',HALTED_SUMMARY))
+        files = {p.stem:load(p)['sha'] for p in DEST.glob('*.done')}
+        assert set(files)==set(grid['floors'])==set(signal['files'])
+        assert hashlib.sha256(json.dumps(files,sort_keys=True).encode()).hexdigest()==HALTED_FILES
+        assert summary['tasks']==1000 and summary['sensitive']==2
+        metadata.update(haltedFiles=HALTED_FILES,haltedSummary=HALTED_SUMMARY)
+    elif not preview:
         manifest = load(DEST/'manifest.json')
+        files = manifest['files']
         metadata['routes'] = digest(DEST/'manifest.json')
         assert manifest['split']=='val' and manifest['tasks']==1000 and manifest['context']==ctx
         assert set(manifest['files'])==set(grid['floors'])==set(signal['files'])
@@ -129,7 +159,7 @@ def export(preview=False):
             continue
         sha = load(DEST/(k+'.done'))['sha']
         if not preview:
-            assert manifest['files'][k]==sha
+            assert files[k]==sha
         doc = load(checked(DEST/(k+'.json'),sha))
         checked(DEST/(k+'.npz'),doc['graph'])
         assert doc['context']==ctx and doc['ap']==rec['ap']==signal['files'][k]['ap']
@@ -144,6 +174,7 @@ def export(preview=False):
         field = Field(path,dict(sha256=signal['files'][k]['sha']))
         with np.load(path) as z:
             xyz, mask = z['xyz'],z['uncertain']
+            powers = dict(zip(z['hard'],z['powers']))
         assert len(xyz)==rec['n'] and np.array_equal(xyz,np.load(checked(OUT/'grids'/(k+'.npy'),rec['grid'])))
         indices = np.arange(len(xyz))
         floors[k] = dict(ap=rec['ap'], y=rec['y'], texture=texture,
@@ -163,7 +194,25 @@ def export(preview=False):
             assert all(np.array_equal(np.asarray(p)[[0,-1]],np.asarray(paths[0])[[0,-1]]) for p in paths)
             routes = [path_review(p,field,indices,mask,r[name],peak)
                       for p,name,peak in zip(paths,['geo','old','new'],r['peaks'])]
+            if r['repeated']:
+                from wifinav_chords import cpu_cells
+                from wifinav_continuous import guarded_peak
+                simple = np.asarray(erase_loops(r['path'],r['route']))
+                edges = [(j,j+1) for j in range(len(simple)-1)]
+                cells = cpu_cells(simple,edges,field.tree,indices)
+                routes[2]['simplePeak'] = guarded_peak(
+                    ((field.db[idx],d) for e in edges for idx,d in cells[e] if d>0),.05)
+            if routes[2]['low']<=2<routes[2]['high'] or r['new_bounds']['sensitive']:
+                from wifinav_chords import cpu_cells
+                p = np.asarray(r['route'])
+                edges = [(j,j+1) for j in range(len(p)-1)]
+                cells = cpu_cells(p,edges,field.tree,indices)
+                ids = sorted({idx for e in edges for idx,d in cells[e] if d>0 and mask[idx]})
+                assert ids
+                routes[2]['evidence'] = [dict(idx=int(idx),xz=xyz[idx,[0,2]].tolist(),
+                                              powers=powers[idx].tolist()) for idx in ids]
             rows[k,i] = dict(stem=k,row=i,category=r['category'],routes=routes,
+                             rawSensitive=r['new_bounds']['sensitive'],
                              repeat=r['repeated'],spl=r['reference_m'],views=len(a['verified_viewpoints_xyz']),
                              episode=str(a['source_episode_id']),limit=r['hi'])
         print(k,len(rows),file=sys.stderr,flush=True)
@@ -181,12 +230,17 @@ def export(preview=False):
         assert sum(f['count'] for f in floors.values())==summary['signal']['n']==7405555
         assert sum(len(f['uncertain']) for f in floors.values())==summary['signal']['uncertain']
         assert [sum(t['routes'][i]['peak']>2 for t in tasks) for i in range(3)]==summary['guarded_over']
-    return dict(preview=preview,tasks=tasks,floors=floors,summary=summary,meta=metadata)
+        assert sum(t['rawSensitive'] for t in tasks)==summary['sensitive']
+    return dict(preview=preview,diagnostic=diagnostic,tasks=tasks,floors=floors,summary=summary,meta=metadata)
 
 
 def render(raw,target):
     data = json.loads(raw)
-    if not data['preview'] and (len(data['tasks'])!=1000 or not data['meta'].get('routes')):
+    if data.get('diagnostic'):
+        if (data['preview'] or len(data['tasks'])!=1000 or data['meta'].get('routes') or
+                data['meta'].get('haltedFiles')!=HALTED_FILES or data['meta'].get('haltedSummary')!=HALTED_SUMMARY):
+            raise ValueError('Invalid halted review')
+    elif not data['preview'] and (len(data['tasks'])!=1000 or not data['meta'].get('routes')):
         raise ValueError('Incomplete audit')
     page = Path(__file__).with_suffix('.html').read_text(encoding='utf8')
     assert page.count('__DATA__')==1
@@ -197,7 +251,7 @@ def render(raw,target):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('command',choices=['preview','export','render'])
+    parser.add_argument('command',choices=['preview','export','diagnostic','render'])
     parser.add_argument('target',type=Path,nargs='?')
     args = parser.parse_args()
     if not __debug__:
@@ -205,4 +259,4 @@ if __name__=='__main__':
     if args.command=='render':
         render(sys.stdin.buffer.read().decode('utf8'),args.target)
     else:
-        json.dump(export(args.command=='preview'),sys.stdout,allow_nan=False,separators=(',',':'))
+        json.dump(export(args.command=='preview',args.command=='diagnostic'),sys.stdout,allow_nan=False,separators=(',',':'))
