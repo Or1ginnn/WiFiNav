@@ -2,6 +2,12 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-16 验证集显存不足后续算
+
+服务器 `runtime/diagnostics/wifinav_grid2_20261215/` 下 `run01/val/attempt_20261215_151133/GPU-213*.log` 记录 Dr.Jit `CUDA_ERROR_OUT_OF_MEMORY`，`run01/failure_through_134379.log` 记录控制器收到退出码 −6。GPU 0 随后保存了该块，NPZ SHA-256 为 `401ec5beb137d8325c89c2b1febe5f18e4496e58d9763d951735c2164239d8cf`。显存不足的具体诱因尚未查明。
+
+确认项目进程已退出、GPU 0/1/2 空闲后，以原 `start04.sh` 和项目锁恢复，tmux 会话 `wifinav-grid2-04b`，`run04b.log` 记录复验 3,962 个旧块通过。11:34:11 进入 `run01/val/attempt_20261216_113411/`。沿用[原配置与清单](experiments/wifinav_through_2026-12-15.md)，无模型，未改动共享环境。检查进度时使用新 attempt 路径。 已核实 GPU 2 成功保存 [67584,68608) 并继续领取新块。
+
 ## 2026-12-15 极小穿透分量修复后续算
 
 14:21 原 03b 停止。15:11 服务器 `runtime/diagnostics/wifinav_grid2_20261215/start04.sh` 在会话 `wifinav-grid2-04` 恢复 GPU 0/1/2，保留 run01 数据。以 `run04.log` 和 `run01/val/attempt_20261215_151133/` 为准。勿再用 start01 至 start03 续算。共享环境未改。[证据及检查命令](experiments/wifinav_through_2026-12-15.md)。
