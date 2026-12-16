@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-16 路线并行补算
+
+辅助会话 `wifinav-grid2-05-parallel` 23:29 启动，已交付队尾 36 层后退出。`run05_parallel.log` 仅记录这一次调度，`run05.log`、`run01/status.json` 与 `navigation_cuda01/` 仍为主验收依据。不要重复启动辅助会话。
+
 ## 2026-12-16 验证集路线计算切换
 
 `~/WiFiNav/runtime/diagnostics/wifinav_grid2_20261215/` 下，原 `run04b.log` 已退出，参见 `run01/failure_through_452415.log`。23:21 启动 `start05.sh`，tmux `wifinav-grid2-05`，日志 `run05.log`。先看 `run01/status.json`、活进程及 `run01/val/navigation_cuda01/*.done`，避免重复启动。继续用 Habitat 0.3.0、原有 nvcc、三张 4090 和项目锁。显卡批量求交后由 CPU 搜索，显卡瞬时空闲不代表已结束。编译产物与探针记录位于 `routegpu01/`。[对照及哈希](experiments/wifinav_routes_cuda_2026-12-16.md)
