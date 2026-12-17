@@ -67,3 +67,29 @@ class GuardTest(unittest.TestCase):
             with patch.object(prod.nav,'verify_row'):
                 with self.assertRaisesRegex(ValueError,'spatial recovery'):
                     prod.audit_saved_rows(field,file,{1:{}},[row])
+
+    def test_old_or_inconsistent_certificates_cannot_bypass_replay(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import wifinav_grid2_pipeline as cpu
+        import wifinav_route_cuda as gpu
+        for engine,folder in [(cpu,'navigation'),(gpu,gpu.FOLDER)]:
+            with TemporaryDirectory() as tmp, patch.object(engine,'RUN',Path(tmp)), patch.object(engine,'state') as state:
+                root=Path(tmp)/'val'/folder
+                root.mkdir(parents=True)
+                for name in ('grid','manifest'):
+                    cpu.write(root.parent/(name+'.json'),{})
+                ctx=dict(protocol='x',radio=cpu.digest(root.parent/'manifest.json'),grid=cpu.digest(root.parent/'grid.json'))
+                for expected,extra in [(False,{}),(False,dict(spatial_pins=cpu.spatial_pins(),spatial_over=2)),
+                                       (True,dict(spatial_pins=cpu.spatial_pins(),spatial_over=1))]:
+                    cpu.write(root/'summary.json',dict(tasks=1000,sensitive=0,guarded_over=[2,2,1],**extra))
+                    cpu.write(root/'manifest.json',dict(context=ctx,summary=cpu.digest(root/'summary.json'),
+                              files={str(i):'hash' for i in range(75)},tasks=1000,split='val'))
+                    sha=cpu.digest(root/'manifest.json')
+                    if expected:
+                        engine.release('val','x',sha)
+                        state.assert_called_once()
+                    else:
+                        with self.assertRaisesRegex(ValueError,'incomplete approval'):
+                            engine.release('val','x',sha)
+                        state.assert_not_called()

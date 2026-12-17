@@ -129,6 +129,8 @@ def release(split,protocol,sha):
     checked(root.parent/'grid.json',ctx['grid'])
     report = load(checked(root/'summary.json',doc['summary']))
     require(doc['split']==split and ctx['protocol']==protocol and report['sensitive']==0 and
+            report.get('spatial_pins')==prod.spatial_pins() and
+            report.get('spatial_over')==report['guarded_over'][2] and
             doc['tasks']==report['tasks']==radio.EXPECTED[split][2] and
             len(doc['files'])==radio.EXPECTED[split][1],'incomplete approval')
     state(split,'certified',navigation=sha)

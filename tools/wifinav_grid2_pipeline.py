@@ -155,6 +155,7 @@ def review(split, floors, reports):
     require(all(t.get('spatial',{}).get('verdict') in ('pass','fail') for t in records),
             'missing spatial recovery audit')
     report = summarize(records)
+    report['spatial_pins']=spatial_pins()
     report['spatial_over']=sum(t['spatial']['verdict']=='fail' for t in records)
     report.update(tasks=total,partitions=dict(partitions),excluded=exclusions,
                   guarded_over=[sum(t['peaks'][i]>nav.LIMIT for t in records) for i in range(3)])
@@ -212,6 +213,8 @@ def release(split,protocol,sha):
     checked(root.parent/'grid.json',ctx['grid'])
     report = load(checked(root/'summary.json',doc['summary']))
     require(doc['split']==split and ctx['protocol']==protocol and report['sensitive']==0 and
+            report.get('spatial_pins')==spatial_pins() and
+            report.get('spatial_over')==report['guarded_over'][2] and
             doc['tasks']==report['tasks']==radio.EXPECTED[split][2] and
             len(doc['files'])==radio.EXPECTED[split][1],'incomplete approval')
     state(split,'certified',navigation=sha)
