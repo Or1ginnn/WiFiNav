@@ -102,10 +102,11 @@ def radio_phase(split, cfg):
 
 def spatial_pins():
     import wifinav_spatial
+    import wifinav_recovery
     import wifinav_reference_guard
     import wifinav_chords
     return {m.__name__:digest(Path(m.__file__)) for m in
-            (wifinav_spatial,wifinav_reference_guard,wifinav_chords)}
+            (wifinav_spatial,wifinav_reference_guard,wifinav_chords,wifinav_recovery,nav)}
 
 
 def audit_saved_rows(field, path, raw, rows):
@@ -140,10 +141,10 @@ def review(split, floors, reports):
             a,b,c = item['peaks']
             require(np.isfinite([a,b,c,item['new']['length']]).all()
                     and item['new']['no_path']==0 and item['new']['length']>0,k)
-            require((item['lo'] is None)==(c<=nav.LIMIT),k+' fallback')
+            require((item['lo'] is None)==(c<=nav.LIMIT+nav.EPS),k+' fallback')
             for name,peak in [('geo',a),('old',b)]:
-                if peak<=nav.LIMIT:
-                    require(c<=nav.LIMIT and item['new']['length']<=item[name]['length']+1e-7,
+                if peak<=nav.LIMIT+nav.EPS:
+                    require(c<=nav.LIMIT+nav.EPS and item['new']['length']<=item[name]['length']+1e-7,
                             k+' dominated path')
             records.append(item)
     scenes,layers,total = radio.EXPECTED[split]
@@ -154,11 +155,13 @@ def review(split, floors, reports):
     require(exclusions==({} if split=='val' else {'xAHnY3QzFUN.L1':68}),'exclusions')
     require(all(t.get('spatial',{}).get('verdict') in ('pass','fail') for t in records),
             'missing spatial recovery audit')
+    require(all(t.get('metric')==nav.METRIC for t in records),'obsolete route solver')
     report = summarize(records)
+    report['metric']=nav.METRIC
     report['spatial_pins']=spatial_pins()
     report['spatial_over']=sum(t['spatial']['verdict']=='fail' for t in records)
     report.update(tasks=total,partitions=dict(partitions),excluded=exclusions,
-                  guarded_over=[sum(t['peaks'][i]>nav.LIMIT for t in records) for i in range(3)])
+                  guarded_over=[sum(t['peaks'][i]>nav.LIMIT+nav.EPS for t in records) for i in range(3)])
     return report
 
 

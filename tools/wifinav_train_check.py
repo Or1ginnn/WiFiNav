@@ -54,13 +54,13 @@ def sites(root,out):
     write(out,dict(commit=commit(),geometry=GEO,sites=result))
 
 
-def metrics(lines,z,db,mask):
+def metrics(lines,z,db,mask,*,scorer=score):
     """No motion extrapolation. Unknown intervals are evaluated at both extremes."""
     def evaluate(e):
         j=e['line']
         a,b=z['offset'][j:j+2]
         part=z['pts'][a+j:b+j+1],z['ids'][a:b],z['length'][a:b]
-        return score(part,db,mask)
+        return scorer(part,db,mask)
     stats=[]
     obstacles=set()
     extra=[]

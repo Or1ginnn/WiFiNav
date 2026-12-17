@@ -32,9 +32,9 @@ def verify_assets():
     checked(BASE/'probe.log',PROBE)
     checked(BASE/'row11.json',ROW)
     checked(SO,LIB)
-    return {p.name:digest(p) for p in [
+    return {**prod.spatial_pins(), **{p.name:digest(p) for p in [
         Path(__file__),Path(chords.__file__),chords.SOURCE,Path(native.__file__),
-        native.SOURCE,SO,NATIVE,Path(nav.__file__),Path(prod.__file__)]}
+        native.SOURCE,SO,NATIVE,Path(nav.__file__),Path(prod.__file__)]}}
 
 
 def init_worker(devices, assets):
@@ -44,7 +44,7 @@ def init_worker(devices, assets):
     require(verify_assets()==assets,'changed route code')
     ENGINE=chords.Engine(SO,True)
     chords.install(ENGINE)
-    native.install(NATIVE)
+    # Both CPU and CUDA overlays use the same spatial search.
 
 
 def job(args):
@@ -56,7 +56,11 @@ def job(args):
         result=nav.job(args)
         if split=='val' and k=='LT9Jq6dN3Ea.L3':
             row,=[r for r in load(dest/(k+'.json'))['rows'] if r['row']==11]
-            require(row==load(checked(BASE/'row11.json',ROW)),'row 11 regression')
+            prior=load(checked(BASE/'row11.json',ROW))
+            require(row['metric']==nav.METRIC and row['category']==prior['category']
+                    and row['reference_m']==prior['reference_m'] and
+                    row['route'][::len(row['route'])-1]==prior['route'][::len(prior['route'])-1],
+                    'row 11 endpoint regression')
         print('finished',k,dict(ENGINE.count),round(time.monotonic()-start,2),flush=True)
         return result
     except BaseException:

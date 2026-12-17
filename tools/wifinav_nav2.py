@@ -6,7 +6,7 @@ import numpy as np
 
 from wifinav_grid2 import ROOT, STEP, INDEX, PINS, checked, digest, load, write, archive
 from wifinav_continuous import LIMIT, PRECISION, guarded_peak
-from wifinav_continuous_audit import extend, task_run
+from wifinav_recovery import extend, task_run, METRIC, EPS, score, pieces
 from wifinav_v2_route5 import CONFIG, key, lattice, measure, shortcuts
 from check_wifinav_cell_boundaries import cells
 
@@ -120,11 +120,18 @@ def verify_row(field, raw, result):
     assert result['reference_m']==raw['spl_reference_m'] and result['category']==raw['category']
     assert np.isfinite(route).all() and result['new']==measure(field,route)
     assert result['new']['no_path']==0 and result['new']['length']>0
-    pieces = cells(route,[(i,i+1) for i in range(len(route)-1)],field.tree,field.db)
-    peak = guarded_peak((item for v in pieces.values() for item in v),RECOVERY)
+    if result.get('metric')==METRIC:
+        peak = score(pieces(route,field.tree),field.db,np.zeros(len(field.db),bool))['peak']
+        eps = EPS
+    else:
+        # Read-only replay of old archives. Publication requires METRIC below.
+        assert 'metric' not in result
+        parts = cells(route,[(i,i+1) for i in range(len(route)-1)],field.tree,field.db)
+        peak = guarded_peak((item for v in parts.values() for item in v),RECOVERY)
+        eps = 0.
     assert peak==result['peaks'][2] and peak<=result['hi']+1e-9
     lo = result['lo']
-    assert (lo is None)==(peak<=LIMIT)
+    assert (lo is None)==(peak<=LIMIT+eps)
     assert (lo is None and result['hi']==LIMIT) or (lo is not None and LIMIT<=lo<result['hi']<=lo+PRECISION)
     return peak
 

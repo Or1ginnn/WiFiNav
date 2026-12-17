@@ -77,4 +77,7 @@ def accept(result, spatial):
 
 def verify(field,uncertain,result):
     data=pieces(np.asarray(result['route']),field.tree)
+    import wifinav_recovery as recovery
+    if result.get('metric')==recovery.METRIC:
+        return accept(result,recovery.score(data,field.db,uncertain))
     return accept(result,score(data,field.db,uncertain))
