@@ -59,3 +59,11 @@ class DetourTest(unittest.TestCase):
         self.assertEqual(summarize(rows[:3])['group'],'limited')
         self.assertEqual(summarize(rows+[case(0,'over','pass')])['group'],'keep')
         self.assertEqual(summarize([case(i%2,'over','over') for i in range(4)])['group'],'bottleneck')
+
+    def test_confirmation_gate(self):
+        from wifinav_detour_report import decision
+        for a in ['probe','bottleneck','limited','keep','contrast']:
+            self.assertEqual(decision(a,a),a)
+            if a!='probe':
+                self.assertEqual(decision(a,'probe'),'mixed')
+                self.assertEqual(decision('probe',a),'mixed')
