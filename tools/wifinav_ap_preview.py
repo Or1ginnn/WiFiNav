@@ -74,7 +74,7 @@ def check_mesh(scene, points):
     tx = mi.Point3f(*tube.T)
 
     def cast(direction):
-        hit = scene.ray_intersect(mi.Ray3f(tx, mi.Vector3f(*direction)))
+        hit = scene.ray_intersect(mi.Ray3f(tx, mi.Vector3f(*map(float, direction))))
         return np.asarray(hit.t).copy()
 
     down = cast((0, 0, -1))
