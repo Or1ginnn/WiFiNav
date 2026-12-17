@@ -86,3 +86,16 @@ class GateTest(unittest.TestCase):
         for k,v in [('over',2),('unknown',1),('material',2),('change',1),('groups',0)]:
             self.assertEqual(select({0:a,3:dict(b,**{k:v})}),0)
         self.assertEqual(select({0:a,3:b,4:b}),3)
+
+    def test_private_overlay(self):
+        from wifinav_trade_tasks import attach
+        p=np.array([[0.,0.,0.],[1.,0.,0.]])
+        edges=np.array([[0,1]])
+        for h in [.025,.04]:
+            geo=p+[0.,0.,h]
+            q,e,line=attach(p,edges,geo)
+            self.assertTrue(np.array_equal(q[line][[0,-1]],geo))
+            self.assertTrue(np.all(q[line][:,2]==h))
+            self.assertEqual(len(q),13)
+            self.assertIn([1,12],e.tolist())
+            self.assertEqual(len(p),2)
