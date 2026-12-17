@@ -4,7 +4,7 @@
 
 ## 沿途恢复判定与训练场景选址
 
-`tools/wifinav_spatial.py` 复核恢复与争议点，`wifinav_spatial_compare.py` 做独立计分，`wifinav_reference_guard.py` 和 `wifinav_guard_replay.py` 做发布检查和历史重放。同目录 `wifinav_train_{layout,check,pairs,audit}.py` 分别准备路线、筛选位置、计算独立组和核查任务。用 `wifinav_spatial_report.py` 与同名 HTML 模板生成本机报告。[结果和复核入口](experiments/wifinav_spatial_2026-12-17.md)
+`tools/wifinav_spatial.py` 复核恢复与争议点，`wifinav_spatial_compare.py` 做独立计分，`wifinav_reference_guard.py` 和 `wifinav_guard_replay.py` 做发布检查和历史重放。同目录 `wifinav_train_{layout,check,pairs,audit}.py` 分别准备路线、筛选位置、计算独立组和核查任务。`wifinav_spatial_acceptance.py` 从归档信号独立复算两组 Train 计分。用 `wifinav_spatial_report.py` 与同名 HTML 模板生成本机报告。[结果和复核入口](experiments/wifinav_spatial_2026-12-17.md)
 
 ## AP 新旧位置对照
 

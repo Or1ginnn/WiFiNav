@@ -4,7 +4,7 @@
 
 ## 2026-12-17 恢复计分与选址复核
 
-服务器 `runtime/diagnostics/wifinav_spatial_20261217/`。复用 Habitat 0.3.0 与独立 Sionna RT 2.2.0，GPU 0、1、2 的 64 个成对初筛作业均结束。未改暂停队列。原始信号文件留在服务器，本机只取核验摘要和必要的逐行记录。详见[实验记录](experiments/wifinav_spatial_2026-12-17.md)。
+服务器 `runtime/diagnostics/wifinav_spatial_20261217/`。复用 Habitat 0.3.0 与独立 Sionna RT 2.2.0，GPU 0、1、2 的 64 个成对初筛作业均结束。CPU 独立复核保存为同目录的 verify_guard_ed39/rows.json 与 acceptance9ae.json。未改暂停队列。原始信号文件留在服务器，本机只取核验摘要和必要的逐行记录。详见[实验记录](experiments/wifinav_spatial_2026-12-17.md)。
 
 ## 2026-12-17 AP 位置预览
 
