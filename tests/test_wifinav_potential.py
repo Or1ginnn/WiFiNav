@@ -51,3 +51,12 @@ class PotentialTests(unittest.TestCase):
         s=summarize([r])
         self.assertEqual(s['strict_cap'],0)
         self.assertEqual(s['bins']['1.5'],dict(upper=1,found=0))
+
+    def test_bidirectional_filter(self):
+        from wifinav_potential import traversable
+        class Finder:
+            def try_step_no_sliding(self,a,b):
+                return a if a[0]==2 else b
+        p=np.array([[0.,0.,0.],[1.,0.,0.],[2.,0.,0.]])
+        e=np.array([[0,1],[1,2]])
+        np.testing.assert_array_equal(traversable(Finder(),p,e),e[:1])

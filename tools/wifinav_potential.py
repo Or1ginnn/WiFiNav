@@ -120,6 +120,19 @@ def waypoints(p,ds,pred,near):
     return choices
 
 
+def traversable(finder,p,edges):
+    # Same bidirectional no-sliding check as legal(). Surface and geodesic
+    # checks still run for every segment of each reported witness.
+    ok=np.ones(len(edges),bool)
+    for i in range(0,len(edges),16384):
+        e=edges[i:i+16384]
+        for x,y in ((0,1),(1,0)):
+            a,b=p[e[:,x]],p[e[:,y]]
+            ends=np.array([finder.try_step_no_sliding(u,v) for u,v in zip(a,b)])
+            ok[i:i+len(e)]&=np.isfinite(ends).all(axis=1)&(np.hypot(ends[:,0]-b[:,0],ends[:,2]-b[:,2])<=.01)
+    return edges[ok]
+
+
 def audit_one(t,old,z,centers,finder,y,tol,shared):
     from wifinav_v2_routes import legal
     from audit_objectnav_benchmark import physical_check
@@ -129,20 +142,25 @@ def audit_one(t,old,z,centers,finder,y,tol,shared):
     length=float(np.linalg.norm(np.diff(native,axis=0),axis=1).sum())
     pts,e,geo=attach(z['p'],z['ij'],native)
     s,h=geo[0],geo[-1]
+    e=np.vstack((z['ij'],traversable(finder,pts,e[len(z['ij']):])))
     assert np.array_equal(pts[[s,h]],native[[0,-1]])
     w=np.linalg.norm(pts[e[:,0]]-pts[e[:,1]],axis=1)
     assert (w>0).all()
     mat=csr_matrix((w,tuple(e.T)),shape=(len(pts),)*2)
     mat=mat+mat.T
     ds,pred=dijkstra(mat,indices=[s,h],return_predecessors=True)
-    assert ds[0,h]<=length+1.e-7 and abs(ds[0,h]-ds[1,s])<1.e-7
+    if np.isfinite(ds[0,h]):
+        assert abs(ds[0,h]-ds[1,s])<1.e-7
     p=pts[:,::2]
     ref=int(np.bitwise_xor.reduce(signatures(near,np.column_stack((np.arange(len(near)-1),np.arange(1,len(near)))),centers)))
     joins=bridges(p,e,w,centers,ds,pred,ref)
     label='single' if len(old)==1 else 'island' if any(q['islands'] for q in old[1:]) else 'other'
     result=dict(row=t['source_row'],cat=t['category'],old=label,length=length,
                 start=near[0].tolist(),stop=near[-1].tolist(),near=near.tolist(),
-                bound=joins[0][0] if joins else None,wide=None,channel=None,shield=None)
+                bound=joins[0][0] if joins else None,wide=None,channel=None,shield=None,
+                connected=bool(np.isfinite(ds[0,h])),mutual=None)
+    if not result['connected']:
+        return result
     @lru_cache(None)
     def valid(a,b):
         if max(a,b)<len(z['p']):
@@ -152,7 +170,7 @@ def audit_one(t,old,z,centers,finder,y,tol,shared):
     for dist,a,b,flag in sorted(joins+waypoints(p,ds,pred,near)):
         if dist<=length+1.e-7:
             continue
-        if result['wide'] and not flag and (not joins or result['channel']):
+        if result['wide'] and not flag and (not joins or result['shield']):
             continue
         if result['channel'] and result['shield']:
             break
@@ -171,7 +189,7 @@ def audit_one(t,old,z,centers,finder,y,tol,shared):
         if run<1.:
             continue
         reverse,_=offset(q,near)
-        if reverse<1. or not simple(q):
+        if not simple(q):
             continue
         if not all(valid(i,j) for i,j in zip(path,path[1:])):
             continue
@@ -183,6 +201,8 @@ def audit_one(t,old,z,centers,finder,y,tol,shared):
             assert result['bound'] is not None and dist>=result['bound']-1.e-7
             if result['channel'] is None:
                 result['channel']=record
+            if reverse>=1. and result['mutual'] is None:
+                result['mutual']=record
             if reverse>2.05 and result['shield'] is None:
                 result['shield']=record
     return result
@@ -194,6 +214,9 @@ def floor(args):
     info,g,fid,_=inputs(key)
     finder,y,tol=nav(info,g,fid)
     _,z=read(SRC,key)
+    keep=out/(key+'.npz')
+    with np.load(keep) as clean:
+        z['ij']=clean['edges']
     ground=z['xyz'][:,::2]
     origin=ground.min(axis=0)
     ix=np.rint((ground-origin)/.02).astype(int)
@@ -225,6 +248,18 @@ def summarize(rows):
                       found=sum(below(r,'channel',b) for r in rows)) for b in BINS})
 
 
+def prepare(args):
+    out,key=args
+    info,g,fid,_=inputs(key)
+    finder,_,_=nav(info,g,fid)
+    _,z=read(SRC,key)
+    good=traversable(finder,z['p'],z['ij'])
+    path=out/(key+'.npz')
+    np.savez(path,edges=good)
+    print(key,'kept',len(good),len(z['ij']),flush=True)
+    return key,dict(sha=digest(path),all=len(z['ij']),kept=len(good))
+
+
 def run(out):
     out.mkdir()
     keys=list(files(SRC))
@@ -232,6 +267,7 @@ def run(out):
     setup=dict(commit=commit(),nav=NAV,step=.02,keys=keys,bins=BINS,code=digest(Path(__file__)))
     write(out/'plan.json',setup)
     with ProcessPoolExecutor(12) as pool:
+        clean=dict(pool.map(prepare,[(out,k) for k in reversed(keys)]))
         hashes=dict(pool.map(floor,[(out,k,b) for k in reversed(keys) for b in range(4)]))
     rows=[]
     for name,h in hashes.items():
@@ -241,7 +277,7 @@ def run(out):
     assert len(rows)==len({(r['key'],r['row']) for r in rows})==488
     assert sum(r['old']=='island' for r in rows)==94
     stats=summarize(rows)
-    write(out/'summary.json',dict(stats=stats,plan=digest(out/'plan.json'),files=hashes))
+    write(out/'summary.json',dict(stats=stats,plan=digest(out/'plan.json'),files=hashes,clean=clean))
     print(stats,digest(out/'summary.json'))
 
 
