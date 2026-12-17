@@ -79,7 +79,9 @@ def export(root,out,*passes):
                 db[ix],mask[ix]=v,m
                 if r['state']=='pending' and history:
                     from wifinav_dense_bound import evidence
-                    row,_,db,mask=evidence(root,i,history)
+                    trials=[t for t in history if str(i) in load(t/'plan.json')['jobs']]
+                    assert trials and trials[0]==history[0]
+                    row,_,db,mask=evidence(root,i,trials)
                     assert row==r
                     item['checks']=[]
                     for folder in history:
