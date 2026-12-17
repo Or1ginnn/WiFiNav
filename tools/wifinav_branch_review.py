@@ -15,13 +15,21 @@ from wifinav_dense_report import profile
 from scipy.spatial import cKDTree
 
 
-def audit(output):
+def audit(output,another=None):
     assert not output.exists()
     cfg=load(checked(BATCH/'fresh/plan.json',PLAN))
     screen=load(checked(BATCH/'fresh/screen.json',cfg['screen']))
     old=load(checked(SOURCE/'fresh/plan.json',PIN))
     floors=[]
     files={'old':{},'new':{}}
+    batches=[(SOURCE,old,PIN,'old'),(BATCH,cfg,PLAN,'new')]
+    if another:
+        root=BATCH.parent/'structure01'
+        plan=load(checked(root/'fresh/plan.json',str(another)))
+        assert plan['structure'] and plan['prior']==PLAN and plan['geo']==old['geo']
+        screen=load(checked(root/'fresh/screen.json',plan['screen']))
+        files['structure']={}
+        batches.append((root,plan,str(another),'structure'))
     for k,s in screen.items():
         if 'skip' in s:
             continue
@@ -30,7 +38,7 @@ def audit(output):
         ids=probe_ids(groups,z)
         reports={}
         sites=[]
-        for folder,setup,stamp,receipt in [(SOURCE,old,PIN,'old'),(BATCH,cfg,PLAN,'new')]:
+        for folder,setup,stamp,receipt in batches:
             for i,j in enumerate(setup['jobs']):
                 if j['key']!=k:
                     continue
@@ -51,7 +59,7 @@ def audit(output):
                            retained=s['proposed']['index'] in s['old']))
         print(k,choice,[(t['id'],t['report']['material'],t['report']['change'],t['report']['over'],
                          t['report']['unknown'],t['report']['geofail']) for t in (sites[0],sites[-1])])
-    write(output,dict(plan=PLAN,commit=commit(),files=files,floors=floors))
+    write(output,dict(plan=PLAN,structure=str(another) if another else None,commit=commit(),files=files,floors=floors))
     print(digest(output))
 
 

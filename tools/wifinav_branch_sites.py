@@ -79,7 +79,7 @@ def traces(scene,xyz,rx):
     return output
 
 
-def propose(root):
+def propose(root,structure=False):
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
     import drjit as dr
@@ -87,6 +87,12 @@ def propose(root):
     from wifinav_ap_preview import check_mesh
     from run_objectnav_ap_radio import physical_mesh
     root.mkdir()
+    if structure:
+        from audit_objectnav_ap_reproduction import StructuralRays
+        prior=SOURCE.parent/'wifinav_siting_20261217/new02/fresh'
+        pin='ecadc843144e58386983156337948fb397fbcc39e7bd3051d1be8961c9eb3ce6'
+        first=load(checked(prior/'plan.json',pin))
+        last=load(checked(prior/'screen.json',first['screen']))
     out=root/'fresh'
     out.mkdir()
     old=load(checked(SOURCE/'fresh/plan.json',PIN))
@@ -111,14 +117,18 @@ def propose(root):
         ids=np.flatnonzero(valid)
         used=probe_ids(groups,z)
         hits=np.zeros((len(z['rx']),len(ids)),np.uint8)
-        hits[used]=traces(mesh,xyz[ids],z['rx'][used])
+        hits[used]=traces(StructuralRays(g).scene if structure else mesh,xyz[ids],z['rx'][used])
         scores=rank(table,hits)
         measured={j['site']['index'] for j in previous}
         assert measured<=set(ids)
         candidates=sorted((dict(index=int(i),xyz=pool[i]['xyz'],proxy=float(s),pairs=int(n))
                            for i,(s,n) in zip(ids,scores)),key=lambda v:(-v['proxy'],-v['pairs'],v['index']))
         # Forward the best unmeasured candidate. Previously simulated sites remain controls.
-        pick=next(r for r in candidates if r['index'] not in measured)
+        tested=set(measured)
+        if structure:
+            assert set(ids)=={r['index'] for r in last[key]['ranked']}
+            tested.add(last[key]['proposed']['index'])
+        pick=next(r for r in candidates if r['index'] not in tested)
         site=dict(index=pick['index'],xyz=pick['xyz'])
         jobs.append(dict(key=key,j=1000+site['index'],site=site))
         audit[key]=dict(pool=len(pool),old=[j['index'] for j in screens[key]['sites']],
@@ -128,11 +138,13 @@ def propose(root):
     assert len(jobs)==6
     shutil.copytree(SOURCE/'geo',root/'geo')
     write(out/'screen.json',audit)
-    write(out/'plan.json',dict(commit=commit(),code=digest(Path(radio.__file__)),scope='fresh',
+    write(out/'plan.json',dict(commit=commit(),structure=structure,prior=pin if structure else None,code=digest(Path(radio.__file__)),scope='fresh',
          geo=old['geo'],source=PIN,selector=digest(Path(__file__)),screen=digest(out/'screen.json'),
          jobs=jobs[::-1],seed=86,primary=[200000,12],specs=radio.SPECS))
     print(digest(out/'plan.json'))
 
 
 if __name__=='__main__':
-    propose(Path(sys.argv[1]))
+    if sys.argv[2:] not in ([],['structure']):
+        raise SystemExit('provide output folder and optional structure')
+    propose(Path(sys.argv[1]),bool(sys.argv[2:]))
