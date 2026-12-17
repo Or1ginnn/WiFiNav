@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-17 训练场景 AP 选址
+
+独立 Train 10 景 488 条，服务器 `runtime/diagnostics/wifinav_site_20261217/` 保存冻结清单、28 个仿真位置、成对评分、上轮争议点加密诊断与复核。使用原 Habitat 与 Sionna 环境。交互报告仅在本机 `runtime/reports/wifinav_site_20261217/index.html`。[验收依据](experiments/wifinav_site_2026-12-17.md)。
+
 ## 2026-12-17 三项修复复验
 
 服务器 `runtime/diagnostics/wifinav_retest_20261217/`。原两层 7 个位置和独立组 28 个位置已核验，含 fresh_retry 的三个失败重试。GPU 0、1、2 已释放。routes01 为原 1,000 条重放及 48 条局部重规划，small01 和 smallgpu01 为同一条完整图对照。复核见 recount01.json。[命令及哈希](experiments/wifinav_retest_2026-12-17.md)。未恢复旧队列或替换验证集。
