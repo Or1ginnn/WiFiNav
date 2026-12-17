@@ -17,6 +17,9 @@ COMPARE='b1e5026accbbb8bcd51271da6ff483dd95ff3179925122bc45871422c9e9d66a'
 
 
 def check(job):
+    # The archived CUDA jobs used canonical CPU chord orientation for final verification.
+    from wifinav_chords import install
+    install(None)
     key,info,sha,compare=job
     base=VAL/'navigation_cuda01'
     stamp=load(base/(key+'.done'))
