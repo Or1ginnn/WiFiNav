@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-17 手选 AP 训练楼层小试
+
+服务器 `runtime/diagnostics/wifinav_hand_20261217/` 保留 run01、review01、fine01，GPU 0、2 已释放。网页仅本机 `runtime/reports/wifinav_hand_20261217/index.html`。[复核记录](experiments/wifinav_hand_2026-12-17.md)。
+
 ## 2026-12-17 AP 候选排名复核
 
 服务器 `runtime/diagnostics/wifinav_siting_20261217/` 使用原有 Sionna RT、Habitat 环境和项目锁，GPU 进程已退出。对照页仅在本机 `runtime/reports/wifinav_siting_20261217/index.html`。[复核记录](experiments/wifinav_siting_2026-12-17.md)。
