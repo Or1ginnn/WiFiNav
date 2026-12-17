@@ -103,7 +103,7 @@ def main(out):
             (db,mask),_,_=data(SOURCE,'fresh',i,z,files,plan_pin=PLAN)
             dest[k]=dict(site=n,rows={t['row']:compare(t['lines'],z,db,mask) for t in info['rows']})
     pending=sum(choices[k][n]['unknown'] for k,j in sites.items() for n in {0,j})
-    result=release(panel,a,b,eligible,potential,pending)
+    result=release(panel,a,b,eligible,int(potential),pending)
     assert result['a']['n']==488
     write(out/'tasks.json',dict(a=a,b=b))
     write(out/'summary.json',dict(result=result,available=available,sites=digest(out/'sites.json'),
