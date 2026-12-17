@@ -35,10 +35,16 @@ class DetourTest(unittest.TestCase):
         self.assertEqual(len(r),len({tuple(sorted((p[0],p[-1]))) for _,_,p in r}))
         self.assertEqual(len(r),128)
 
-    def test_dead_end_and_no_corner_cut(self):
+    def test_single_passage_and_no_corner_cut(self):
         _,a=self.example(np.s_[15:,105:146])
+        # Tied paths can fan out in the open area but share the only door.
         self.assertFalse(any(h for _,_,h in a))
-        self.assertFalse(a)
+        m=np.zeros((11,16),bool)
+        np.fill_diagonal(m[:6,:6],True)
+        m[5,5:]=True
+        _,g,_=graph(m,np.zeros(2),0,lambda x:x,lambda a,b:True)
+        self.assertEqual(g[0].nnz,0)
+        self.assertGreater(g.nnz,0)
 
     def test_bounds(self):
         self.assertEqual(evaluate([(-82.,1.5,False),(-60.,.06,True),(-95.,1.,False)])['state'],'border')
