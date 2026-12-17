@@ -50,3 +50,7 @@
 |36a8026|local01/lines.json|4d39a3dc0a3224ec55b591855d50989304309b1d26e056c75d0ec3b440722f3d|
 
 入口为 `tools/wifinav_branch_sites.py`、`tools/wifinav_retest_radio.py run ... fresh`、`tools/wifinav_branch_review.py`、`tools/wifinav_branch_{dense,case,local}.py`。末三个用 prepare、run、check 分阶段执行。已有批次哈希用于核验，不混版本续跑。报告原料为 both.json、dense.json、lines.json，仅本机运行 `PYTHONPATH=tools:scripts:src python tools/wifinav_branch_report.py`，输出 `runtime/reports/wifinav_siting_20261217/index.html`。本机 WiFiNav 测试 168 通过、1 跳过，服务器 40 项通过。Chrome 已核对楼层切换、点对 92 两个位置与放大、任务和点对切换、窄屏宽度。
+
+## 本机单页对照更新
+
+原多栏目页面保存在本机同目录 `diagnostics_previous.html`。当前 `index.html` 只展示 GPyDUnjwZQy.L3 的 34 条找物任务，A 为原位，B 为新候选甲。左侧由服务器 `545005f` 运行 `python tools/wifinav_branch_original.py`，逐条复核 `wifinav_trade_20261217/tasks02` 原始轨迹和指标，另存 `wifinav_siting_20261217/original34.json`（SHA-256 为 `c881b696fcd66be61ff3b852e60acd5c0a590a2adb7235ea8878d5eced8320ca`）。右侧复用 dense.json。两份 JSON 放在本机报告目录，用原渲染命令重新生成。按源行配对，核对楼层、任务类别、导航图、计分规则、整条几何路线和端点。原位源行 11986 仅画几何路线。Chrome 逐一测试 34 题、同步缩放、图层开关、桌面及窄屏布局。无新仿真或正式布局变更。
