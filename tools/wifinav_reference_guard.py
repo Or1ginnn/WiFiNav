@@ -60,7 +60,11 @@ def accept(result, spatial):
     """Never promote a walk with repeated nodes or unresolved spatial feasibility."""
     if len(result['path'])!=len(result['route']) or len(set(result['path']))!=len(result['path']):
         raise ValueError('repeated or missing route node')
-    if len({tuple(pt) for pt in result['route']})!=len(result['route']):
+    # Overlaid grids may connect different node IDs at exactly the same point.
+    # A zero-length join has no recovery credit. A later return is a real cycle.
+    coords=[tuple(pt) for pt in result['route']]
+    visited=[pt for i,pt in enumerate(coords) if i==0 or pt!=coords[i-1]]
+    if len(set(visited))!=len(visited):
         raise ValueError('repeated route coordinate')
     if spatial['verdict']=='unknown':
         raise ValueError('ambiguous spatial feasibility')

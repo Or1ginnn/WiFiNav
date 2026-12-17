@@ -21,6 +21,7 @@ class GuardTest(unittest.TestCase):
         ok=dict(path=[0,1,2],route=[[0],[1],[2]],lo=None,hi=2.)
         good=dict(peak=1.9,verdict='pass')
         self.assertEqual(accept(ok,good),good)
+        self.assertEqual(accept(dict(ok,route=[[0],[0],[1]]),good),good)
         for r,m in [(dict(ok,path=[0,1,0]),good),(dict(ok,route=[[0],[1],[0]]),good),
                     (ok,dict(good,verdict='unknown')),(ok,dict(peak=2.3,verdict='fail')),
                     (dict(ok,lo=2.1,hi=2.1001),dict(peak=2.4,verdict='fail'))]:
