@@ -1,17 +1,17 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WiFiNav · 2 cm 路线复核</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#173934;font:15px/1.6 system-ui,"PingFang SC",sans-serif}main,.inner{max-width:1460px;padding:0 3%;margin:auto}header{background:#113834;color:#fff;padding:23px 0 21px;border-bottom:4px solid #85bfa7}header small{letter-spacing:2px;color:#a6d3bc;font-weight:700}header p{margin:5px 0 0;color:#daeae4}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,32px)}h2{font-size:19px}h3{font-size:16px}
-main{padding-bottom:42px}.row,.controls,.key,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row{justify-content:space-between}.tabs{margin:20px 0 14px;display:flex;gap:8px}button,select{color:inherit;background:white;border:1px solid #bfd0c9;padding:7px 10px;font:inherit;border-radius:8px;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#00876d}button.active{background:#156453;color:white;border-color:#156453}.panel,aside,details{background:#fff;border:1px solid #d6e1db;border-radius:14px;min-width:0;overflow:hidden}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#173934;font:15px/1.6 system-ui,"PingFang SC",sans-serif}main,.inner{max-width:1460px;padding:0 3%;margin:auto}header{background:#113834;color:#fff;padding:15px 0 14px;border-bottom:4px solid #85bfa7}header small{letter-spacing:2px;color:#a6d3bc;font-weight:700}header p{margin:5px 0 0;color:#daeae4}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,32px)}h2{font-size:19px}h3{font-size:16px}
+main{padding-bottom:42px}.row,.controls,.key,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row{justify-content:space-between}.tabs{margin:14px 0 8px;display:flex;gap:8px}button,select{color:inherit;background:white;border:1px solid #bfd0c9;padding:7px 10px;font:inherit;border-radius:8px;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#00876d}button.active{background:#156453;color:white;border-color:#156453}.panel,aside,details{background:#fff;border:1px solid #d6e1db;border-radius:14px;min-width:0;overflow:hidden}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 252px;gap:16px;align-items:start}.controls{padding:15px 18px;border-bottom:1px solid #d6e1db}.controls label{display:flex;align-items:center;gap:9px}#sites{display:flex;gap:6px;flex-wrap:wrap}.banner{background:#e4f2eb;padding:12px 18px;color:#155f4e}.warn{background:#fff3de;color:#824c13}.banner b{font-size:18px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0}.metrics div{border-right:1px solid #e2eae5;padding:0 16px;color:#526d66;font-size:13px}.metrics div:last-child{border:none}.metrics b{display:block;font-size:clamp(17px,1.6vw,23px);font-variant-numeric:tabular-nums;color:#123c35}
-.bar,.key{padding:9px 15px;font-size:13px;gap:6px 17px}.bar{border-top:1px solid #e8eeea;background:#fafcfb}.bar input{accent-color:#116650;vertical-align:middle}.bar label{cursor:pointer}canvas{width:100%;display:block}#map{height:clamp(320px,37vw,520px);background:#e7ede9;cursor:crosshair}#plot{height:162px;cursor:crosshair}.legend{width:142px;height:10px;border-radius:3px;background:linear-gradient(90deg,#5f448e,#3475ab,#368a92,#65b69c,#f2cb6a)}.key{color:#4e6561;border-bottom:1px solid #e3ebe6}.foot{padding:13px 18px}.dim,small{font-size:13px;color:#536e66}.explain{margin:12px 0 0;border-left:3px solid #769c8f;background:#f3f7f5;padding:10px 14px}
+.bar,.key{padding:9px 15px;font-size:13px;gap:6px 17px}.bar{border-top:1px solid #e8eeea;background:#fafcfb}.bar input{accent-color:#116650;vertical-align:middle}.bar label{cursor:pointer}canvas{width:100%;display:block}#map{height:clamp(300px,min(36vw,45vh),520px);background:#e7ede9;cursor:crosshair}#plot{height:162px;cursor:crosshair}.legend{width:142px;height:10px;border-radius:3px;background:linear-gradient(90deg,#5f448e,#3475ab,#368a92,#65b69c,#f2cb6a)}.key{color:#4e6561;border-bottom:1px solid #e3ebe6}.foot{padding:13px 18px}.dim,small{font-size:13px;color:#536e66}.explain{margin:12px 0 0;border-left:3px solid #769c8f;background:#f3f7f5;padding:10px 14px}
 aside{padding:14px}#pairs{overflow:auto;max-height:655px;display:grid;gap:4px;margin-top:10px}#pairs button{text-align:left;border-color:transparent;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 9px;font-size:14px}#pairs button:not(.active){background:#f5f8f6}#pairs button:hover{border-color:#76a996}#pairs small{display:block;color:inherit;opacity:.85}#filter{width:100%;font-size:13px;margin-top:10px}.left{padding:0 0 12px}.label{font:700 12px ui-monospace,monospace;letter-spacing:1px;color:#477469}
 details{margin-top:16px;padding:15px 20px}summary{cursor:pointer;font-weight:bold}details p{margin-top:8px}.chart{padding:15px 15px 0}.chart .row{padding:0 3px}#readout{font-variant-numeric:tabular-nums}.table{overflow:auto;margin:12px 0}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:right}td,th{border-bottom:1px solid #e6eee9;padding:9px}td:first-child,th:first-child{text-align:left}tr.sel{background:#e9f5ef}th{font-weight:500;color:#526d66}#info{font-size:14px}#counts{margin-bottom:14px}.tag{color:#a83d27}#floor{max-width:100%}
 @media(max-width:900px){.grid{grid-template-columns:1fr}#pairs{max-height:260px;grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.metrics{grid-template-columns:repeat(2,1fr);gap:8px}.metrics div:nth-child(2){border:none}.controls,.foot{padding:12px}.tabs{flex-wrap:wrap}.tabs button{font-size:14px}.controls label{flex-wrap:wrap}#map{height:340px}.bar{gap:6px}.chart{padding:10px 5px}#readout{min-height:24px}.key{gap:6px}.row{gap:6px}}
 </style></head><body>
 <header><div class="inner"><small>WIFINAV  /  TRAIN  ·  02 CM</small><h1>AP 选址与路线复核</h1><p>先看几何最短路。沿途连续低于 −75 dBm 的最长距离不超过 2 米，就沿原路走。</p></div></header>
 <main>
-<div class="row"><div class="tabs"><button id="full">整层复算 · 4 个位置</button><button id="other">其余 9 层 · 24 个示例</button></div><button id="home">回到截图 · AP-03 / 01</button></div>
+<div class="row"><div class="tabs"><button id="full">整层复算 · 4 个位置</button><button id="other">其余 9 层 · 24 个示例</button></div><div class="row"><button id="jump">查看换线示例</button><button id="home">截图示例 · AP-03 / 01</button></div></div>
 <p id="counts"></p>
 <div class="grid"><article class="panel">
 <div class="controls"><label>楼层 <select id="floor"></select></label><div id="sites"></div></div>
@@ -19,7 +19,7 @@ details{margin-top:16px;padding:15px 20px}summary{cursor:pointer;font-weight:bol
 <div class="bar">
 <label><input type="checkbox" checked id="heat">信号强度</label>
 <label><input type="checkbox" checked id="geo">几何最短路 · 黄虚线</label>
-<label><input type="checkbox" checked id="radio">通信达标最短路 · 蓝线</label>
+<label><input type="checkbox" checked id="radio">达标最短路 · 蓝线</label>
 <label><input type="checkbox" checked id="dots">其他 AP 位置</label>
 <button id="zoom">放大路线</button>
 </div>
@@ -32,13 +32,13 @@ details{margin-top:16px;padding:15px 20px}summary{cursor:pointer;font-weight:bol
 <details><summary>计算方法与验收范围</summary><p>这些起终点来自上一版的地图通路测试，不代表机器人的找物轨迹。候选 AP 只用于比较，点击切换不会修改正式布局。坐标按 Habitat 水平 X、Z 表示。</p>
 <p>每格 2 cm，在同层可通行区域连接八个相邻方向，禁止斜穿障碍角。先用 Dijkstra 找几何最短路，逐段核验 Habitat 可通行性，正反向核对距离。如果达标，蓝线直接复用黄线的所有坐标。超限时在有全层信号的楼层搜索满足门槛的最短简单路径，禁止折返刷分。不会为了生成蓝线封锁近路。最短只对这张离散图成立。</p>
 <p>Sionna RT · 5.54 GHz · 15 dBm · 发射高度 1.6 m · 接收高度 0.6 m。采用正式 2 cm 信号计算与补算流程。沿实际穿越的信号格长度计分。恢复信号需达到 5 cm 空间跨度，或满足同向累计 5 cm 的条件。遇到不确定格，分别按好、坏计算上下界，若改变是否达标则不下结论。热图颜色仅用于展示，判定使用未取整数值。</p>
-<p>首层覆盖全部可通行格。其余楼层仅对旧报告的示例近路做逐格检查，不向附近区域推算。没有全层数据时，近路若超限就标为待搜索。没有评测模型，也没有替换验证集。</p><p id="hash" class="dim" style="word-break:break-all"></p></details></main>
+<p>首层覆盖全部可通行格。其余楼层仅对旧报告的示例近路做逐格检查，不向附近区域推算。近路确认超限时，另查与近路等长或长度相差不超过 1.2 cm 的走法。用未测格全达标的假设求长度下界，再逐格仿真整条候选。只有实际达标且达到下界才画蓝线。1.2 cm 是本次查找近似等长路线的计算范围，不限制正式路线的绕行距离。未找到就保留待搜索，不判无解。没有评测模型，也没有替换验证集。</p><p id="hash" class="dim" style="word-break:break-all"></p></details></main>
 <script type="application/json" id="data">@@DATA@@</script>
 <script>
 const $=s=>document.getElementById(s), D=JSON.parse($('data').textContent), F=D.floors, pad=n=>String(n).padStart(2,'0'), nameAP=j=>j?'AP-'+pad(j):'原位',bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
 const fmt=x=>x.toFixed(2)+' m',span=p=>Math.abs(p.low-p.high)<.0001?fmt(p.high):p.low.toFixed(2)+'–'+fmt(p.high), status={same:'沿原路',change:'换线',uncertain:'待确认',pending:'待搜索',budget:'搜索未决',infeasible:'图上无达标线'};
 let f,o,r,background,projection,zoom=false,marks=[],chart,hover,apDots=[],raw,mask,index;
-const unpack=p=>{let xy=new Int32Array(bytes(p.points).buffer);return {xy:Array.from({length:xy.length/2},(_,i)=>[xy[i*2]/1e4,xy[i*2+1]/1e4]),end:new Float32Array(bytes(p.end).buffer),db:new Float32Array(bytes(p.db).buffer),unknown:bytes(p.unknown)}};
+const unpack=p=>{let xy=new Int32Array(bytes(p.points).buffer);return {arc:new Float32Array(bytes(p.arc).buffer),xy:Array.from({length:xy.length/2},(_,i)=>[xy[i*2]/1e4,xy[i*2+1]/1e4]),end:new Float32Array(bytes(p.end).buffer),db:new Float32Array(bytes(p.db).buffer),unknown:bytes(p.unknown)}};
 function color(v){let c=[[95,68,142],[52,117,171],[54,138,146],[101,182,156],[242,203,106]],u=Math.max(0,Math.min(3.99999,(v+95)/12.5)),i=Math.floor(u);return c[i].map((a,k)=>Math.round(a+(c[i+1][k]-a)*(u-i)))}
 function raster(){
  const [h,w]=f.grid.shape,bits=bytes(f.grid.mask);index=new Int32Array(w*h).fill(-1);raw=f.full?new Float32Array(bytes(o.db).buffer):null;mask=f.full?bytes(o.unknown):null;
@@ -54,13 +54,14 @@ function draw(){
  if(!r)return;const [c,W,H]=setup('map'),[h,w]=f.grid.shape,[x,z]=f.grid.origin;
  let cx=x+(w-1)*.01,cz=z+(h-1)*.01,s=Math.min((W-52)/(.02*w),(H-56)/(.02*h));
  if(zoom){let q=marks.flatMap(p=>p.xy),a=q.map(x=>x[0]),b=q.map(x=>x[1]),box=v=>[Math.min(...v),Math.max(...v)];let [l,m]=box(a),[t,u]=box(b);cx=(l+m)/2;cz=(t+u)/2;s=Math.min((W-68)/(m-l+.55),(H-72)/(u-t+.55))}
+ if(zoom&&r.gap){[cx,cz]=r.gap.center;s=Math.min((W-60)/1.7,(H-45)/1.7)}
  const pos=([a,b])=>[W/2+(a-cx)*s,H/2+(b-cz)*s];projection={s,cx,cz,W,H};
  c.imageSmoothingEnabled=false;c.drawImage(background,...pos([x-.01,z-.01]),w*.02*s,h*.02*s);
  function stroke(seq,col,size,dash=[]){c.beginPath();seq.forEach((p,i)=>i?c.lineTo(...pos(p)):c.moveTo(...pos(p)));c.strokeStyle=col;c.lineWidth=size;c.lineCap='round';c.lineJoin='round';c.setLineDash(dash);c.stroke();c.setLineDash([])}
  function text(t,x,y,col='#183932'){c.font='bold 12px system-ui';c.lineWidth=3;c.strokeStyle='white';c.strokeText(t,x,y);c.fillStyle=col;c.fillText(t,x,y)}
  function dot(a,b,col,r,edge='white'){c.beginPath();c.arc(a,b,r,0,7);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle=edge;c.stroke()}
  let p=marks[0],q=r.state==='same'?p:marks[1];
- if(!f.full&&$('heat').checked)for(let i=0;i<p.end.length;i++)stroke([at(p,i?p.end[i-1]:0),at(p,p.end[i])],p.unknown[i]?'#999':'rgb('+color(p.db[i])+')',15);
+ if(!f.full&&$('heat').checked)for(const v of marks)for(let i=0;i<v.end.length;i++)stroke([at(v,i?v.end[i-1]:0),at(v,v.end[i])],v.unknown[i]?'#999':'rgb('+color(v.db[i])+')',15);
  if(q&&$('radio').checked){stroke(q.xy,'#103449',8);stroke(q.xy,'#27bdff',5.5)}
  if($('geo').checked){stroke(p.xy,'#443818',4,[7,6]);stroke(p.xy,'#ffdf55',2.5,[7,6])}
  apDots=[];
@@ -74,7 +75,7 @@ function draw(){
  let unit=s>W*.22?.5:1;c.fillStyle='#143b35';c.fillRect(14,H-12,s*unit,2);text(unit+' m',14,H-18)
 }
 function at(p,d){
- if(!p.arc){p.arc=[0];p.xy.slice(1).forEach(([x,z],i)=>p.arc.push(p.arc[i]+Math.hypot(x-p.xy[i][0],z-p.xy[i][1])))}
+
  let t=d/p.end.at(-1)*p.arc.at(-1),i=p.arc.findIndex(x=>x>=t);if(i<=0)return i===0?p.xy[0]:p.xy.at(-1);
  return p.xy[i].map((v,j)=>p.xy[i-1][j]+(v-p.xy[i-1][j])*(t-p.arc[i-1])/(p.arc[i]-p.arc[i-1]))
 }
@@ -95,8 +96,9 @@ function render(){
  $('full').classList.toggle('active',f.full);$('other').classList.toggle('active',!f.full);
  $('floor').innerHTML=F.map((a,n)=>'<option value="'+n+'">'+pad(n+1)+' · '+a.key.replace('.',' / ')+'</option>').join('');$('floor').value=i;
  $('sites').innerHTML=f.options.map((t,n)=>'<button class="'+(o===t?'active':'')+'" onclick="choose('+n+')">'+nameAP(t.j)+'</button>').join('');
- $('counts').textContent=f.full?'全层 2 cm 复算 · 126 对固定起终点 × 4 个 AP 位置。共 '+(D.totals[0].same||0)+' 次可直接沿最短路走，'+(D.totals[0].change||0)+' 次确认改道。':'沿线 2 cm 复核 · 其余 9 层 24 个原示例。共 '+(D.totals[1].same||0)+' 条近路达标，'+(D.totals[1].pending||0)+' 条超限，'+(D.totals[1].uncertain||0)+' 条待确认。';
- const msg={same:'两线重合，直接走近路',change:'近路超限，已找到达标最短路',pending:'近路超限，尚未搜索全层',uncertain:'信号证据不足，暂不画蓝线',infeasible:'这张图上未找到达标路线',budget:'搜索尚未完成'};
+ $('counts').textContent=f.full?'全层 2 cm 复算 · 126 对固定起终点 × 4 个 AP 位置。共 '+(D.totals[0].same||0)+' 次可直接沿最短路走，'+(D.totals[0].change||0)+' 次确认改道。':'沿线 2 cm 复核 · 其余 9 层 24 个原示例。共 '+(D.totals[1].same||0)+' 条近路达标，'+(D.totals[1].change||0)+' 条换线达标，'+(D.totals[1].pending||0)+' 条仍待搜索，'+(D.totals[1].uncertain||0)+' 条待确认。';
+ const msg={same:'两线重合，直接走近路',change:'近路超限，已找到达标最短路',pending:'近路超限，其他路线仍待确认',uncertain:'信号证据不足，暂不画蓝线',infeasible:'这张图上未找到达标路线',budget:'搜索尚未完成'};
+ if(r.blue&&Math.abs(p.length-q.length)<1e-7)msg.change='等长换线，连续严重弱段缩短至 '+span(q);
  $('message').className='banner'+(q?'':' warn');$('message').innerHTML='<b>'+msg[r.state]+'</b>　地图点对 '+pad(r.id)+' · '+nameAP(o.j);
  $('metrics').innerHTML=[['几何最短',fmt(p.length)],['通信达标最短',q?fmt(q.length):'—'],['近路最长严重弱段',span(p)],['近路最低 RSSI',p.minimum.toFixed(1)+' dBm']].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('');
  $('radio').disabled=!q;$('kind').textContent=f.full?'全层 RSSI':'仅沿线 RSSI · 白色未计算';
@@ -104,6 +106,8 @@ function render(){
  $('readout').textContent='红色表示低于 −75 dBm · 指向曲线查看位置';
  $('info').textContent=nameAP(o.j)+' 位置 X '+o.xyz[0].toFixed(2)+' / Z '+o.xyz[2].toFixed(2)+' m。'+(f.full?'全层':'沿线')+'实算 '+o.size.toLocaleString('en-US')+' 格，其中 '+o.uncertain+' 格待确认。'+(q?' 达标路线最长严重弱段 '+span(q)+'。':'');
  $('prev').textContent=r.id===o.prior?'旧报告这个示例的近路为 '+fmt(o.old[0])+'，封路备选为 '+fmt(o.old[1])+'。新版沿用起终点，移除人为封路。':'本点对按同一组起终点比较 AP。选择右侧编号可切换，不改变原始布局。';
+ if(r.gap)$('info').textContent+=' 蓝线采样点到最近黄线节点的最大水平距离约 '+(100*r.gap.m).toFixed(0)+' cm。';
+ if(o.checks?.length){let t=o.checks.at(-1);$('prev').textContent+=' 另核 '+o.checks.length+' 次近似等长路线。最近一次长 '+t[0].toFixed(3)+' m，最长严重弱段 '+span({low:t[1],high:t[2]})+'。'}
  $('tag').textContent=f.full?'MAP · 126':'REPLAY · 24';
  $('listTitle').textContent=f.full?'地图测试点对':'上版示例';
  $('pairinfo').textContent=f.full?'切换 AP 时保留当前点对。下列数值为近路最长严重弱段。':'每个 AP 复核其原示例，切换时起终点可能不同。';
@@ -114,13 +118,21 @@ function render(){
  let el=$('pairs').querySelector('.active');if(el){let y=el.getBoundingClientRect().top-$('pairs').getBoundingClientRect().top;if(y<0||y+el.offsetHeight>$('pairs').clientHeight)$('pairs').scrollTop+=y-50}
  $('tableTitle').textContent=f.full?'点对 '+pad(r.id)+' · 同一路线切换 AP':'本层上版示例 · 按原点对复核';
  $('table').innerHTML='<table><tr><th>AP 位置</th><th>点对</th><th>近路</th><th>最长严重弱段</th><th>最低 RSSI</th><th>判定</th></tr>'+f.options.map((t,n)=>{let u=f.full?t.pairs.find(x=>x.id===r.id):t.pairs[0];return '<tr class="'+(t===o?'sel':'')+'"><td><button onclick="choose('+n+')">'+nameAP(t.j)+'</button></td><td>'+pad(u.id)+'</td><td>'+fmt(u.base.length)+'</td><td>'+span(u.base)+'</td><td>'+u.base.minimum.toFixed(1)+' dBm</td><td>'+status[u.state]+'</td></tr>'}).join('')+'</table>';
- $('note').textContent=f.full?'最低信号只反映最弱的一个位置。是否需要改道取决于连续严重弱段有多长。':'这里只显示几何最短路的复核结果。不同点对的结果不能直接比较 AP 优劣。';
+ $('note').textContent=f.full?'最低信号只反映最弱的一个位置。是否需要改道取决于连续严重弱段有多长。':'表中长度和信号均对应几何最短路。不同点对的结果不能直接比较 AP 优劣。';
+ if(r.blue)$('readout').textContent='黄 · 近路 / 蓝 · 达标路线 / 红 · 严重弱段，指向曲线查看蓝线';
  $('hash').textContent='导航清单 SHA-256 · '+D.nav;
- $('zoom').textContent=zoom?'查看全层':'放大路线';
+ $('zoom').textContent=zoom?'查看全层':r.gap?'放大分歧处':'放大路线';
  raster();draw();plot()
 }
 function go(i,j,n){f=F[i];o=f.options[j];r=o.pairs.find(a=>a.id===n)||o.pairs[0];render()}
 function choose(j){go(F.indexOf(f),j,r.id)}
+$('jump').onclick=()=>{
+ $('filter').value='all';$('geo').checked=$('radio').checked=true;
+ for(const [i,a] of F.entries())for(const [j,b] of a.options.entries()){
+  const t=b.pairs.find(x=>x.state==='change');if(t){zoom=true;go(i,j,t.id);return}
+ }
+};
+$('jump').hidden=!D.totals.some(t=>t.change);
 function home(){zoom=false;$('filter').value='all';for(const k of ['heat','geo','radio','dots'])$(k).checked=true;go(0,1,1)}
 $('home').onclick=home;$('full').onclick=home;$('other').onclick=()=>{zoom=false;$('filter').value='all';go(1,0)};
 $('floor').onchange=e=>{zoom=false;$('filter').value='all';go(+e.target.value,0)};

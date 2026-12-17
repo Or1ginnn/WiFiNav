@@ -22,13 +22,12 @@ def profile(values,points,tree,db,mask):
     return dict(length=values['length'],low=values['low'],high=values['high'],
                 minimum=values['min_db'],uncertain=values['uncertain'],
                 points=pack(np.rint(p[:,::2]*10000).astype('<i4')),
-                # One value per intersected cell interval. Negative duration marker
-                # is avoided: the signed power is stored separately from validity.
+                arc=pack(np.r_[0.,np.linalg.norm(np.diff(p,axis=0),axis=1).cumsum()].astype('<f4')),
                 end=pack(d.cumsum().astype('<f4')),db=pack(db[ix].astype('<f4')),
                 unknown=pack(mask[ix].astype('u1')))
 
 
-def export(root,out):
+def export(root,out,*passes):
     assert not out.exists()
     prior=load(checked(SOURCE/'map02.json',REPORT))
     full=root/'check'
@@ -37,6 +36,14 @@ def export(root,out):
     code=digest(Path(audit.__file__))
     assert extra['plan']==audit.EXAMPLES and extra['code']==code and extra['nav']==NAV
     receipts={'examples':digest(examples)}
+    history=[]
+    for tag in passes:
+        folder=root/tag
+        result=load(folder/'summary.json')
+        plan=load(checked(folder/'plan.json',result['plan']))
+        assert plan['examples']==receipts['examples'] and plan['extra']==[digest(t/'summary.json') for t in history]
+        receipts[tag]=digest(folder/'summary.json')
+        history.append(folder)
     floors=[]
     totals=[Counter(),Counter()]
     for old in prior['floors']:
@@ -70,6 +77,24 @@ def export(root,out):
                 mask=np.ones(len(z['p']),bool)
                 ix=c['paths'][r['pair']]['rx']
                 db[ix],mask[ix]=v,m
+                if r['state']=='pending' and history:
+                    from wifinav_dense_bound import evidence
+                    row,_,db,mask=evidence(root,i,history)
+                    assert row==r
+                    item['checks']=[]
+                    for folder in history:
+                        record=load(folder/'summary.json')['cases'].get(str(i))
+                        if not record or 'route' not in record:
+                            continue
+                        route=record['route']
+                        actual=audit.measure(z['p'],route['line'],tree,db,mask)
+                        assert actual==route
+                        item['checks'].append([route['length'],route['low'],route['high']])
+                        if record['state']=='pass':
+                            assert route['line'][0]==r['base']['line'][0] and route['line'][-1]==r['base']['line'][-1]
+                            r=dict(r,state='change',blue=route)
+                            break
+                    item.update(size=int(np.isfinite(db).sum()),uncertain=int(mask[np.isfinite(db)].sum()))
                 rows={r['pair']:r}
                 item.update(size=len(ix),uncertain=int(m.sum()))
             for n,r in rows.items():
@@ -84,7 +109,13 @@ def export(root,out):
                     assert r['blue'] is None
                 base=profile(geo,z['p'],tree,db,mask)
                 blue=profile(r['blue'],z['p'],tree,db,mask) if r['state']=='change' else None
-                item['pairs'].append(dict(id=int(n),state=r['state'],base=base,blue=blue))
+                gap=None
+                if blue:
+                    xy=z['p'][geo['line'],:][:,::2]
+                    candidate=z['p'][r['blue']['line'],:][:,::2]
+                    d=cKDTree(xy).query(candidate)[0]
+                    gap=dict(m=float(d.max()),center=candidate[d.argmax()].tolist())
+                item['pairs'].append(dict(id=int(n),state=r['state'],base=base,blue=blue,gap=gap))
                 totals[int(not main)][r['state']]+=1
             f['options'].append(item)
         assert len(f['options'])==len(old['options'])
@@ -103,4 +134,4 @@ def render(src,out):
 
 
 if __name__=='__main__':
-    {'export':export,'render':render}[sys.argv[1]](Path(sys.argv[2]),Path(sys.argv[3]))
+    {'export':export,'render':render}[sys.argv[1]](Path(sys.argv[2]),Path(sys.argv[3]),*sys.argv[4:])
