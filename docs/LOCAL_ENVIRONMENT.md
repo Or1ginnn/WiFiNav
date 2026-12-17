@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-17 训练楼层 2 cm 路线复核
+
+服务器 `runtime/diagnostics/wifinav_dense_20261217/` 复用 Habitat 和 Sionna RT 2.2.0，GPU 0、1、2 已释放。仅首层全场仿真，另 9 层沿线检查。网页仅在本机 `runtime/reports/wifinav_dense_20261217/index.html`。[复核记录](experiments/wifinav_dense_2026-12-17.md)。
+
 ## 2026-12-17 训练场景 AP 选址
 
 独立 Train 10 景 488 条，服务器 `runtime/diagnostics/wifinav_site_20261217/` 保存冻结清单、28 个仿真位置、成对评分、上轮争议点加密诊断与复核。使用原 Habitat 与 Sionna 环境。交互报告仅在本机 `runtime/reports/wifinav_site_20261217/index.html`。[验收依据](experiments/wifinav_site_2026-12-17.md)。

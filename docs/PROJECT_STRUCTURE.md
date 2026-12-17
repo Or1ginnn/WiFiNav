@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-17 训练楼层 2 cm 路线复核
+
+`tools/wifinav_dense_*.py` 及同名报告模板用于 2 cm 信号重算、非封路几何图、沿线核验和近似等长路线检查。[复核记录](experiments/wifinav_dense_2026-12-17.md)。
+
 ## 训练楼层 AP 选址
 
 `tools/wifinav_site.py` 按楼层几何筛选候选，`wifinav_retest_radio.py` 执行信号仿真，`wifinav_site_audit.py` 复核选址和地图通路，`wifinav_site_focus.py` 加密争议格，`wifinav_site_report.py` 导出摘要并配合同名模板在本机生成报告。[试验记录](experiments/wifinav_site_2026-12-17.md)。
