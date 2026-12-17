@@ -100,6 +100,27 @@ def radio_phase(split, cfg):
     return floors,data
 
 
+def spatial_pins():
+    import wifinav_spatial
+    import wifinav_reference_guard
+    import wifinav_chords
+    return {m.__name__:digest(Path(m.__file__)) for m in
+            (wifinav_spatial,wifinav_reference_guard,wifinav_chords)}
+
+
+def audit_saved_rows(field, path, raw, rows):
+    """Independent spatial acceptance is mandatory even for previously saved solutions."""
+    from wifinav_reference_guard import verify
+    with np.load(path) as data:
+        uncertain=data['uncertain']
+    require(uncertain.dtype==bool and uncertain.shape==field.db.shape,'uncertainty mask')
+    for t in rows:
+        nav.verify_row(field,raw[t['row']],t)
+        t['spatial']=verify(field,uncertain,t)
+        for attr in ('path','route','extra','blocked','rejected'):
+            del t[attr]
+
+
 def review(split, floors, reports):
     require(set(reports)==set(floors),'incomplete floors')
     partitions = Counter()
@@ -131,7 +152,10 @@ def review(split, floors, reports):
     require(partitions==({'val':1000} if split=='val' else
                          {'train':7500,'calibration':1000,'held':1500}),'partition')
     require(exclusions==({} if split=='val' else {'xAHnY3QzFUN.L1':68}),'exclusions')
+    require(all(t.get('spatial',{}).get('verdict') in ('pass','fail') for t in records),
+            'missing spatial recovery audit')
     report = summarize(records)
+    report['spatial_over']=sum(t['spatial']['verdict']=='fail' for t in records)
     report.update(tasks=total,partitions=dict(partitions),excluded=exclusions,
                   guarded_over=[sum(t['peaks'][i]>nav.LIMIT for t in records) for i in range(3)])
     return report
@@ -164,10 +188,7 @@ def run_routes(split, floors, data, protocol):
         g = load(checked(ROOT/r['geometry'],r['sha']))
         raw = {t['source_row']:t for t in g['tasks'] if t['floor']==k.split('.')[1]}
         field = Field(out/'fields'/(k+'.npz'),dict(sha256=data['files'][k]['sha']))
-        for t in doc['rows']:
-            nav.verify_row(field,raw[t['row']],t)
-            for attr in ('path','route','extra','blocked','rejected'):
-                del t[attr]
+        audit_saved_rows(field,out/'fields'/(k+'.npz'),raw,doc['rows'])
         reports[k] = doc
     report = review(split,floors,reports)
     report['signal'] = {x:sum(d['counts'][x] for d in data['files'].values())
@@ -212,7 +233,7 @@ def pipeline():
     path = RUN/'pipeline.json'
     ver = load(path)['commit'] if path.exists() else radio.commit()
     protocol = pinned(path,dict(commit=ver,config=PIN,nav=digest(Path(nav.__file__)),
-        driver=digest(Path(__file__)),radio_m=radio.STEP,grid_m=radio.STEP,threshold=-75,
+        driver=digest(Path(__file__)),spatial=spatial_pins(),radio_m=radio.STEP,grid_m=radio.STEP,threshold=-75,
         recovery_m=nav.RECOVERY,limit_m=nav.LIMIT,precision_m=nav.PRECISION,
         visibility_passes=nav.PASSES,workers=WORKERS,model=None))
     def solve(split):

@@ -105,10 +105,7 @@ def run_routes(split, floors, data, protocol):
         g = load(checked(ROOT/r['geometry'],r['sha']))
         raw = {t['source_row']:t for t in g['tasks'] if t['floor']==k.split('.')[1]}
         field = Field(out/'fields'/(k+'.npz'),dict(sha256=data['files'][k]['sha']))
-        for t in doc['rows']:
-            nav.verify_row(field,raw[t['row']],t)
-            for attr in ('path','route','extra','blocked','rejected'):
-                del t[attr]
+        prod.audit_saved_rows(field,out/'fields'/(k+'.npz'),raw,doc['rows'])
         reports[k] = doc
     report = review(split,floors,reports)
     report['signal'] = {x:sum(d['counts'][x] for d in data['files'].values())
