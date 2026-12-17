@@ -94,9 +94,9 @@ def trace(pred,s,t):
     return path[::-1]
 
 
-def pairs(mat,key):
+def pairs(mat,key,seed_name=SEED):
     # Two deterministic panels with disjoint source nodes, no duplicated OD pair.
-    seed=int(hashlib.sha256((SEED+key).encode()).hexdigest()[:16],16)
+    seed=int(hashlib.sha256((seed_name+key).encode()).hexdigest()[:16],16)
     rng=np.random.default_rng(seed)
     starts=rng.permutation(mat.shape[0])[:128]
     seen=set()
@@ -211,7 +211,7 @@ def run_floor(job):
     from wifinav_grid2 import checked,digest,load
     from wifinav_chords import cpu_cells
     from wifinav_v2_train import save
-    key,rec,pin,dest=job
+    key,rec,pin,dest,seed=job
     g=load(checked(ROOT/rec['geometry'],rec['sha']))
     mesh=navigation_mesh_path(g)
     finder=habitat_sim.PathFinder()
@@ -232,7 +232,7 @@ def run_floor(job):
     index=cKDTree(p[:,[0,2]])
     centers=obstacles(crop,origin)
     planned=[]
-    for panel,band,path in pairs(mat,key):
+    for panel,band,path in pairs(mat,key,seed):
         planned.append((panel,band,path,list(alternatives(p,mat,index,path,centers))))
     # Only now open the measurement file; RSSI does not affect either route.
     filename=BASE/'fields'/(key+'.npz')
@@ -271,6 +271,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('output',type=Path)
     parser.add_argument('--workers',type=int,default=10)
+    parser.add_argument('--confirm',action='store_true')
     args=parser.parse_args()
     dest=args.output.resolve()
     assert (ROOT/'runtime/diagnostics') in dest.parents
@@ -279,11 +280,12 @@ def main():
     floors=grid['floors']
     assert grid['step']==STEP and set(floors)==set(radio['files']) and len(floors)==75
     dest.mkdir(parents=True)
+    seed='wifinav-floor-probe-02' if args.confirm else SEED
     config=dict(commit=commit(),source=digest(Path(__file__)),radio=RADIO,grid=radio['grid'],
-                seed=SEED,step=STEP,stride=STRIDE,pairs=128,radius=.9,fractions=[.5,.33,.67],
+                seed=seed,step=STEP,stride=STRIDE,pairs=128,radius=.9,fractions=[.5,.33,.67],
                 separation=.5,span=1.,island_radius=.12,margin=.05,recovery=.05,limit=2.)
     save(dest/'config.json',config)
-    jobs=[(k,floors[k],radio['files'][k]['sha'],dest) for k in
+    jobs=[(k,floors[k],radio['files'][k]['sha'],dest,seed) for k in
           sorted(floors,key=lambda k:-floors[k]['n'])]
     with ProcessPoolExecutor(args.workers,mp_context=mp.get_context('spawn')) as pool:
         pins=dict(pool.map(run_floor,jobs))
