@@ -78,3 +78,11 @@ class GateTest(unittest.TestCase):
         partial['a']['rows'].pop(1)
         with self.assertRaises(ValueError):
             check(partial)
+
+    def test_siting_protects_baseline(self):
+        from wifinav_trade_sites import select
+        a=dict(change=1,groups=1,over=1,unknown=0,material=2,extra=.5)
+        b=dict(a,change=2,material=3)
+        for k,v in [('over',2),('unknown',1),('material',2),('change',1),('groups',0)]:
+            self.assertEqual(select({0:a,3:dict(b,**{k:v})}),0)
+        self.assertEqual(select({0:a,3:b,4:b}),3)
