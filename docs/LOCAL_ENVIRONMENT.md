@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-17 Train 改道空间复核
+
+服务器 `runtime/diagnostics/wifinav_potential_20261217/` 保留 run01、run02 和独立验算记录，使用 Habitat 0.3.0 与 CPU。网页仅本机 `runtime/reports/wifinav_potential_20261217/index.html`。[复核记录](experiments/wifinav_potential_2026-12-17.md)。
+
 ## 2026-12-17 手选 AP 训练楼层小试
 
 服务器 `runtime/diagnostics/wifinav_hand_20261217/` 保留 run01、review01、fine01，GPU 0、2 已释放。网页仅本机 `runtime/reports/wifinav_hand_20261217/index.html`。[复核记录](experiments/wifinav_hand_2026-12-17.md)。
