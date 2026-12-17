@@ -112,9 +112,10 @@ def classify(z,groups,v):
     return counts
 
 
-def train(root,scope,folder):
+def train(root,scope,folder,*,plan_pin=None):
+    pin=plan_pin or PINS[scope]
     audit=load(folder/'summary.json')
-    plan=load(checked(root/scope/'plan.json',PINS[scope]))
+    plan=load(checked(root/scope/'plan.json',pin))
     choices=load(checked(folder/'choices.json',audit['choices']))
     total=Counter()
     sides={'a':Counter(),'b':Counter()}
@@ -125,7 +126,7 @@ def train(root,scope,folder):
         if not (path/'done.json').exists():
             path=root/(scope+'_retry')/str(i)
         meta=load(checked(path/'done.json',audit['files'][str(i)]))
-        assert meta['plan']==PINS[scope]
+        assert meta['plan']==pin
         v=np.full(len(z['rx']),np.nan)
         with np.load(checked(path/'signals.npz',meta['sha'])) as data:
             x=data['clean'].copy()

@@ -42,7 +42,7 @@ def uncertain(p,c):
     return (np.ptp(p,axis=1)>3)|(c[:,:2].min(axis=1)<=0)|((p.min(axis=1)<-75)&(p.max(axis=1)>=-75))
 
 
-def data(root,scope,i,z,files):
+def data(root,scope,i,z,files,*,plan_pin=None):
     folder=root/scope/str(i)
     if not (folder/'done.json').exists():
         folder=root/(scope+'_retry')/str(i)
@@ -53,7 +53,7 @@ def data(root,scope,i,z,files):
     else:
         meta=load(folder/'done.json')
     files[i]=digest(folder/'done.json')
-    assert meta['plan']==PINS[scope]
+    assert meta['plan']==(plan_pin or PINS[scope])
     with np.load(checked(folder/'signals.npz',meta['sha'])) as f:
         used,ix,p,c=f['used'],f['ix'],f['powers'],f['counts']
         assert np.array_equal(used,np.unique(z['ids'])) and meta['n']==len(used)
@@ -82,9 +82,10 @@ def data(root,scope,i,z,files):
                 [len(used),len(ix),int(flags.sum())])
 
 
-def evaluate(root,scope,dest):
+def evaluate(root,scope,dest,*,plan_pin=None):
+    pin=plan_pin or PINS[scope]
     dest.mkdir()
-    plan=load(checked(root/scope/'plan.json',PINS[scope]))
+    plan=load(checked(root/scope/'plan.json',pin))
     assert plan['scope']==scope and list(map(tuple,plan['specs']))==list(SPECS)
     if scope=='fresh':
         checked(root/'geo/manifest.json',plan['geo'])
@@ -101,7 +102,7 @@ def evaluate(root,scope,dest):
         before,after={},{}
         fields[k]={}
         for i,j in jobs:
-            final,initial,stats=data(root,scope,i,z,files)
+            final,initial,stats=data(root,scope,i,z,files,plan_pin=pin)
             counts+=stats
             fields[k][j]=final
             before[j]=metrics(info['probes'],z,*initial,scorer=score)[0]
@@ -136,7 +137,7 @@ def evaluate(root,scope,dest):
     totals=[{n:sum(r[name][n] for r in results.values()) for n in ('n','gain','change','over','unknown')}
             for name in ('a','b')]
     status=gate(*totals,sum(c['eligible'] for c in choices.values()),improved,potential,pending)
-    write(dest/'summary.json',dict(commit=commit(),plan=PINS[scope],metric=METRIC,files=files,
+    write(dest/'summary.json',dict(commit=commit(),plan=pin,metric=METRIC,files=files,
           counts=counts.tolist(),choices=digest(dest/'choices.json'),results=results,totals=totals,
           gate=status if scope=='fresh' else None))
     print(counts,totals,status if scope=='fresh' else 'diagnostic only')

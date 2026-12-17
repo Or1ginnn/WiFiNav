@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiFiNav · 训练楼层 AP 选址复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f0;color:#143631;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10332f;color:white;padding:24px 0 28px;border-bottom:4px solid #8eb8a4}
+main,.wrap{width:min(1370px,95%);margin:auto}main{padding:20px 0 42px}
+h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:.5px;margin:3px 0}
+header p{color:#c5dcd6}.brand{color:#9ad8bd;font:600 12px ui-monospace,monospace;letter-spacing:2px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:18px}
+.cards div,article,nav,details{background:white;border:1px solid #d5e1da;border-radius:13px;padding:15px 18px;min-width:0}
+.cards div{color:#57706a;font-size:14px}.cards b{color:#113a33;font-size:25px;display:block}
+.grid{display:grid;grid-template-columns:228px 1fr;gap:16px}h2{font-size:20px}h3{font-size:16px}
+nav{padding:16px 10px}nav h3{padding:0 10px 10px}
+button,select{font:inherit;cursor:pointer;color:inherit;background:white;border:1px solid #bdcec7;border-radius:8px;padding:6px 12px}
+button:hover,select:hover{border-color:#63988b}
+nav button{border:1px solid transparent;display:block;text-align:left;width:100%;padding:10px;margin-top:2px}
+.active{background:#e3f4e9;border-color:#68aa90;color:#084e3e}
+small,.dim{color:#566f69}small{font-size:13px;display:block}
+.flex,.legend{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.legend{justify-content:flex-start;font-size:13px;color:#35544e;margin:8px 0;gap:7px 15px}
+.legend span{white-space:nowrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px}
+.notice{margin:12px 0;background:#f2f6f3;border-left:4px solid #639987;padding:10px 12px;border-radius:5px}
+#decision{background:#fcf2db;color:#774a0e;border-radius:8px;padding:6px 14px;font-size:14px}
+.map{position:relative;border:1px solid #d9e4dc;background:#e7eeea;border-radius:10px;overflow:hidden}
+canvas{display:block;width:100%;height:clamp(325px,47vh,575px)}
+#coords{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
+.controls{padding:0 0 10px;font-size:14px}input{accent-color:#166e5f;vertical-align:middle}
+table{font-size:14px;border-collapse:collapse;width:100%;margin:8px 0}th,td{text-align:right;padding:9px;border-bottom:1px solid #e3eae6;white-space:nowrap}th{font-size:13px;color:#566f69;font-weight:500}td:first-child,th:first-child{text-align:left}tr.chosen{background:#eaf5ee}.scroller{overflow:auto}
+section{margin-top:16px;border-top:1px solid #dee7e2;padding-top:13px}
+details{margin-top:16px}summary{font-weight:600;cursor:pointer}details p{margin-top:10px}.chip{color:#116658;font-weight:600}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr;gap:7px}.cards b{font-size:20px}.cards div,article,nav{padding:10px}#floors{display:flex;overflow:auto}nav button{min-width:172px}h1{font-size:24px}canvas{height:355px}.flex{gap:6px}main{padding-top:10px}nav h3{padding:0 3px 2px}th,td{padding:7px}.legend{gap:5px 10px}}
+</style></head><body>
+<header><div class="wrap"><div class="brand">WIFINAV / TRAIN &nbsp; · &nbsp; AP REVIEW</div><h1>移动 AP，能让换路更有用吗？</h1><p id="intro"></p></div></header>
+<main><div class="cards" id="cards"></div>
+<div class="grid"><nav><h3>选择楼层</h3><div id="floors"></div></nav>
+<article>
+<div class="flex"><h2 id="title"></h2><strong id="decision"></strong></div>
+<div class="notice" id="why"></div>
+<div class="flex controls"><div><label>比较位置 <select id="site"></select></label></div>
+<div><button id="base">看原位信号</button> <button id="trial">看候选信号</button></div>
+<div><label><input id="showField" type="checkbox" checked>信号</label> <label><input type="checkbox" id="showPaths" checked>路线</label> <label><input type="checkbox" id="showDots">全部初筛点</label></div></div>
+<div class="map"><canvas id="map" aria-label="同层 AP 位置、地图测试路线和信号采样格"></canvas></div>
+<div class="legend"><span><i style="--c:#0a7062"></i>原 AP</span><span><i style="--c:#cf4436"></i>所选候选</span><span>○ 其他位置</span><span>黄虚线 · 近路</span><span>蓝实线 · 备选</span><span>起 / 终 · 地图测试点</span></div>
+<div class="legend"><b>RSSI · dBm</b><span><i style="--c:#6853a3"></i>低于 −75</span><span><i style="--c:#4988b6"></i>−75 至 −67</span><span><i style="--c:#32aa93"></i>−67 至 −55</span><span><i style="--c:#e7b340"></i>≥ −55</span><span><i style="--c:#9d9d9d"></i>未确定</span></div>
+<div class="flex"><small>仅着色测试路线触及的格子。白色为其余可通行区。点击圆点可切换已仿真的位置。</small><span id="coords"></span></div>
+<section><h3 id="pair"></h3><div class="scroller" id="compare"></div><small>表中为连续严重弱信号最长距离。遇到不确定格时，显示乐观到悲观的范围。示例取当前点首个明显改道，若没有则优先展示有绕障路线的点对。</small></section>
+<section><h3>选址依据 · 同一批地图测试点对</h3><div class="scroller" id="ranking"></div><small>先按遮挡筛两个候选，再抽查一个落选点。所有参与仿真的位置都按相同要求比较。编号只在本层内有效。</small></section>
+<section><h3>选址后核对 · 本层找物任务</h3><div class="scroller" id="tasks"></div><small>此表只比较原位和最终提名。切换候选仅供查看，不改变选址结果。明显改道是有达标路线任务中的一部分。</small></section>
+</article></div>
+<details><summary>计算口径与限制</summary><p>每层固定一个 AP。原位和新点使用相同的 Sionna RT 仿真，5.54 GHz、15 dBm、发射高度 1.6 m。地图底图来自 Habitat 2 cm 可行走区域，信号只做 10 cm 稀疏初筛，不代表完整信号场。位置显示为 Habitat 的水平 X、Z 坐标，单位米。</p>
+<p>单条路线连续低于 −75 dBm 的最长路段不超过 2 m 才达标。近路最好情况仍超过 2.05 m，另一条绕障路线最差情况仍不超过 1.95 m，才计入明显改道。仅在地图测试点对的明显改道数增加、覆盖障碍数不减少、确定超限和待确认数均不增加时提名。不同楼层的障碍编号不能直接合并。</p>
+<p>找物任务不参与选址。已查路线全超限不代表所有通路都无解。这里没有运行机器人或导航模型。浏览器中的切换不会修改正式数据。</p><small id="hash"></small></details></main>
+<script type="application/json" id="payload">@@DATA@@</script>
+<script>
+const $=id=>document.getElementById(id),D=JSON.parse($('payload').textContent),F=D.floors,[a,b]=D.totals,G=D.gate;
+const label=j=>j?'候选 '+String(j).padStart(2,'0'):'原位',pad=n=>String(n).padStart(2,'0'),bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const table=(head,rows,sel=-1)=>'<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(sel===i?'chosen':'')+'">'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+$('intro').textContent='独立训练场景 · '+F.length+' 层 / '+a.n+' 条任务 / '+F.reduce((n,f)=>n+f.site.length,0)+' 个初筛位置 / '+F.reduce((n,f)=>n+f.options.length,0)+' 个仿真位置。'+(G.passed?'达到试点条件':'未达到放量条件')+'，正式验证集保留原布局。';
+$('cards').innerHTML=[['提名换点的楼层',D.stats.moved+' / '+F.length],['明显改道任务',a.change+' → '+b.change],['已查路线全部超限',a.over+' → '+b.over],['能否达标待确认',a.unknown+' → '+b.unknown]].map(r=>'<div>'+r[0]+'<b>'+r[1]+'</b></div>').join('');
+$('hash').textContent='复核摘要 SHA-256 · '+D.hash;
+let idx=0,selected=0,orig=false,layer,xy,clicks=[];
+const cur=()=>F[idx],opt=()=>cur().options[selected],canvas=$('map');
+function changeFloor(i){
+ idx=i;const f=cur();selected=Math.max(0,f.options.findIndex(o=>f.result.j?o.j===f.result.j:o.j!==0));orig=false;
+ $('floors').innerHTML=F.map((s,n)=>'<button class="'+(n===idx?'active':'')+'" onclick="changeFloor('+n+')"><b>'+pad(n+1)+' · '+s.key.replace('.',' / ')+'</b><small>'+s.result.a.n+' 条任务 · '+(s.result.j?'提名 '+label(s.result.j):s.options.length===1?'仅原位':'保留原位')+'</small></button>').join('');
+ $('title').textContent=pad(i+1)+' · '+f.key.replace('.',' / ');
+ $('decision').textContent=f.result.j?'提名 '+label(f.result.j):'保留原位';
+ $('site').innerHTML=f.options.map((o,n)=>'<option value="'+n+'">'+label(o.j)+(n===3?' · 抽查':'')+'</option>').join('');
+ const [h,w]=f.grid.shape,bits=bytes(f.grid.mask);layer=document.createElement('canvas');layer.width=w;layer.height=h;
+ const c=layer.getContext('2d'),m=c.createImageData(w,h);for(let t=0;t<h*w;t++)if(bits[t>>3]&(128>>(t%8)))m.data.set([255,255,255,255],t*4);c.putImageData(m,0,0);
+ xy=new Int32Array(bytes(f.xy).buffer);choose(selected)
+}
+function choose(n){
+ selected=n;orig=false;$('site').value=String(n);
+ const f=cur(),o=opt(),r=o.report,base=f.options[0].report,why=[];
+ if(r.change<=base.change)why.push('明显改道未增加');if(r.groups<base.groups)why.push('覆盖的绕障通道减少');if(r.over>base.over)why.push('超限增加 '+(r.over-base.over)+' 对');if(r.unknown>base.unknown)why.push('待确认增加 '+(r.unknown-base.unknown)+' 对');
+ $('why').textContent=f.options.length===1?'地图测试未找到绕障备选通路，本层只复核原位。':!n?'当前查看原位。可切换同层候选，比较相同测试点对的信号。':label(o.j)+(f.result.j===o.j?' 符合提名条件。':why.length?' 未提名，'+why.join('，')+'。':' 通过初选，排序落后于本层提名位置。');
+ $('pair').textContent='地图点对 '+pad(o.pair.id)+' · '+(o.pair.detour?'可明显改道':'路线示例')+' / 共 '+r.n+' 对';
+ const fmt=([l,h])=>l.toFixed(2)+(h-l>.005?' – '+h.toFixed(2):'')+' m';
+ $('compare').innerHTML=table(['路线','路长','原位最长弱段',...(n?['候选最长弱段']:[])],o.pair.paths.map((p,j)=>[j?'备选':'近路',p.length.toFixed(2)+' m',fmt(p.limits[0]),...(n?[fmt(p.limits[1])]:[])]));
+ $('ranking').innerHTML=table(['位置','明显改道','绕障数','超限','待确认','绕行中位数'],f.options.map((x,q)=>{let v=x.report;return ['<button onclick="choose('+q+')">'+label(x.j)+'</button>',v.change,v.groups,v.over,v.unknown,v.extra==null?'—':v.extra.toFixed(2)+' m']}),n);
+ $('tasks').innerHTML=table(['位置','任务','有达标路线','超限','待确认','明显改道'],[f.result.a,f.result.b].map((x,q)=>[q?'提名结果':'原位',x.n,x.n-x.over-x.unknown,x.over,x.unknown,x.change]));
+ $('trial').disabled=!n;draw()
+}
+function draw(){
+ if(!layer)return;
+ const f=cur(),o=opt(),s=f.options[orig?0:selected],color=bytes(s.signal),[h,w]=f.grid.shape,[x0,z0]=f.grid.origin;
+ const ctx=canvas.getContext('2d'),W=canvas.clientWidth,H=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
+ canvas.width=W*dpr;canvas.height=H*dpr;ctx.scale(dpr,dpr);
+ const scale=Math.min((W-48)/(w*.02),(H-62)/(h*.02)),left=(W-w*.02*scale)/2,top=(H-h*.02*scale)/2;
+ const pos=(x,z)=>[left+(x-x0+.01)*scale,top+(z-z0+.01)*scale];
+ ctx.drawImage(layer,left,top,w*.02*scale,h*.02*scale);
+ if($('showField').checked){let a=scale*.101;for(let i=0;i<color.length;i++){let [x,y]=pos(xy[2*i]/1000,xy[2*i+1]/1000);ctx.fillStyle=['#9d9d9d','#6853a3','#4988b6','#32aa93','#e7b340'][color[i]];ctx.fillRect(x-a/2,y-a/2,a,a)}}
+ function dot(x,y,r,col,edge='white'){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=edge;ctx.stroke()}
+ function note(t,x,y,col){ctx.font='bold 12px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='white';ctx.strokeText(t,x,y);ctx.fillStyle=col;ctx.fillText(t,x,y)}
+ if($('showPaths').checked){
+  for(let p of o.pair.paths.slice().reverse()){let first=p===o.pair.paths[0];ctx.beginPath();p.points.forEach(([x,z],i)=>{let q=pos(x/1000,z/1000);if(!i)ctx.moveTo(...q);else ctx.lineTo(...q)});
+   ctx.setLineDash(first?[7,5]:[]);ctx.strokeStyle='#183731';ctx.lineWidth=first?5:6;ctx.stroke();ctx.lineWidth=first?3:4;ctx.strokeStyle=first?'#ffdb68':'#7ee7ff';ctx.stroke();ctx.setLineDash([])}
+  let q=o.pair.paths[0].points;[q[0],q.at(-1)].forEach(([a,b],i)=>{let [x,y]=pos(a/1000,b/1000);dot(x,y,9,'white','#153932');note(i?'终':'起',x-6,y+4,'#153932')})
+ }
+ clicks=[];
+ f.site.forEach((p,j)=>{let [x,y]=pos(p.xyz[0],p.xyz[2]),n=f.options.findIndex(t=>t.j===j);if(n>=0)clicks.push([x,y,n]);
+  if(j!==0&&j!==o.j&&(n>=0||$('showDots').checked)){dot(x,y,n>=0?5:3,'white',n>=0?'#203b3a':'#899b94');note(pad(j),x+6,y-5,'#344843')}
+ });
+ for(let j of new Set([0,o.j])){let p=f.site[j].xyz,[x,y]=pos(p[0],p[2]),col=j?'#cf4436':'#0a7062';if(j===s.j)dot(x,y,13,'white',col);dot(x,y,10,col);note(j?'AP '+pad(j):'原 AP',x>W-70?x-54:x+14,y-8,col)}
+ let unit=scale>W*.24?.5:1;ctx.fillStyle='#1d3934';ctx.fillRect(14,H-12,scale*unit,2);note(unit+' m',14,H-17,'#183b33');note(label(s.j)+' · 信号采样',14,20,'#163933');
+ const xyz=f.site[s.j].xyz;$('coords').textContent='X '+xyz[0].toFixed(2)+' · Z '+xyz[2].toFixed(2)+' m';
+ $('base').classList.toggle('active',s.j===0);$('trial').classList.toggle('active',!!s.j);
+}
+$('site').onchange=e=>choose(Number(e.target.value));$('base').onclick=()=>{orig=true;draw()};$('trial').onclick=()=>{orig=false;draw()};
+for(let k of ['showField','showPaths','showDots'])$(k).onchange=draw;
+canvas.onclick=e=>{const items=clicks.map(([x,y,n])=>[Math.hypot(e.offsetX-x,e.offsetY-y),n]).sort((a,b)=>a[0]-b[0]);if(items[0][0]<14)choose(items[0][1])};
+window.addEventListener('resize',draw);changeFloor(0)
+</script></body></html>
