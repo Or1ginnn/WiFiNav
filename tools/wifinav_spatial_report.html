@@ -1,0 +1,82 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiFiNav · 计分与选址复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163831;background:#f4f6f2;font:15px/1.65 -apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10322e;color:white;padding:21px 0 0}main,.wrap{width:min(1220px,94%);margin:auto}header small{font:bold 12px monospace;color:#9ad4bd;letter-spacing:2px}h1,h2,h3,p{margin:0}h1{font-size:27px;margin:4px 0 14px}h2{font-size:19px}h3{font-size:15px}
+.row,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row{justify-content:space-between}button,select{cursor:pointer;color:inherit;font:inherit;border:1px solid #c8d8ce;background:white;border-radius:7px;padding:5px 12px;max-width:100%}
+nav{gap:0}#examples{display:flex;flex-wrap:wrap;gap:6px}.cols>div{min-width:0;overflow:auto}nav button{background:transparent;color:#c2ddd1;border:0;padding:9px 20px;border-radius:8px 8px 0 0}nav button[aria-pressed=true]{background:#f4f6f2;color:#10322e;font-weight:bold}
+a{color:inherit;text-underline-offset:4px}main{padding-bottom:20px}section[hidden]{display:none}
+.tip{padding:12px 16px;margin:17px 0 13px;background:#e1f1e9;border-left:4px solid #1b795e;border-radius:6px}
+article,.metrics>div{background:white;border:1px solid #d8e2db;border-radius:12px;padding:16px 19px;min-width:0}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.metrics b{display:block;font-size:26px;line-height:1.35}.metrics span,p,small{color:#536b62}p{margin:7px 0}
+article{margin:13px 0}.cols{display:grid;grid-template-columns:1fr 1.1fr;gap:18px;align-items:center}.warn{color:#b04228}.good{color:#12674f}
+#diagram{background:#f1f5f2;width:100%;border-radius:10px;margin-top:12px;display:block}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;font-size:14px;white-space:nowrap}
+td,th{padding:9px 11px;border-bottom:1px solid #e2ebe5}td:first-child,th:first-child{text-align:left}th{background:#f2f6f3;color:#496359}tr:last-child td{border:0}
+tr.active{background:#ebf8f1}.tabular{font:600 13px monospace}#examples button{font-size:14px}button[aria-pressed=true]{background:#166852;color:white}
+@media(max-width:760px){.metrics{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}.metrics>div,article{padding:12px}nav button{padding:8px 11px}h1{font-size:22px}.row{gap:7px}body{font-size:14px}main,.wrap{width:95%}header{padding-top:15px}td,th{padding:7px 8px}}
+</style></head><body><header><div class="wrap"><small>WIFINAV　 /　 OBJECTNAV　　2026.12.17</small>
+<div class="row"><h1>通信计分与 AP 选址复核</h1><a href="val1000.csv" download>下载 1,000 条复算结果 ↓</a></div>
+<nav><button>折返与转弯</button><button>异常信号点</button><button>训练场景选址</button></nav></div></header>
+<main><section><div class="tip">固定验证集的原 AP、路线和停点，只改变计分方式。这里的达标指沿途通信达标。机器人是否成功找到物体，仍需实际导航评测。</div>
+<div class="metrics"><div><span>原计分达标</span><b>983 / 1,000</b></div><div><span>按空间跨度达标</span><b>945 / 1,000</b></div><div><span>改判中有重复节点</span><b>29 条</b></div><div><span>改判中无重复节点</span><b>9 条</b></div></div>
+<article><div class="row"><h2>为什么走了 5 厘米，却没有恢复？</h2><div id="examples"><button onclick="jump(989)">0989</button> <button onclick="jump(991)">0991</button> <select id="cases" aria-label="38 条改判路线"></select></div></div>
+<div class="cols"><div><svg id="diagram" viewBox="0 0 500 267"></svg><small>局部放大 · 仅画争议恢复段，绿色圆点为起点，黑色方块为终点，重合时叠放。虚线连接相距最远的两点。</small></div>
+<div><div class="row"><h3 id="name"></h3><select id="gap" aria-label="恢复段"></select></div><p id="why"></p><table><thead><tr><th>计分方式</th><th>最长严重弱段</th><th>通信</th></tr></thead><tbody id="scores"></tbody></table></div></div></article>
+<article><h2>这次检查了什么</h2>
+<p>信号低于 −75 dBm 时，最长连续严重弱段上限为 2 米。旧计分允许在小范围反复折返凑够 5 厘米。严格复核要求连续好信号段中至少有两处水平相距 5 厘米。路线验收另查重复节点和坐标，零距离连接不产生恢复额度。</p>
+<p>如果同时允许沿不往回走的转弯累计 5 厘米，有 951 条达标。这是额外对照，本轮选址仍使用严格口径。原路线中 48 条需要复核，包括 36 条有回路、9 条判定变化和 3 条超出原求解器记录的上限。两组数字互有重叠。</p>
+<p>将几何线、旧版参考线和去环后的当前线一起检查，959 条至少有一条已知达标路线。剩下 41 条还不能断定无解。尚未重新搜索全图。</p></article></section>
+<section hidden><div class="tip">两个位置都能复现原数值。部分仿真漏掉了强反射，单次结果仍可能跨过 −75 dBm。两条路线按严格计分都超限，争议点取强或弱不改变结论。</div>
+<div id="radio"></div></section>
+<section hidden><div class="tip" id="conclusion"></div>
+<article><div class="row"><h2>按楼层比较原位置 A 和试选位置 B</h2><select id="cohort" aria-label="试验分组"><option value="0">独立场景 · 512 条</option><option value="1">开发场景 · 184 条</option></select></div>
+<p>每层共用一个 AP。只通过地图生成的起终点选址，再用同层真实找物任务的固定起点和停车点检验。B 没有合格替代时沿用 A。</p>
+<div class="metrics" id="metrics"></div><p id="scope"></p>
+<div class="scroll"><table><thead><tr><th>场景与楼层</th><th>任务</th><th>有绕障备选</th><th>位置处理</th><th>明显改道 A → B</th><th>均超限 A → B</th><th>待确认 A → B</th></tr></thead><tbody id="train"></tbody></table></div></article>
+<article id="locations"><div class="row"><h2>为什么没有换 AP？</h2><select id="floor" aria-label="查看楼层候选"></select></div>
+<p>下表只看地图生成的测试路线，不使用找物任务选位置。每层 1 个原位和 15 个新点。浅绿标出原位，编号只在当前楼层有效。</p>
+<div class="tip" id="choice"></div><div class="scroll"><table><thead><tr><th>位置</th><th>水平坐标 X / Z（米）</th><th>明显改道</th><th>均超限</th><th>待确认</th><th>超限与待确认合计</th></tr></thead><tbody id="locationsList"></tbody></table></div></article>
+<article><h2>这些任务里有多少能绕障？</h2><p id="eligible"></p><div class="scroll"><table><thead><tr><th>目标类别</th><th>任务</th><th>有绕障备选</th><th>明显改道 A → B</th><th>待确认 A → B</th></tr></thead><tbody id="categories"></tbody></table></div></article>
+<article><h2>怎么看这些数</h2><p>明显改道指同一起终点，近路即使乐观也超过 2.05 米，备选路即使悲观也不超过 1.95 米。两线需连续至少 1 米相距至少 0.5 米，并从障碍两边通过。每条任务最多计一次。均超限仅指本次找到的所有路线都超限。待确认表示未知信号会影响是否存在达标路线。</p>
+<p>这是 10 厘米信号网格上的选址初筛。只对有限路线进行比较。没有进行 2 厘米全图重建、修改验证集 AP 或运行导航模型。</p></article></section></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id),data=JSON.parse($('data').textContent),fmt=v=>v.toFixed(3),pad=n=>String(n).padStart(4,'0');
+function tab(i){document.querySelectorAll('section').forEach((e,j)=>e.hidden=i!==j);document.querySelectorAll('nav button').forEach((e,j)=>{e.setAttribute('aria-pressed',i===j);e.onclick=()=>tab(j)})}
+$('cases').innerHTML=data.changed.map(r=>'<option value="'+r.id+'">'+pad(r.id)+' · '+(r.repeated?'回路':'转弯')+'</option>').join('');
+function jump(n){$('cases').value=n;const r=data.changed.find(x=>x.id==n);$('gap').innerHTML=r.gaps.map((g,i)=>'<option value="'+i+'">恢复段 '+(i+1)+'</option>').join('');draw()}
+function draw(){
+const r=data.changed.find(x=>x.id==$('cases').value),g=r.gaps[+$('gap').value],p=g.points;
+$('name').textContent=pad(r.id)+' · '+r.key;
+$('why').textContent='这段累计走了 '+(g.length*100).toFixed(2)+' 厘米，最远两点相距 '+(g.diameter*100).toFixed(5)+' 厘米。'+(r.repeated?'整条路线存在回路。':'整条路线没有重复节点。');
+$('scores').innerHTML=[['原计分',r.old],['空间跨度',r.current.peak],['去环后按空间跨度',r.simple.peak],['允许正常转弯的对照',r.bend]].map(([a,v])=>'<tr><td>'+a+'</td><td>'+fmt(v)+' m</td><td class="'+(v>2?'warn':'good')+'">'+(v>2?'超限':'达标')+'</td></tr>').join('');
+let pair,dist=-1;for(const a of p)for(const b of p){let d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d>dist){dist=d;pair=[a,b]}}
+const center=[0,1].map(i=>(Math.min(...p.map(a=>a[i]))+Math.max(...p.map(a=>a[i])))/2),k=174/Math.max(dist,.01),pt=a=>[250+(a[0]-center[0])*k,128+(a[1]-center[1])*k];
+const [x,y]=pt(p[0]),[u,v]=pt(p.at(-1));
+$('diagram').innerHTML='<polyline points="'+p.map(pt).join(' ')+'" stroke="#08755e" stroke-width="7" fill="none" stroke-linejoin="round"/><polyline points="'+pair.map(pt).join(' ')+'" stroke="#c54b29" stroke-dasharray="6 5" stroke-width="3" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="8" fill="#11a375" stroke="white" stroke-width="3"/><rect x="'+(u-6)+'" y="'+(v-6)+'" width="12" height="12" stroke="white" stroke-width="2" fill="#14302d"/><path d="M20 245 h'+(.01*k)+'" stroke="#173c34" stroke-width="3"/><text x="20" y="234">1 cm</text><text x="20" y="25" font-size="13">连续好信号段 · '+p.length+' 个采样点</text>'+p.slice(1,-1).map(a=>'<circle cx="'+pt(a)[0]+'" cy="'+pt(a)[1]+'" r="3" stroke="#08755e" fill="white"/>').join('');
+}
+$('cases').onchange=()=>jump($('cases').value);$('gap').onchange=draw;
+$('radio').innerHTML=data.rays.map((r,i)=>'<article><div class="row"><h2>任务 '+(i?'0991':'0989')+' · 采样点 '+r.sample+'</h2><button onclick="tab(0);jump('+(i?991:989)+')">看恢复段</button></div><p>同一 AP、同一位置。两组分别发出不同方向的射线，合并时对路径去重。单位为 dBm。</p><div class="scroll"><table><thead><tr><th>复核轮次</th><th>第一组</th><th>第二组</th><th>合并估计</th></tr></thead><tbody>'+['saved','fresh','final','combined'].map((k,j)=>'<tr><td>'+['原始重放','新增两组','再独立验证','全部路径合并'][j]+'</td>'+r[k].map(v=>'<td class="'+(v< -75?'warn':'good')+'">'+v.toFixed(2)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>最后一次独立验证中，两组各试了 64 次，分别有 '+r.hits[0]+' 次和 '+r.hits[1]+' 次捕获强反射。完整合并值仅供核查，保留不确定标记。</p></article>').join('');
+function locationTable(){
+const rows=data.probes[$('floor').value],a=rows[0];
+$('choice').textContent='该层共 '+a.n+' 对测试点。'+(a.change?'原位已有 '+a.change+' 对可明显改道，按约定保留。':'有 '+rows.filter(x=>x.change>0).length+' 个新点增加了明显改道机会，但它们的超限与待确认合计都超过了原位确定超限的 '+a.over+' 对。');
+$('locationsList').innerHTML=rows.map((r,i)=>'<tr class="'+(i?'':'active')+'"><td>'+(i?'候选 '+String(i).padStart(2,'0'):'原位')+'</td><td>'+r.xyz[0].toFixed(2)+' / '+r.xyz[2].toFixed(2)+'</td><td>'+r.change+'</td><td>'+r.over+'</td><td>'+r.unknown+'</td><td>'+(r.over+r.unknown)+'</td></tr>').join('');
+}
+$('floor').innerHTML=Object.keys(data.probes).map(k=>'<option>'+k+'</option>').join('');
+$('floor').onchange=locationTable;
+$('floor').value='77mMEyxhs44.L1';locationTable();
+function train(){
+const dev=$('cohort').value==='1',rows=data.train.filter(t=>t.dev===dev);
+$('locations').hidden=dev;
+const group=data.groups[dev?'develop01':'assess01'],c=group.total;
+$('eligible').textContent='共 '+c.n+' 条。找到空间分离的备选路线 '+c.alternate+' 条，其中 '+c.channel+' 条有绕障证据。扣除近路不超过 2.05 米的任务，剩 '+c.eligible+' 条。每个场景等权后，明显改道比例为 '+group.macro.map(x=>(x*100).toFixed(2)+'%').join(' → ')+'。';
+$('categories').innerHTML=Object.entries(group.categories).map(([key,r])=>'<tr><td>'+key+'</td><td>'+r.n+'</td><td>'+r.channel+'</td><td>'+r.a+' → '+r.b+'</td><td>'+r.a_unknown+' → '+r.b_unknown+'</td></tr>').join('');
+const pair=(t,k)=>t.a[k]+' → '+t.b[k],sum=(s,k)=>rows.reduce((a,r)=>a+r[s][k],0);
+$('metrics').innerHTML=[['明显改道','change'],['均超限','over'],['待确认','unknown'],['改道机会增加的场景',null]].map(([name,k])=>'<div><span>'+name+'</span><b>'+(k?sum('a',k)+' → '+sum('b',k):rows.filter(t=>t.b.change>t.a.change).length+' / 10')+'</b></div>').join('');
+$('scope').textContent=dev?'开发组复用历史训练楼层与信号图。':'独立组有 4 层进入新旧 AP 对照，另外 6 层保留原位。只有这 4 层有可能出现净增加，所以即使全部改善也达不到 5 个场景的门槛。';
+$('train').innerHTML=rows.map(t=>'<tr class="'+(t.selected?'active':'')+'"><td class="tabular">'+t.key+'</td><td>'+t.a.n+'</td><td>'+group.floors[t.key].channel+'</td><td>'+t.reason+(t.selected?' '+String(t.selected).padStart(2,'0'):'')+'</td><td>'+pair(t,'change')+'</td><td>'+pair(t,'over')+'</td><td>'+pair(t,'unknown')+'</td></tr>').join('')
+}
+$('conclusion').textContent=(data.gate?'通过初筛。':'未通过放量条件。独立组最终全部保留原位，A 和 B 的路线结果相同。')+'独立组要求明显改道比例提高至少 5 个百分点、至少 5 个场景净增加、均超限数不增加、没有未决判断。';
+$('cohort').onchange=train;tab(0);jump(989);train()
+</script></body></html>

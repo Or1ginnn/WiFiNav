@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 沿途恢复判定与训练场景选址
+
+`tools/wifinav_spatial.py` 复核恢复与争议点，`wifinav_spatial_compare.py` 做独立计分，`wifinav_reference_guard.py` 和 `wifinav_guard_replay.py` 做发布检查和历史重放。同目录 `wifinav_train_{layout,check,pairs,audit}.py` 分别准备路线、筛选位置、计算独立组和核查任务。用 `wifinav_spatial_report.py` 与同名 HTML 模板生成本机报告。[结果和复核入口](experiments/wifinav_spatial_2026-12-17.md)
+
 ## AP 新旧位置对照
 
 `tools/wifinav_ap_preview.py` 检查楼面、净空并生成候选。`tools/wifinav_ap_preview_report.py` 与同名 HTML 模板仅在本机生成交互地图和坐标表。[五层预览](experiments/wifinav_ap_preview_2026-12-17.md)

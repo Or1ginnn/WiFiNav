@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-17 恢复计分与选址复核
+
+服务器 `runtime/diagnostics/wifinav_spatial_20261217/`。复用 Habitat 0.3.0 与独立 Sionna RT 2.2.0，GPU 0、1、2 的 64 个成对初筛作业均结束。未改暂停队列。原始信号文件留在服务器，本机只取核验摘要和必要的逐行记录。详见[实验记录](experiments/wifinav_spatial_2026-12-17.md)。
+
 ## 2026-12-17 AP 位置预览
 
 服务器 `runtime/diagnostics/wifinav_ap_preview_20261217/run02/sites.json` 已完成五层几何检查。复用 Mitsuba CPU 环境，未占用 GPU，未更改暂停队列。run01 类型错误保留。[复现与核验](experiments/wifinav_ap_preview_2026-12-17.md)
