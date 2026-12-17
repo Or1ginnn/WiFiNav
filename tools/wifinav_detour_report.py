@@ -81,8 +81,11 @@ def check_floor(file,key):
         j,_,a,b=choices[len(choices)//2]
         displays.append(dict(label=label,pair=j+1,base=display(a),other=display(b),gap=b['gap'],
                              centers=c[b['islands']].round(5).tolist()))
+    moderate=len({j for j,label,a,b in examples
+                  if label=='same' and b['length']<=1.5*a['length']})
+    assert moderate<=stats['counts']['same']
     return dict(stats,examples=displays,n=len(rows),nodes=len(p),edges=doc['edges'],
-                checked=len(examples)),ods,doc['field'],doc['mesh']
+                moderate=moderate),ods,doc['field'],doc['mesh']
 
 
 def export(root):
@@ -146,11 +149,11 @@ def render(summary,local,out):
     with (out/'floors.csv').open('x',encoding='utf-8-sig',newline='') as fh:
         w=csv.writer(fh)
         w.writerow(['楼层','初筛','同层正式任务数','两轮重复点对数']+
-                   [s+' · '+x for s in ('第一轮','第二轮') for x in ['分组','样本数',*NAMES,'两路达标组1','两路达标组2','绕过障碍数']])
+                   [s+' · '+x for s in ('第一轮','第二轮') for x in ['分组','样本数',*NAMES,'两路达标组1','两路达标组2','绕过障碍数','两路达标且备选路多走不超过50%']])
         for f in records:
             row=[f['name'],LABELS[f['group']],f['tasks'],f['overlap']]
             for r in f['runs']:
-                row.extend([LABELS[r['group']],r['n'],*[r['counts'][k] for k in CODES],*r['same'],r['islands']])
+                row.extend([LABELS[r['group']],r['n'],*[r['counts'][k] for k in CODES],*r['same'],r['islands'],r['moderate']])
             w.writerow(row)
     context=dict(records=records,labels=LABELS,notes=NOTES,codes=CODES,names=NAMES,
                  manifests=d['manifests'],config=d['config'])

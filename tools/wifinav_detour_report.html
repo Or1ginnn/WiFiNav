@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiFiNav · 楼层改道潜力</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#173832;font-variant-numeric:tabular-nums}header{background:#10332f;color:white;padding:24px 0 28px}main,.wide{width:min(96%,1460px);margin:auto}header small{color:#9ed1c4;font:600 12px monospace;letter-spacing:2px}h1,h2,h3,p{margin:0}h1{font-size:29px}h2{font-size:21px}h3{font-size:15px}header p{color:#d3ebe5}a{color:inherit}.flex{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}button,select,input{color:inherit;font:inherit;padding:7px 12px;background:white;border:1px solid #c5d5cf;border-radius:8px}button,select{cursor:pointer}button:hover{background:#edf8f2}button.active{border-color:#0d7762;background:#e2f4eb;color:#08614f}#cards{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:16px 0}#cards button{text-align:left;padding:11px 15px;border-radius:12px}#cards strong{font-size:26px;line-height:1.3;margin-right:5px}small,.dim{color:#57716a}#cards small{display:block}#stage{display:grid;grid-template-columns:260px minmax(0,1fr) 312px;gap:14px;align-items:start}.panel{background:white;border-radius:14px;border:1px solid #dce6e0;overflow:hidden}.pad{padding:16px}.side{padding:13px}.side input{width:100%;margin:10px 0}#list{max-height:635px;overflow:auto}#list button{padding:10px;text-align:left;display:block;width:100%;border-color:transparent;border-bottom-color:#e9efeb}#list button.active{border-color:#5da492}#list b{font:600 14px monospace}.pill{background:#e8f5f0;color:#08715b;border-radius:5px;font-size:12px;padding:2px 7px}#tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}#example{max-width:100%}#map{display:block;width:100%;height:clamp(340px,49vh,620px);background:#eef2f1}.legend{display:flex;gap:7px 15px;flex-wrap:wrap;font-size:12px;color:#37544d;padding:10px 16px}.legend i{display:inline-block;width:11px;height:11px;background:var(--c);margin-right:4px;border-radius:2px;vertical-align:-1px}.call{padding:12px 14px;background:#edf7f1;border-left:3px solid #40957b;margin:12px 0}.warn{background:#fff6e6;border-color:#e8a853}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:7px 3px;text-align:right;border-bottom:1px solid #e6ece8}td:first-child,th:first-child{text-align:left}th{color:#526c65;font-weight:500}tr.em{font-weight:650;color:#08715b}#explain{margin:13px 0;padding:0 1px}details{margin:15px 0 28px}summary{cursor:pointer;font-weight:600}details p{margin-top:10px}code{overflow-wrap:anywhere}#lineTable{padding-top:0}#lineTable small{display:block;margin-top:9px}
+@media(max-width:1120px){#stage{grid-template-columns:230px minmax(0,1fr)}#summary{grid-column:1/-1}#cards{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:700px){#stage{display:block}#list{display:flex;max-height:84px}#list button{min-width:194px}.panel{margin-top:10px}#cards{grid-template-columns:repeat(2,1fr);gap:6px}#cards button{padding:7px 10px}h1{font-size:23px}#cards strong{font-size:20px}#map{height:340px}}
+</style></head>
+<body><header><div class="wide"><small>WIFINAV　/　OBJECTNAV　　·　　VAL　 02 CM</small><div class="flex"><h1>哪些楼层值得试新 AP？</h1><a href="floors.csv" download>下载逐层清单 ↓</a></div><p>36 个场景 · 原 AP 全部保留 · 两轮不同种子抽样。下方地图用测试起终点展示通路，未运行机器人。</p></div></header>
+<main><div id="cards"></div>
+<div id="stage">
+<aside class="panel side"><div class="flex"><b>楼层清单</b><small id="count"></small></div><input aria-label="筛选场景" id="query" placeholder="输入场景名或楼层"><div id="list"></div></aside>
+<section class="panel"><div class="pad"><div class="flex"><h2 id="title"></h2><span id="badge" class="pill"></span></div><div class="dim" id="meta"></div>
+<div id="tabs"><button id="a">第一轮</button><button id="b">第二轮</button><select id="example" aria-label="示例类型"></select></div></div>
+<canvas id="map"></canvas>
+<div class="legend"><span><i style="--c:#1760cd"></i>近路</span><span><i style="--c:#ef7618"></i>备选路</span><span><i style="--c:#bce0c2"></i>≥ −67</span><span><i style="--c:#89c0ce"></i>−75 至 −67</span><span><i style="--c:#a98dc0"></i>低于 −75 dBm</span><span>灰白 · 未采样</span></div>
+<div class="pad" id="lineTable"></div></section>
+<section class="panel pad" id="summary"><h3>筛查依据</h3><div id="why" class="call"></div><div id="numbers"></div><div class="dim" id="explain"></div><small>相同起终点每轮只计一次。正式任务数仅说明同层范围，不参与排序，也不表示有多少机器人会改道。</small></section>
+</div>
+<details class="panel pad"><summary>查看筛查规则、限制与批次记录</summary>
+<p>每层每轮最多 128 对起终点，由地图生成，分两个子组。路径按 2 cm 可走区域构建约 10 cm 间距的搜索图，经 Habitat 检查。临时遮挡近路中段的三个位置，分别找同一终点的替代路径。两线须有连续至少 1 m 分离至少 0.5 m，且合围一个可容纳半径 12 cm 圆的不可通行区域。只在空地分开不计入。图中灰白区可能包含墙、家具或未采样区域，不能据此认定不同房间。</p>
+<p>用固定 AP 的 2 cm 仿真信号计量。低于 −75 dBm 计严重弱区，连续恢复 5 cm 才重置。保守按所有不确定点都弱仍 ≤1.95 m 算达标，全部正常仍 &gt;2.05 m 算超限。其余为临界。此处为选址筛查留余量，正式限制仍是 2 m。</p>
+<p>每轮优先检查有没有改道达标的例子。若没有，再看两个子组是否各有至少 2 对近路及所有合格备选路都达标，其次检查是否各有至少 2 对两路都超限。两轮分组相同才采用。每层的“保守计数”取两轮中较小的样本数。多走不超过 50% 仅为附加对照，不改变分组或正式计分。地图示例按同类备选路的额外距离取中间一条，仅用于说明。</p>
+<p>两轮基于同一张地图，多个点对可能共享同一处障碍，不能当作独立场景。两次都没找到不等于无路。未测试移动 AP 的效果，也未复验安装净空。此页不用于任务验收。</p><div id="pins"></div></details>
+</main>
+<script type="application/json" id="payload">__DATA__</script><script>
+const $=id=>document.getElementById(id),D=JSON.parse($('payload').textContent),all=D.records;
+const labels={all:'全部楼层',...D.labels},metric={keep:'gain',probe:'same',bottleneck:'weak',contrast:'loss'};
+let group='all',current,round=0,bitmap,route,version=0;
+const subset=g=>all.filter(f=>g==='all'||f.group===g),total=a=>a.reduce((v,f)=>v+f.tasks,0);
+$('cards').innerHTML=Object.keys(labels).filter(g=>subset(g).length).map(g=>`<button id="c-${g}" data-g="${g}">${labels[g]}<div><strong>${subset(g).length}</strong>层</div><small>同层 ${total(subset(g))} 条任务</small></button>`).join('');
+$('cards').onclick=e=>{const b=e.target.closest('button');if(b){group=b.dataset.g;$('query').value='';filter()}};
+function filter(){
+ document.querySelectorAll('#cards button').forEach(b=>b.classList.toggle('active',b.dataset.g===group));
+ const a=subset(group).filter(f=>f.name.toLowerCase().includes($('query').value.toLowerCase().trim()));
+ $('count').textContent=a.length+' / 75';
+ $('list').innerHTML=a.map(f=>`<button data-k="${f.name}"><b>${f.name}</b><br><small>${labels[f.group]} · ${metric[f.group]?'保守计数 '+f.support:'同层任务 '+f.tasks}</small></button>`).join('')||'没有匹配的楼层';
+ $('list').scrollLeft=$('list').scrollTop=0;
+ for(const p of document.querySelectorAll('#stage section'))p.hidden=!a.length;
+ if(a.length)show(a[0]);
+}
+$('query').oninput=filter;
+$('list').onclick=e=>{const b=e.target.closest('button');if(b)show(all.find(f=>f.name===b.dataset.k))};
+function show(f){
+ current=f;bitmap=null;round=0;const v=++version;
+ document.querySelectorAll('#list button').forEach(b=>b.classList.toggle('active',b.dataset.k===f.name));
+ $('title').textContent=f.name;$('badge').textContent=labels[f.group];
+ $('meta').textContent='同层 '+f.tasks+' 条正式任务　·　两轮重复测试点对 '+f.overlap+' 对';
+ $('why').textContent=D.notes[f.group];$('why').classList.toggle('warn',['mixed','bottleneck','limited'].includes(f.group));
+ const [a,b]=f.runs;
+ $('numbers').innerHTML='<table><tr><th>点对分类</th><th>第一轮</th><th>第二轮</th></tr>'+['n',...D.codes].map((k,j)=>`<tr class="${k===metric[f.group]?'em':''}"><td>${j?D.names[j-1]:'测试点对'}</td><td>${j?a.counts[k]:a.n}</td><td>${j?b.counts[k]:b.n}</td></tr>`).join('')+'</table>';
+ $('explain').textContent='两轮分别绕过 '+a.islands+' 和 '+b.islands+' 处不同的不可通行区域。'+(f.group==='probe'?'其中两路达标、且有备选路多走不超过 50% 的点对分别有 '+a.moderate+' 和 '+b.moderate+' 对。两路均达标的子组计数为 '+a.same.join(' / ')+' 和 '+b.same.join(' / ')+'。':'');
+ pick(0);const image=new Image();image.onload=()=>{if(v===version){bitmap=image;draw()}};image.src='data:image/png;base64,'+f.image;
+}
+function pick(i){
+ round=i;$('a').classList.toggle('active',!i);$('b').classList.toggle('active',!!i);
+ const a=current.runs[i].examples;$('example').disabled=!a.length;
+ $('example').innerHTML=a.map((e,j)=>`<option value="${j}">${D.names[D.codes.indexOf(e.label)]} · 点对 ${e.pair}</option>`).join('')||'<option>本轮未找到绕障示例</option>';select()
+}
+$('a').onclick=()=>pick(0);$('b').onclick=()=>pick(1);$('example').onchange=select;
+function select(){
+ route=current.runs[round].examples[$('example').selectedIndex];
+ $('lineTable').innerHTML=route?'<table><tr><th>路线</th><th>距离</th><th>最长严重弱段</th></tr>'+[route.base,route.other].map((r,i)=>`<tr><td>${i?'备选路':'近路'}</td><td>${r.length.toFixed(2)} m</td><td>${r.peak.toFixed(3)} m</td></tr>`).join('')+'</table><small>备选路有连续 '+route.gap.toFixed(2)+' m 距近路至少 0.5 m。表内取原仿真值，右侧分类还考虑不确定点。</small>':'本轮没有满足空间分离和绕障条件的样例，保留底图供复查。';
+ draw()
+}
+function draw(){
+ if(!bitmap)return;
+ const c=$('map'),w=c.clientWidth,h=c.clientHeight,r=Math.min(2,devicePixelRatio||1);
+ c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.scale(r,r);
+ const s=Math.min((w-54)/bitmap.width,(h-44)/bitmap.height),x=(w-bitmap.width*s)/2,y=(h-bitmap.height*s)/2;
+ g.imageSmoothingEnabled=false;g.drawImage(bitmap,x,y,bitmap.width*s,bitmap.height*s);
+ const pt=p=>p.map((v,i)=>(i?y:x)+((v-current.origin[i])/.02+.5)*s);
+ function mark(p,txt,color,off){const [a,b]=pt(p);g.beginPath();g.arc(a,b,6,0,7);g.lineWidth=2;g.strokeStyle='white';g.fillStyle=color;g.fill();g.stroke();g.font='600 13px sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeText(txt,a,b+off);g.fillText(txt,a,b+off)}
+ if(route){
+ for(const [j,v] of [route.base,route.other].entries()){
+ g.beginPath();g.lineJoin=g.lineCap='round';for(const p of v.path)g.lineTo(...pt(p));
+ g.strokeStyle='white';g.lineWidth=6;g.stroke();g.strokeStyle=j?'#ef7618':'#1760cd';g.lineWidth=4;
+ if(j)g.setLineDash([7,4]);g.stroke();g.setLineDash([])
+ }
+ mark(route.base.path[0],'起','#075d4c',-10);mark(route.base.path.at(-1),'终','#222c43',18)
+ }
+ mark(current.ap,'AP','#cf382c',-10);
+ const m=[.2,.5,1,2,5].filter(v=>v*s/.02<80).at(-1)||.1;
+ g.fillStyle='#ffffffd9';g.fillRect(6,h-35,91,31);g.fillStyle='#173832';g.fillRect(12,h-11,m*s/.02,2);g.textAlign='left';g.fillText(m+' m',12,h-17)
+}
+$('pins').innerHTML=D.manifests.map((v,i)=>'<p>第 '+(i+1)+' 轮 · '+D.config[i].commit.slice(0,7)+'<br><code>'+v+'</code></p>').join('');
+addEventListener('resize',draw);filter()
+</script></body></html>
