@@ -59,12 +59,14 @@ class RecoveryTest(unittest.TestCase):
         self.assertTrue(lo<2.2<=hi+1.e-9)
 
     def test_random_replay(self):
+        from wifinav_retest_verify import longest
         rng=np.random.default_rng(645)
         for _ in range(220):
             p=np.vstack([[0.,0.],np.cumsum(rng.normal(size=(20,2))*.015,axis=0)])
             d=np.linalg.norm(np.diff(p,axis=0),axis=1)
             w=rng.random(20)<.31
             expected=brute(p,w,d)
+            self.assertAlmostEqual(longest(p,d,w),expected)
             self.assertAlmostEqual(peak(p,w,d),expected)
             self.assertAlmostEqual(peak(p[::-1],w[::-1],d[::-1]),expected)
 
@@ -103,6 +105,10 @@ class RecoveryTest(unittest.TestCase):
         from contextlib import nullcontext
         import types,sys
         from wifinav_retest_radio import direct_rows
+        from wifinav_retest_assess import uncertain
+        p=np.array([[np.nan]*3,[-80.]*3,[-69.]*3])
+        n=np.array([[-1]*3,[0]*3,[2,1,3]])
+        self.assertEqual(uncertain(p,n).tolist(),[True,True,False])
         from wifinav_recovery import score
         through=types.SimpleNamespace(precise_check=nullcontext,tiny=lambda a,b: abs(a)<1.e-19)
         ray=[((1,),None,None,1.e-22j,None,None,False)]

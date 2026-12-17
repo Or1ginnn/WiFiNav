@@ -38,6 +38,10 @@ def gate(a,b,eligible,improved,potential,pending):
                 original=delta>=need and improved>=5 and b['over']<=a['over'] and not (a['unknown']+b['unknown']))
 
 
+def uncertain(p,c):
+    return (np.ptp(p,axis=1)>3)|(c[:,:2].min(axis=1)<=0)|((p.min(axis=1)<-75)&(p.max(axis=1)>=-75))
+
+
 def data(root,scope,i,z,files):
     folder=root/scope/str(i)
     if not (folder/'done.json').exists():
@@ -63,7 +67,7 @@ def data(root,scope,i,z,files):
         assert np.isnan(p[unknown[ix]]).all() and np.isfinite(p[~unknown[ix]]).all()
         flags=np.zeros(len(values),bool)
         if len(ix):
-            flags[ix]=(np.ptp(p,axis=1)>3)|(c[:,:2].min(axis=1)==0)|((p.min(axis=1)<-75)&(p.max(axis=1)>=-75))
+            flags[ix]=uncertain(p,c)
         assert np.array_equal(flags,f['mask']) and int(flags.sum())==meta['uncertain']
         assert flags[unknown].all()
         # Use the optimistic bound for nominal scoring only. All decisions
