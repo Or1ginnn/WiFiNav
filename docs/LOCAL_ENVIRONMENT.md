@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-17 通信参考路线与选址验收
+
+服务器 `runtime/diagnostics/wifinav_trade_20261217/` 在 Habitat 0.3.0 环境用 CPU 重放并搜索，复用已有 2 cm 场，不占 GPU。交互报告仅在本机 `runtime/reports/wifinav_trade_20261217/index.html`。[验收记录](experiments/wifinav_trade_2026-12-17.md)。
+
 ## 2026-12-17 训练楼层 2 cm 路线复核
 
 服务器 `runtime/diagnostics/wifinav_dense_20261217/` 复用 Habitat 和 Sionna RT 2.2.0，GPU 0、1、2 已释放。仅首层全场仿真，另 9 层沿线检查。网页仅在本机 `runtime/reports/wifinav_dense_20261217/index.html`。[复核记录](experiments/wifinav_dense_2026-12-17.md)。
