@@ -47,3 +47,14 @@ class DenseTest(unittest.TestCase):
         self.assertLessEqual(x['high'],2.)
         self.assertGreater(x['length'],2.18)
         self.assertEqual([x['line'][0],x['line'][-1]],[0,109])
+
+    def test_lower_bound_limits_only_work(self):
+        from wifinav_dense_bound import bounded_search
+        from wifinav_dense_check import Routes
+        p=np.array([[i*.02,0.,j*.02] for j in range(6) for i in range(110)])
+        z=dict(p=p,xyz=p,ij=edges(p,p)[0])
+        eng=Routes(z,np.where(p[:,2]>.07,-60.,-80.),np.zeros(len(p),bool),lambda i,j:True)
+        full=eng.solve(0,109,False)
+        self.assertIsNone(bounded_search(z,eng,0,109,2.19))
+        b=bounded_search(z,eng,0,109,full['length']+1e-6)
+        self.assertAlmostEqual(b['length'],full['length'])

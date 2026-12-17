@@ -11,6 +11,8 @@ from scipy.spatial import cKDTree
 
 from wifinav_dense_examples import read
 from wifinav_dense_check import EXAMPLES,Routes,measure,block
+from wifinav_recovery import extend,search
+from types import SimpleNamespace
 from wifinav_dense_radio import inputs
 from wifinav_dense_paths import nav
 from wifinav_grid2 import archive,checked,commit,compute,digest,load,validate,write
@@ -57,6 +59,41 @@ def evidence(root,i,extra=None):
     return row,z,db,mask
 
 
+def bounded_search(sub,engine,s,t,limit):
+    # Only discard directed edges proven too long even with perfect coverage.
+    # This also prevents large numbers of short backwards steps in a tight tie.
+    p=sub['p']
+    u,v=sub['ij'].T
+    dist=np.linalg.norm(p[u]-p[v],axis=1)
+    mat=csr_matrix((dist,(u,v)),shape=(len(p),len(p)))
+    left,right=dijkstra(mat+mat.T,indices=[s,t])
+    use=np.minimum(left[u]+right[v],left[v]+right[u])+dist<=limit+1.e-8
+    adj=[[] for _ in p]
+    extend(adj,p,SimpleNamespace(tree=engine.tree,db=engine.db),
+           list(map(tuple,sub['ij'][use].tolist())),set(),.05)
+    fwd=[[(j,d,r,h) for j,d,r,h in row if left[i]+d+right[j]<=limit+1.e-8]
+         for i,row in enumerate(adj)]
+    rev=[[(j,d,r,h) for j,d,r,h in row if right[i]+d+left[j]<=limit+1.e-8]
+         for i,row in enumerate(adj)]
+    while True:
+        best=search(fwd,s,t,2.,p)
+        if best is None or best[1]>limit:
+            return None
+        line,cost=best
+        bad=[(a,b) for a,b in zip(line,line[1:]) if not engine.valid(a,b)]
+        if not bad:
+            break
+        for a,b in bad:
+            for x,y in [(a,b),(b,a)]:
+                for graph in [fwd,rev]:
+                    graph[x]=[e for e in graph[x] if e[0]!=y]
+    back=search(rev,t,s,2.,p)
+    assert back and abs(back[1]-cost)<1.e-7
+    ans=measure(p,line,engine.tree,engine.db,engine.u)
+    assert abs(ans['length']-cost)<1.e-7 and ans['high']<=2+1.e-9
+    return ans
+
+
 def propose(args):
     from wifinav_v2_routes import legal
     root,i,extra=args
@@ -75,7 +112,7 @@ def propose(args):
         return legal(finder,sub['p'][a],sub['p'][b],y,tol)
     engine=Routes(sub,optimistic,np.zeros_like(mask),valid)
     try:
-        route=engine.solve(int(remap[s]),int(remap[t]),False)
+        route=bounded_search(sub,engine,int(remap[s]),int(remap[t]),base['length']+SLACK)
     except RuntimeError as err:
         if str(err)!='recovery state budget exhausted, no certificate':
             raise
@@ -96,7 +133,7 @@ def prepare(root,out,extra):
     ids=[i for i,row in enumerate(base) if row['state']=='pending']
     if extra:
         prior=load(extra[-1]/'summary.json')
-        ids=[i for i in ids if str(i) in prior['cases'] and prior['cases'][str(i)]['state']=='fail']
+        ids=[i for i in ids if str(i) in prior['cases'] and prior['cases'][str(i)]['state'] in ('fail','budget')]
     with ProcessPoolExecutor(6) as pool:
         jobs=dict(pool.map(propose,[(root,i,extra) for i in ids]))
     write(out/'plan.json',dict(commit=commit(),code=digest(Path(__file__)),slack=SLACK,jobs=jobs,
