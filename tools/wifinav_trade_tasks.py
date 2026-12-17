@@ -35,13 +35,17 @@ def attach(base,edges,native):
     return points,np.vstack((edges,sorted(extra))),geo
 
 
-def run(pair):
+def run(pair, *, site_field=None):
     from wifinav_v2_routes import legal
     from objectnav_floor_protocol import SingleFloor
     from audit_objectnav_benchmark import physical_check
     folder,j=pair
     info,g,fid,jobs=inputs(FIRST)
-    job,=[t for t in jobs if t['j']==j]
+    if site_field is None:
+        job,=[t for t in jobs if t['j']==j]
+    else:
+        job,receiver_field=site_field
+        assert job['key']==FIRST and job['j']==j
     finder,y,tol=nav(info,g,fid)
     rule=SingleFloor(finder,y,tol,.2,500)
     _,z=read(SRC,FIRST)
@@ -51,7 +55,8 @@ def run(pair):
     mask=np.zeros(rc.max(axis=0)+1,bool)
     mask[tuple(rc.T)]=True
     centers=obstacles(mask,origin)
-    db,u,hashes=field(SRC,job,z)
+    db,u,hashes=field(SRC,job,z) if site_field is None else receiver_field
+    assert len(db)==len(u)==len(z['xyz'])
     engine=Engine(folder/'segments.so',False)
 
     @lru_cache(2)

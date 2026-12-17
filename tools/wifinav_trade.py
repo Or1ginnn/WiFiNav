@@ -143,11 +143,15 @@ def choose(base,solve):
     return 'change',candidate
 
 
-def run(pair):
+def run(pair, *, site_field=None):
     from wifinav_v2_routes import legal
     folder,j=pair
     info,g,fid,jobs=inputs(FIRST)
-    job,=[t for t in jobs if t['j']==j]
+    if site_field is None:
+        job,=[t for t in jobs if t['j']==j]
+    else:
+        job,receiver_field=site_field
+        assert job['key']==FIRST and job['j']==j
     finder,y,tol=nav(info,g,fid)
     cfg,z=read(SRC,FIRST)
     p,xyz=z['p'],z['xyz']
@@ -157,7 +161,8 @@ def run(pair):
     mask=np.zeros(rc.max(axis=0)+1,bool)
     mask[tuple(rc.T)]=True
     centers=obstacles(mask,origin)
-    db,u,hashes=field(SRC,job,z)
+    db,u,hashes=field(SRC,job,z) if site_field is None else receiver_field
+    assert len(db)==len(u)==len(z['xyz'])
     engine=Engine(folder/'segments.so',False)
     @lru_cache(None)
     def valid(a,b):
