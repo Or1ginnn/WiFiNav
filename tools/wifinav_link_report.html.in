@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 同一任务，Wi-Fi 会改变走法吗？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#15332f;font:15px/1.55 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1370px;padding:24px 4%;margin:auto}h1{margin:4px 0;font-size:clamp(23px,2.3vw,34px);letter-spacing:-.03em}h2{font-size:17px;margin:0}p{margin:5px 0}small,.muted,footer{font-size:13px;color:#526c67}b,a{color:#006b58}.brand{letter-spacing:.14em;font:700 13px monospace;color:#257063}
+section,article,details{background:white;border:1px solid #d4e0db;border-radius:14px;overflow:hidden}section{display:grid;grid-template-columns:1fr 1.2fr;gap:24px;align-items:center;margin:16px 0;padding:15px 20px}
+table{width:100%;border-collapse:collapse}th,td{text-align:right;padding:6px 8px;font-size:14px;border-bottom:1px solid #dee7e2;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-weight:500;color:#48655e}tr:last-child td{border:0}
+.green{background:#e6f4ec;font-weight:700}nav,.row,.group,footer{display:flex;gap:9px;align-items:center;flex-wrap:wrap;justify-content:space-between}nav{background:#123d38;padding:12px 15px;border-radius:12px;color:white}
+button,select{font:inherit;padding:6px 9px;min-height:36px;border-radius:8px;border:1px solid #bfcfc9;color:#143531;max-width:100%;background:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}button:hover:not(:disabled){background:#dff1e9;color:#124a40}
+article{margin:12px 0}article .row{padding:12px 16px}canvas{display:block;width:100%;height:clamp(345px,46vh,590px);background:#dfe9e5;cursor:crosshair}
+#verdict{padding:12px 17px;border-left:4px solid #177966;background:#e4efe8}label{display:inline-flex;align-items:center;gap:5px;font-size:14px;cursor:pointer}input{accent-color:#126557;margin:0}
+i{display:inline-block;width:19px;border-top:3px solid #0879b2}i.old{border-top:3px dashed #d88c06}i.prev{border-top:3px dotted #a44986}
+details{padding:14px 16px;margin:12px 0}summary{cursor:pointer;font-weight:600}details p{max-width:88ch;margin:10px 0}.group{justify-content:flex-start;gap:14px}.scroll{overflow:auto}#layers{background:#f8fbf9;border-top:1px solid #e3ebe7;padding:9px 16px;justify-content:flex-start;gap:18px}
+#ap button[aria-pressed=true]{background:#006452;color:white;border-color:#006452}#ap{gap:5px}
+#scale{width:136px;height:9px;border-radius:10px;background:linear-gradient(to right,#705381,#767ec0,#559ebe,#45b79b,#b3ca7c,#f6cb65)}
+#legend{padding:8px 16px;font-size:13px}#details{margin:4px 0}#meta{padding:9px 16px}.warn{color:#934b1d}footer{margin-top:16px}.fig{position:relative}#tip{position:absolute;background:#113b37;color:white;pointer-events:none;border-radius:6px;font:13px/1.6 system-ui;padding:4px 8px;white-space:nowrap}
+@media(max-width:920px){main{padding:14px 10px}section{grid-template-columns:1fr;padding:12px;gap:10px}nav{padding:10px}button,select{font-size:14px}th,td{font-size:13px;padding:6px}#layers{gap:12px}.row{gap:8px}#task{max-width:56vw}#summary{font-size:13px}#scale{width:90px}section>div{min-width:0}}
+</style></head>
+<body><main>
+<div class="brand" id="brand">WIFINAV　/　TRAIN　·　2 CM</div>
+<h1>同一任务，Wi-Fi 会改变走法吗？</h1>
+<p id="desc"></p>
+<section><div id="lead"></div><div class="scroll"><table id="summary"></table></div></section>
+<nav><select id="group" aria-label="筛选任务"></select><select id="floor" aria-label="选择楼层"></select>
+<div class="row"><button id="prev" aria-label="上一条">‹</button><select id="task" aria-label="选择任务"></select><button id="next" aria-label="下一条">›</button></div><span id="count"></span></nav>
+<article>
+<div class="row"><div><h2 id="name"></h2><small id="pos"></small></div><div class="group" id="ap"></div></div>
+<div class="row" id="layers">
+<label><input type="checkbox" checked id="heat">RSSI 热力</label>
+<label><input type="checkbox" checked id="weak">−75 dBm 边界</label>
+<label><input type="checkbox" id="good">−67 dBm 边界</label>
+<label><input type="checkbox" checked id="near"><i class="old"></i>几何最短路</label>
+<label><input type="checkbox" checked id="alt"><i></i>通信最优路</label>
+<label id="prevLabel"><input type="checkbox" id="old"><i class="prev"></i>上版绕障</label>
+<button id="zoom">放大路线</button></div>
+<div class="fig"><canvas id="map" aria-label="楼层 AP、模拟接收功率与路线"></canvas><span id="tip" hidden></span></div>
+<div class="row" id="legend"><div class="group"><strong style="color:#b83627">● AP</strong><span>🟢 起点</span><span>◉ 参考停点</span><span>灰点 · 信号待核</span></div><div class="group">−95 <span id="scale"></span> −45 dBm　移动指针查看读数</div></div>
+<div id="verdict"></div><div class="scroll"><table id="details"></table></div><div id="meta" class="muted"></div>
+</article>
+<details open><summary>各楼层的选址依据</summary><p class="muted">同层各位置都用同一组地图起终点检验。表中统计地图点对，与上方的找物任务分开。只有严格换通道达标和实质收益都增加，涉及的障碍数不减少，超限与未决均不增加，才接受试放位置。点击楼层可查看该层所有任务。</p>
+<div class="scroll"><table id="sites"></table></div></details>
+<details><summary>信号和路线怎么算？</summary>
+<p>红点为该层固定发射机的地面投影。发射端离地 1.6 m，接收端离地 0.6 m。Sionna RT 按场景几何仿真路径功率，在 2 cm 网格上记录 RSSI。颜色只表示模拟接收功率，无法直接代表丢包或时延。每套布局内同层任务共用一个 AP，信号图和路线成对切换。</p>
+<p>黄虚线是同一张 2 cm 导航图上起点到固定参考停点的几何最短路。蓝线先要求最长连续严重弱段不超过 2 m 且不超过黄线，再比较总成本。每米正常路计 1，低于 −75 dBm 时每米计 2 至 3，信号越弱代价越高，−85 dBm 起封顶。即 J = 路长 + 严重弱段总长 + 沿路积分 clip((−75−RSSI)/10, 0, 1)。同分保留黄线。−67 dBm 仅作覆盖参考。短暂回暖按 5 cm 恢复规则复核。</p>
+<p>“实质收益”要求确实绕远、连续至少 1 m 离近路至少 0.5 m，并使累计或最长严重弱段至少减少 0.5 m，或把连续超过 2.05 m 降到 1.95 m 以内。“严格换通道达标”还要求分处障碍物两侧并跨过这对带余量的门槛。满足后者也不证明所有其他路线都行不通。</p>
+<p>所有路线都在固定停点和本次图上比较。无达标解仅限这张图。待核结果不画蓝线、不计收益。灰点表示补算后仍不稳定的接收点。上版绕障路线仅作几何对照。这里没有运行导航模型，真实 AP 与全图信号仅用于离线评估。</p></details>
+<footer id="foot"></footer>
+</main><script>
+const D=@@DATA@@,$=id=>document.getElementById(id),fmt=v=>v.toFixed(2),
+cats={chair:'椅子',bed:'床',plant:'盆栽',tv_monitor:'电视',toilet:'马桶',sofa:'沙发'},
+kinds={same:'沿原路',local:'局部调整',separated:'明显偏离',channel:'换通道',over:'图上超限',unknown:'待核'},
+reason={budget:'搜索达到上限',radio:'不稳定信号影响了比较',loop:'候选路线出现自交或紧密折返',disconnected:'起点和参考停点在图上未连通'};
+const floors=D.floors,all=[],counts=D.counts,preview=!!D.preview;
+let pool=[],at=0,arm='A',zoom=false,hit=null;
+const tr=(a,cls='',tag='td')=>'<tr class="'+cls+'">'+a.map(x=>'<'+tag+'>'+x+'</'+tag+'>').join('')+'</tr>';
+const head=a=>tr(a,'','th');
+const armName=(f,a)=>(a==='A'?'原位':'试放')+' · AP '+f.arms[a].site.index+(f.selected===a?' ✓':'');
+$('sites').innerHTML=head(['楼层','点对','AP','严格换通道达标','实质收益','超限','待核','选址']);
+for(const [k,f] of Object.entries(floors)){
+ for(const [a,x] of Object.entries(f.arms)){
+  const s=x.stats,sel=a===f.selected;
+  $('sites').innerHTML+=tr(['<button data-key="'+k+'">'+k+'</button>',s.n,armName(f,a),s.change,s.material,s.over,s.unknown,sel?(a==='A'?'保留原位':'接受试放'):'仅对照'],sel?'green':'')
+ }
+ for(const [id,r] of Object.entries(f.arms[f.selected].rows)){
+  all.push({k,f,id,r,b:(f.arms.B||f.arms.A).rows[id],old:f.previous[id]})
+ }
+}
+const moved=Object.values(floors).filter(f=>f.selected==='B').length;
+$('desc').textContent=preview?'独立地图点对预览 · 仅用来比较 AP，尚未对找物任务计分。':
+'原有 10 个训练楼层 · 488 条找物任务 · 每层一个固定 AP。切换原位与试放位置，查看同一任务的信号和路线。';
+$('lead').innerHTML=preview?'<b>首层独立测试</b><p>这里的起点和终点来自地图采样。</p>':
+'<strong>本轮换位 '+moved+' 层，保留原位 '+(10-moved)+' 层。</strong><p>按选址结果，<b>'+counts.selected.material+' / 488</b> 条有实质收益，'+counts.selected.rescued+' 条近路超限、蓝线达标，其中 '+counts.selected.change+' 条严格换通道达标。'+(D.gate.passed?'达到试行要求。':'尚未达到放量要求。')+'</p><small>试放行含 6 层新位置和 4 层原位。每行统计同一批任务，实质收益和严格换道可能重叠。</small>';
+$('summary').innerHTML=head(['布局','沿原路','局部调整','实质收益','严格换道','超限','待核'])+
+[['original','原位'],['trial','试放'],['selected','选址后']].map(([k,n])=>{const s=counts[k];return tr([n,s.kinds.same||0,s.kinds.local||0,s.material,s.change,s.over,s.unknown],k==='selected'?'green':'')}).join('');
+$('foot').innerHTML=preview?'独立测试 · 结果仅限当前楼层':'<a href="tasks.csv">下载逐条明细 CSV</a><a href="../wifinav_potential_20261217/index.html">查看上版几何对照</a><span>筛选按选址后结果统计，试放组单列。</span>';
+const filters=[
+ ['all','全部',t=>true],['rescued','近路超限，蓝线达标',t=>t.r.alt && t.r.base.verdict==='fail'],['change','严格换通道达标',t=>t.r.obvious],['material','有实质收益',t=>t.r.material],
+ ['any','换通道',t=>t.r.kind==='channel'],['small','仅局部调整',t=>t.r.kind==='local'],['same','沿原路',t=>t.r.kind==='same'],
+ ['over','图上超限',t=>t.r.kind==='over'],['unknown','待核',t=>t.r.kind==='unknown'],['budget','搜索达到上限',t=>t.r.reason==='budget'],['radio','信号不稳定',t=>t.r.reason==='radio'],
+ ['old','上版有绕障走法',t=>t.old],['test','试放有实质收益',t=>t.b.material&&t.f.arms.B],
+ ['test2','试放换通道',t=>t.b.kind==='channel'&&t.f.arms.B]];
+for(const [k,n,fn] of filters){const count=all.filter(fn).length;let opt=new Option(n+' · '+count,k);opt.disabled=!count;$('group').add(opt)}
+function group(){return all.filter(filters.find(([k])=>k===$('group').value)[2])}
+function list(key=''){
+ const rows=group();$('floor').replaceChildren(new Option('全部楼层',''));
+ for(const k of Object.keys(floors)){const n=rows.filter(t=>t.k===k).length;if(n)$('floor').add(new Option(k+' · '+n,k))}
+ $('floor').value=key;tasks()
+}
+function tasks(){
+ pool=group().filter(t=>!$('floor').value||t.k===$('floor').value);
+ const rank=r=>(r.obvious?40:0)+(r.material?20:0)+(r.kind==='channel'?10:0)+(r.kind==='separated'?5:0)+(r.alt?Math.min(4,r.base.exposed-r.alt.exposed):0);
+ const key=$('group').value.startsWith('test')?'b':'r';
+ pool.sort((a,b)=>rank(b[key])-rank(a[key])||a.k.localeCompare(b.k)||a.r.number-b.r.number);
+ $('task').replaceChildren(...pool.map((t,i)=>new Option(preview?'地图点对 '+t.id:'找'+(cats[t.r.cat]||t.r.cat)+' · '+t.id,i)));show(0)
+}
+function show(i,which){
+ const t=pool[at=i],f=t.f;arm=which||($('group').value.startsWith('test')?'B':f.selected);
+ const a=f.arms[arm],r=a.rows[t.id],base=r.base,v=r.alt,g=a.grid;
+ $('count').textContent=(i+1)+' / '+pool.length;$('task').value=i;$('prev').disabled=!i;$('next').disabled=i+1===pool.length;
+ $('name').textContent=t.k+'　·　'+(preview?'地图点对 '+t.id:'任务 '+String(r.number).padStart(2,'0')+'　找'+(cats[r.cat]||r.cat)+'　·　源行 '+t.id);
+ const [x,y,z]=a.site.xyz;
+ $('pos').textContent='AP '+a.site.index+'　X '+x.toFixed(3)+'　Y '+(y+g.height).toFixed(3)+'　Z '+z.toFixed(3)+' m　·　离地 '+g.height+' m'+(f.arms.B?'　·　✓ 为选址结果':'　·　原位对照层');
+ $('ap').replaceChildren();
+ for(const code in f.arms){let b=document.createElement('button');b.textContent=armName(f,code);b.setAttribute('aria-pressed',arm===code);b.onclick=()=>show(i,code);$('ap').append(b)}
+ $('old').disabled=!t.old;$('prevLabel').style.opacity=t.old?1:.5;$('alt').disabled=!v;$('near').disabled=!base;
+ const verdict=r.obvious?'严格换通道达标':r.material?'有实质收益 · '+kinds[r.kind]:kinds[r.kind];
+ const diff=(a,b)=>a>=b?'减少 '+fmt(a-b):'增加 '+fmt(b-a);
+ $('verdict').innerHTML='<b>'+verdict+'</b>　'+(r.kind==='same'?'蓝黄线重合。'+(base.exposed===0?'近路全程没有严重弱信号。':'在连续弱段约束下，没有找到代价更低的路线。'):
+ v?'比近路多走 '+fmt(Math.max(0,v.length-base.length))+' m，严重弱区累计'+diff(base.exposed,v.exposed)+' m，最长连续弱段从 '+fmt(base.peak)+' m 变为 '+fmt(v.peak)+' m。':
+ (reason[r.reason]||'固定停点下，当前图未找到连续严重弱段不超过 2 m 的路线')+'。本例不画蓝线。');
+ function data(label,v){
+  return tr([label,...(v?[fmt(v.length),fmt(v.exposed),fmt(v.peak),v.min_db.toFixed(1),fmt(v.cost),v.uncertain?'待核':v.verdict==='pass'?'达标':'超限']:Array(6).fill('—'))])
+ }
+ $('details').innerHTML=head(['走法','路长 m','累计严重弱段 m','最长连续 m','最弱 dBm','总成本','通信'])+data('几何最短路',base)+data('通信最优路',v);
+ $('meta').textContent='本层 '+g.n.toLocaleString()+' 个接收点，'+g.unresolved+' 个信号待核。'+(preview?'':t.old?'可开启紫色虚线，对照上版几何绕障路线。':'上版未记录合规绕障路线。')+(base?.uncertain?' 表中为当前估值。':'');
+ draw()
+}
+const bit=(v,i)=>!!(v.charCodeAt(i>>3)&(128>>(i%8)));
+function raster(g){
+ const [h,w]=g.shape,mask=atob(g.mask),db=atob(g.db),weak=atob(g.weak),good=atob(g.covered),invalid=atob(g.invalid);
+ const colors=[[112,83,129],[118,126,192],[85,158,190],[69,183,155],[179,202,124],[246,203,101]];
+ const b=document.createElement('canvas');b.width=w;b.height=h;
+ const ctx=b.getContext('2d'),im=ctx.createImageData(w,h),labels=new Uint8Array(w*h),vals=new Float32Array(w*h);
+ let j=0;
+ for(let i=0;i<w*h;i++)if(bit(mask,i)){
+   let v=((db.charCodeAt(2*j)+256*db.charCodeAt(2*j+1))<<16>>16)/100;
+   const t=Math.min(4.999,Math.max(0,(v+95)/10)),k=Math.floor(t),q=t-k;
+   vals[i]=v;labels[i]=bit(invalid,j)?4:bit(weak,j)?1:bit(good,j)?3:2;
+   let rgb=labels[i]===4?[145,147,151]:colors[k].map((a,n)=>a*(1-q)+q*colors[k+1][n]);
+   im.data.set([...rgb,255],4*i);j++
+ }
+ if(j!==g.n)throw Error('接收点数不一致');
+ ctx.putImageData(im,0,0); const plain=document.createElement('canvas');plain.width=w;plain.height=h;
+ const pc=plain.getContext('2d');pc.drawImage(b,0,0);pc.globalCompositeOperation='source-in';pc.fillStyle='#fffdf7';pc.fillRect(0,0,w,h);
+ function boundary(n){
+  let path=new Path2D();
+  for(let i=0;i<labels.length;i++){
+   let a=labels[i],x=i%w,y=Math.floor(i/w);if(!a||a===4)continue;
+   const cross=v=>v&&v<4&&(a===n)!==(v===n);
+   if(x&&cross(labels[i-1])){path.moveTo(x,y);path.lineTo(x,y+1)}
+   if(y&&cross(labels[i-w])){path.moveTo(x,y);path.lineTo(x+1,y)}
+  }
+  return path
+ }
+ return {b,plain,labels,vals,weak:boundary(1),good:boundary(3)}
+}
+function draw(){
+ const t=pool[at],a=t.f.arms[arm],g=a.grid,r=a.rows[t.id],near=r.base?.points||r.native,alt=r.alt?.points;
+ const [h,w]=g.shape,[x,y]=g.origin,m=g.cache||(g.cache=raster(g)),c=$('map'),W=c.clientWidth,H=c.clientHeight,d=window.devicePixelRatio||1;
+ c.width=W*d;c.height=H*d;const ctx=c.getContext('2d');ctx.scale(d,d);
+ const ap=[a.site.xyz[0],a.site.xyz[2]],old=$('old').checked&&t.old;
+ const points=[...near,...(alt||[]),...(old||[])],xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ const [l,right,u,bottom]=zoom?[Math.min(...xs)-.35,Math.max(...xs)+.35,Math.min(...ys)-.35,Math.max(...ys)+.35]:[x-.01,x+w*.02-.01,y-.01,y+h*.02-.01];
+ const scale=Math.min((W-60)/(right-l),(H-56)/(bottom-u)),dx=W/2-(l+right)/2*scale,dy=H/2-(u+bottom)/2*scale;
+ const pos=p=>[dx+p[0]*scale,dy+p[1]*scale];
+ const [ox,oy]=pos([x-.01,y-.01]),px=scale*.02;
+ hit={ox,oy,px,w,h,m};$('tip').hidden=true;
+ ctx.save();ctx.translate(ox,oy);ctx.scale(px,px);ctx.imageSmoothingEnabled=false;ctx.drawImage($('heat').checked?m.b:m.plain,0,0);
+ for(const [k,color] of [['weak','#572244'],['good','#004e3c']])if($(k).checked){
+  ctx.strokeStyle='#ffffffbc';ctx.lineWidth=2.1/px;ctx.stroke(m[k]);ctx.strokeStyle=color;ctx.lineWidth=.95/px;ctx.stroke(m[k])
+ }
+ ctx.restore();
+ function line(points,color,size,dash=[]){ctx.beginPath();points.forEach((p,j)=>j?ctx.lineTo(...pos(p)):ctx.moveTo(...pos(p)));ctx.strokeStyle=color;ctx.lineWidth=size;ctx.lineJoin='round';ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])}
+ if(old){line(old,'white',5,[3,4]);line(old,'#9d357f',3,[3,4])}
+ if(alt&&$('alt').checked){line(alt,'#08304a',7);line(alt,'#5cdfff',4.6)}
+ if(r.base&&$('near').checked){line(near,'#57350e',4.2,[7,5]);line(near,'#ffdb4a',2.6,[7,5])}
+ ctx.font='bold 12px system-ui';ctx.textBaseline='middle';ctx.textAlign='center';
+ const end=[near[0],near[near.length-1]].map(pos);
+ for(const [i,[A,B]] of end.entries()){
+  ctx.beginPath();ctx.arc(A,B,10,0,7);ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=i?'#163751':'#006440';ctx.fill();ctx.fillStyle='white';ctx.fillText(i?'终':'起',A,B)
+ }
+ let [A,B]=pos(ap);const off=A<10||A>W-10||B<10||B>H-10;
+ const X=Math.max(48,Math.min(W-48,A)),Y=Math.max(14,Math.min(H-15,B));
+ ctx.font='bold 13px system-ui';ctx.fillStyle='#a9311d';ctx.strokeStyle='white';ctx.lineWidth=4;ctx.lineJoin='round';
+ let tx=X+(X>W-110?-36:36),ty=Y+(Y<40?20:-18);
+ if(!off){
+   const compact=end.some(([a,b])=>Math.hypot(A-a,B-b)<20);
+   ctx.beginPath();ctx.arc(A,B,compact?5:9,0,7);ctx.stroke();ctx.fillStyle='#da402c';ctx.fill();
+   ctx.beginPath();ctx.moveTo(A,B);ctx.lineTo(tx,ty);ctx.strokeStyle='#b63826';ctx.lineWidth=1.2;ctx.stroke()
+ }
+ const tag='AP '+a.site.index+(off?'（图外）':'');
+ ctx.lineWidth=4;ctx.strokeStyle='white';ctx.strokeText(tag,off?X:tx,off?Y:ty);ctx.fillStyle='#a9311d';ctx.fillText(tag,off?X:tx,off?Y:ty);
+ let step=1;while(scale*step>W*.17)step/=2;
+ ctx.fillStyle='#ffffffe3';ctx.fillRect(8,H-42,Math.max(52,step*scale+18),35);
+ ctx.fillStyle='#193931';ctx.fillRect(16,H-14,step*scale,2);ctx.textAlign='left';ctx.fillText(step+' m',16,H-26);
+}
+$('map').onpointermove=e=>{
+ const {ox,oy,px,w,h,m}=hit,i=Math.floor((e.offsetX-ox)/px),j=Math.floor((e.offsetY-oy)/px),k=j*w+i,v=m.labels[k],tip=$('tip');
+ tip.hidden=i<0||i>=w||j<0||j>=h||!v;if(tip.hidden)return;
+ tip.textContent=m.vals[k].toFixed(2)+' dBm · '+['','严重弱区','偏弱','覆盖','待核'][v];tip.style.left=Math.max(4,Math.min(e.offsetX+12,$('map').clientWidth-165))+'px';tip.style.top=Math.max(5,e.offsetY-36)+'px'
+};
+$('map').onpointerleave=()=>$('tip').hidden=true;
+$('prev').onclick=()=>show(at-1);$('next').onclick=()=>show(at+1);$('floor').onchange=tasks;$('group').onchange=()=>list();$('task').onchange=()=>show(+$('task').value);
+$('zoom').onclick=()=>{zoom=!zoom;$('zoom').textContent=zoom?'恢复全层':'放大路线';draw()};
+for(const k of ['good','weak','heat','near','alt','old'])$(k).onchange=draw;
+for(const el of document.querySelectorAll('[data-key]'))el.onclick=()=>{$('group').value='all';list(el.dataset.key);document.querySelector('nav').scrollIntoView()};
+window.onresize=draw;list();
+</script></body></html>
