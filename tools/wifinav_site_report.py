@@ -52,6 +52,26 @@ def example(z,probes,stats):
     return dict(id=j,detour=r['channel'],lines=[probes[j][i] for i in (0,best) if i is not None])
 
 
+def reasons(groups,stats):
+    """Partition tested pairs with two corridors. Always distinguish uncertainty."""
+    counts=dict(direct=0,margin=0,other=0,uncertain=0,detour=0)
+    for g,t in zip(groups,stats):
+        alt=[p for e,p in zip(g[1:],t['options']) if e['islands']]
+        if not alt:
+            continue
+        if t['base']['high']<=2.+1.e-9:
+            counts['direct']+=1
+        elif t['base']['high']<=2.05:
+            counts['margin']+=1
+        elif min(s['low'] for s in alt)>1.95:
+            counts['other']+=1
+        elif t['channel']:
+            counts['detour']+=1
+        else:
+            counts['uncertain']+=1
+    return counts
+
+
 def export(root,target):
     assert not target.exists()
     cross=load(root/'audit/summary.json')
@@ -84,7 +104,8 @@ def export(root,target):
             examples.append(example(z,probes,details))
             # 0 = unstable, 1 = severe, 2 = weak, 3 = normal, 4 = strong
             strength=np.where(u[ids],0,1+np.searchsorted([-75.,-67.,-55.],v[ids],side='right'))
-            folder['options'].append(dict(j=j,report=report,signal=pack(strength.astype(np.uint8))))
+            folder['options'].append(dict(j=j,report=report,reasons=reasons(probes,details),
+                                        signal=pack(strength.astype(np.uint8))))
         for op,ex in zip(folder['options'],examples):
             paths=[]
             for e in ex['lines']:

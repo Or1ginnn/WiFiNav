@@ -77,3 +77,21 @@ class TestSite(unittest.TestCase):
         scores={0:base,13:dict(base,change=2),8:dict(base,change=5,unknown=6),
                 4:dict(base,change=3,over=2)}
         self.assertEqual(choose(scores),13)
+
+    def test_ambiguity_is_not_gain(self):
+        from wifinav_site_report import reasons
+        z,groups=fixture()
+        db=np.full(9,-80.)
+        mask=np.zeros(9,bool)
+        mask[3:6]=True
+        from wifinav_train_check import metrics
+        from wifinav_recovery import score
+        def result():
+            return reasons(groups,metrics(groups,z,db,mask,scorer=score)[1])
+        self.assertEqual(result()['uncertain'],1)
+        mask[:]=False
+        self.assertEqual(result()['other'],1)
+        db[3:6]=-60.
+        self.assertEqual(result()['detour'],1)
+        db[:]=-60.
+        self.assertEqual(result()['direct'],1)

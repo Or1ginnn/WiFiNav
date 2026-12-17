@@ -32,6 +32,7 @@ details{margin-top:16px}summary{font-weight:600;cursor:pointer}details p{margin-
 </style></head><body>
 <header><div class="wrap"><div class="brand">WIFINAV / TRAIN &nbsp; · &nbsp; AP REVIEW</div><h1>移动 AP，能让换路更有用吗？</h1><p id="intro"></p></div></header>
 <main><div class="cards" id="cards"></div>
+<div id="summary" class="notice" style="background:#e4eee7;margin-bottom:18px"></div>
 <div class="grid"><nav><h3>选择楼层</h3><div id="floors"></div></nav>
 <article>
 <div class="flex"><h2 id="title"></h2><strong id="decision"></strong></div>
@@ -44,7 +45,7 @@ details{margin-top:16px}summary{font-weight:600;cursor:pointer}details p{margin-
 <div class="legend"><b>RSSI · dBm</b><span><i style="--c:#6853a3"></i>低于 −75</span><span><i style="--c:#4988b6"></i>−75 至 −67</span><span><i style="--c:#32aa93"></i>−67 至 −55</span><span><i style="--c:#e7b340"></i>≥ −55</span><span><i style="--c:#9d9d9d"></i>未确定</span></div>
 <div class="flex"><small>仅着色测试路线触及的格子。白色为其余可通行区。点击圆点可切换已仿真的位置。</small><span id="coords"></span></div>
 <section><h3 id="pair"></h3><div class="scroller" id="compare"></div><small>表中为连续严重弱信号最长距离。遇到不确定格时，显示乐观到悲观的范围。示例取当前点首个明显改道，若没有则优先展示有绕障路线的点对。</small></section>
-<section><h3>选址依据 · 同一批地图测试点对</h3><div class="scroller" id="ranking"></div><small>先按遮挡筛两个候选，再抽查一个落选点。所有参与仿真的位置都按相同要求比较。编号只在本层内有效。</small></section>
+<section><h3>选址依据 · 同一批地图测试点对</h3><div class="scroller" id="ranking"></div><p id="explain" style="margin-bottom:8px"></p><small>先按遮挡筛两个候选，再抽查一个落选点。所有参与仿真的位置都按相同要求比较。编号只在本层内有效。</small></section>
 <section><h3>选址后核对 · 本层找物任务</h3><div class="scroller" id="tasks"></div><small>此表只比较原位和最终提名。切换候选仅供查看，不改变选址结果。明显改道是有达标路线任务中的一部分。</small></section>
 </article></div>
 <details><summary>计算口径与限制</summary><p>每层固定一个 AP。原位和新点使用相同的 Sionna RT 仿真，5.54 GHz、15 dBm、发射高度 1.6 m。地图底图来自 Habitat 2 cm 可行走区域，信号只做 10 cm 稀疏初筛，不代表完整信号场。位置显示为 Habitat 的水平 X、Z 坐标，单位米。</p>
@@ -58,6 +59,9 @@ const table=(head,rows,sel=-1)=>'<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>
 $('intro').textContent='独立训练场景 · '+F.length+' 层 / '+a.n+' 条任务 / '+F.reduce((n,f)=>n+f.site.length,0)+' 个初筛位置 / '+F.reduce((n,f)=>n+f.options.length,0)+' 个仿真位置。'+(G.passed?'达到试点条件':'未达到放量条件')+'，正式验证集保留原布局。';
 $('cards').innerHTML=[['提名换点的楼层',D.stats.moved+' / '+F.length],['明显改道任务',a.change+' → '+b.change],['已查路线全部超限',a.over+' → '+b.over],['能否达标待确认',a.unknown+' → '+b.unknown]].map(r=>'<div>'+r[0]+'<b>'+r[1]+'</b></div>').join('');
 $('hash').textContent='复核摘要 SHA-256 · '+D.hash;
+const sites=F.flatMap(f=>f.options.slice(1).map(x=>[f.options[0].report,x])),covers=sites.filter(([base,x])=>x.report.unknown+x.report.over<base.unknown+base.over).length;
+const all=sites.reduce((num,[_,x])=>num+Object.values(x.reasons).reduce((a,b)=>a+b,0),0),direct=sites.reduce((num,[_,x])=>num+x.reasons.direct,0);
+$('summary').textContent=sites.length+' 个候选中，有 '+covers+' 个让更多地图点对能达标。合计 '+all+' 次有替代通道的测试里，'+direct+' 次近路直接达标。地图点对会在不同位置重复测试，顶部数字只统计找物任务。';
 let idx=0,selected=0,orig=false,layer,xy,clicks=[];
 const cur=()=>F[idx],opt=()=>cur().options[selected],canvas=$('map');
 function changeFloor(i){
@@ -79,13 +83,15 @@ function choose(n){
  const fmt=([l,h])=>l.toFixed(2)+(h-l>.005?' – '+h.toFixed(2):'')+' m';
  $('compare').innerHTML=table(['路线','路长','原位最长弱段',...(n?['候选最长弱段']:[])],o.pair.paths.map((p,j)=>[j?'备选':'近路',p.length.toFixed(2)+' m',fmt(p.limits[0]),...(n?[fmt(p.limits[1])]:[])]));
  $('ranking').innerHTML=table(['位置','明显改道','绕障数','超限','待确认','绕行中位数'],f.options.map((x,q)=>{let v=x.report;return ['<button onclick="choose('+q+')">'+label(x.j)+'</button>',v.change,v.groups,v.over,v.unknown,v.extra==null?'—':v.extra.toFixed(2)+' m']}),n);
+ const h=o.reasons,total=Object.values(h).reduce((a,b)=>a+b,0);
+ $('explain').textContent=total?label(o.j)+' 的 '+total+' 对绕障测试中，近路已经达标 '+h.direct+' 对，近路未越过筛查余量 '+h.margin+' 对，绕行仍不满足筛查要求 '+h.other+' 对，证据不足 '+h.uncertain+' 对，确认明显改道 '+h.detour+' 对。':'本层没有确认存在绕障通道的地图点对。';
  $('tasks').innerHTML=table(['位置','任务','有达标路线','超限','待确认','明显改道'],[f.result.a,f.result.b].map((x,q)=>[q?'提名结果':'原位',x.n,x.n-x.over-x.unknown,x.over,x.unknown,x.change]));
  $('trial').disabled=!n;draw()
 }
 function draw(){
  if(!layer)return;
  const f=cur(),o=opt(),s=f.options[orig?0:selected],color=bytes(s.signal),[h,w]=f.grid.shape,[x0,z0]=f.grid.origin;
- const ctx=canvas.getContext('2d'),W=canvas.clientWidth,H=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
+ const ctx=canvas.getContext('2d',{willReadFrequently:true}),W=canvas.clientWidth,H=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
  canvas.width=W*dpr;canvas.height=H*dpr;ctx.scale(dpr,dpr);
  const scale=Math.min((W-48)/(w*.02),(H-62)/(h*.02)),left=(W-w*.02*scale)/2,top=(H-h*.02*scale)/2;
  const pos=(x,z)=>[left+(x-x0+.01)*scale,top+(z-z0+.01)*scale];
