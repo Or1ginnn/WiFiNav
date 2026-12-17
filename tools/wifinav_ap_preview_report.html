@@ -1,0 +1,107 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav ｜ AP 新旧位置对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#142e2b;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--red:#ce3826;--green:#126957;--muted:#57706c;--border:#d5e0db;font-variant-numeric:tabular-nums}
+header{background:#102f2b;color:white;padding:19px 0}main,.wrap{width:min(1480px,95%);margin:auto}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}small{font:600 12px ui-monospace,monospace;color:#a0dac4;letter-spacing:1.5px}h1,h2,h3,p{margin:0}h1{font-size:27px;line-height:1.4;margin-top:4px}h2{font-size:18px}h3{font-size:15px}a{color:inherit;text-underline-offset:4px}header a{color:#cff2df}
+button,select{cursor:pointer;background:white;color:inherit;border:1px solid var(--border);border-radius:8px;font:inherit;padding:6px 11px}
+button:hover,select:hover{border-color:var(--green)}button:focus-visible,select:focus-visible{outline:3px solid #e9902c}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:17px 0 13px}nav button{text-align:left;padding:9px 15px}nav b{display:block;font-size:15px}
+nav button[aria-pressed=true]{background:#e1f2e9;box-shadow:inset 0 0 0 1px #137360;border-color:#137360;color:#095647}span,.muted,p{color:var(--muted)}span{font-size:13px}
+section{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}article,aside,details{background:white;border:1px solid var(--border);border-radius:14px;overflow:hidden}article{display:flex;flex-direction:column}
+.head,footer{padding:13px 18px}label{font-size:13px;cursor:pointer;margin-left:8px}input{accent-color:var(--green);vertical-align:-2px}
+#map{width:100%;height:clamp(430px,56vh,720px);flex:auto;display:block;background-color:#e6ede9;background-image:radial-gradient(#a9beb461 .8px,transparent .9px);background-size:13px 13px}
+svg{font-family:inherit}g[data-i]{cursor:pointer}g[data-i] text{pointer-events:none}g[data-i]:hover .pin{stroke:#f8b747;stroke-width:4}footer{display:flex;align-items:center;gap:9px 18px;flex-wrap:wrap}footer b{font-weight:550}footer select{margin-left:auto}
+aside{padding:18px}.readout{border-radius:10px;background:#fff3ef;padding:13px 14px;color:#922a1a;margin:12px 0}.readout strong{font-size:24px;color:var(--red)}.readout p{color:#953527}
+.coords{font:13px/1.75 ui-monospace,monospace;margin-top:4px}.original{padding:0 3px 14px;border-bottom:1px solid var(--border)}#choices{margin:14px 0 17px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:4px 0 9px}.grid button{font-weight:600;padding:7px 0}.grid button[aria-pressed=true]{background:var(--red);color:white;border-color:var(--red)}
+.note{background:#edf5f0;color:#34574d;padding:10px 13px;border-radius:9px;font-size:13px}details{padding:15px 19px;margin:14px 0 28px}summary{cursor:pointer;font-weight:600}details p{margin-top:8px}#line1{color:#0657bf}#line2{color:#9d5205}
+@media(max-width:990px){section{grid-template-columns:1fr}nav{display:flex;overflow:auto}nav button{min-width:198px}#map{height:480px}.grid{gap:10px}}
+@media(max-width:590px){header{padding:14px 0}h1{font-size:22px}header .row{font-size:12px}.head,footer{padding:10px}footer{gap:6px 10px;font-size:12px}#map{height:395px}footer select{margin:0}label{margin:0 8px 0 0}nav{margin:9px 0}nav button{padding:6px 10px}h2{font-size:16px}}
+</style></head><body>
+<header><div class="wrap"><small>WIFINAV　 /　 OBJECTNAV　　 VAL · 02 CM</small><div class="row"><h1>AP 新旧位置对照</h1><div id="count"></div><a download href="sites.csv">下载位置表 ↓</a></div></div></header>
+<main><nav id="tabs" aria-label="选择楼层"></nav><section>
+<article><div class="head row"><h2 id="title"></h2><div>
+<label><input type="checkbox" id="all" checked>全部候选</label>
+<label><input type="checkbox" id="paths" checked>示例路线</label>
+<label><input type="checkbox" id="tex" checked>场景纹理</label></div></div>
+<svg id="map" role="group" aria-label="楼层俯视图，点击编号切换候选"></svg>
+<footer><b style="color:#ce3826">● 新候选</b><b>◆ 原 AP</b><b id="line1"></b><b id="line2"></b>
+<select id="pairs" aria-label="切换示例路线"></select></footer></article>
+<aside><div class="row"><h2>位置对照</h2><span id="n"></span></div>
+<div id="current" class="readout" aria-live="polite"></div><div class="original" id="old"></div>
+<div id="choices"></div><div class="note">点图中编号或上方按钮切换。每次只预览一个新位置。两条路线沿用上次的几何示例，新点尚未计算信号，路线保持固定。</div>
+</aside></section>
+<details><summary>位置怎么选？为什么没有热力图？</summary>
+<p>从初筛名单取 5 个不同场景，每个场景展示一层。先核对楼面、可通行区和 1.6 米发射高度处的净空，再按距楼层中心的远近分三组，优先覆盖不同通路，候选之间及与原 AP 相距至少 1.3 米。编号表示展示顺序，01 是初始预览，信号好坏尚待验证。</p>
+<p>地图上方为 Z 减小方向，右方为 X 增大方向。浅色为可通行区。净空检查使用扫描模型的上下及 16 个水平方向，不能排除扫描缺口或所有家具遮挡。具体安装条件还需复核。</p>
+<p>路线由地图生成，使用同一起终点，未用正式任务挑选新点。旧信号图只适用于原 AP，因此本页不叠加热力图。正式验证集保持原布局。只有独立完成无线仿真并重算路线，才能评价换点效果。</p>
+<p id="checks"></p></details></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id),data=JSON.parse($('data').textContent),num=i=>String(i).padStart(2,'0');
+let f,fi,sel=1;
+const chosen=data.map(()=>1),bands=['靠近中心','中间带','靠近边缘'];
+$('count').textContent=data.length+' 层　·　'+data.reduce((n,a)=>n+a.points.length-1,0)+' 个新候选　·　正式布局未变';
+$('tabs').innerHTML=data.map((a,i)=>'<button><b>'+num(i+1)+'　'+a.key.replace('.',' / ')+'</b><span>'+ (a.points.length-1)+' 个新位置</span></button>').join('');
+function openFloor(i){
+ fi=i;f=data[i];
+ [...$('tabs').children].forEach((b,j)=>{b.setAttribute('aria-pressed',i===j);b.onclick=()=>openFloor(j)});
+ $('pairs').innerHTML=f.pairs.map((p,j)=>'<option value="'+j+'">示例 '+(j+1)+' · 点对 '+p.pair+'</option>').join('');
+ $('checks').textContent=f.key+' 共检查 '+f.total+' 个位置，'+f.passing+' 个通过几何检查，保留原 AP 和 '+(f.points.length-1)+' 个新候选。';
+ $('choices').innerHTML=bands.map((name,b)=>'<span>'+name+'</span><div class="grid">'+f.points.map((p,j)=>j&&p.band===b?'<button data-j="'+j+'">'+num(j)+'</button>':'').join('')+'</div>').join('');
+ $('choices').querySelectorAll('button').forEach(btn=>btn.onclick=()=>select(+btn.dataset.j));
+ select(chosen[i])
+}
+function coords(p){return '<div class="coords">X '+p.xyz[0].toFixed(2)+' m　 Z '+p.xyz[2].toFixed(2)+' m</div>'}
+function select(i){
+ sel=chosen[fi]=i;
+ const a=f.points[i],old=f.points[0];
+ $('n').textContent='新点 '+num(i)+' / '+num(f.points.length-1);
+ $('title').textContent=f.key.replace('.',' / ')+'　·　距原位 '+a.distance.toFixed(2)+' m';
+ $('current').innerHTML='<div class="row"><h3>● 新候选 '+num(i)+'</h3><b>'+bands[a.band]+'</b></div>'+coords(a)+'<div class="row"><p>与原 AP 平距</p><strong>'+a.distance.toFixed(2)+' m</strong></div>';
+ $('old').innerHTML='<div class="row"><h3>◆ 原 AP</h3><span>两点均离地 1.6 m</span></div>'+coords(old);
+ $('choices').querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',+btn.dataset.j===i));draw()
+}
+function draw(){
+ const svg=$('map'),w=svg.clientWidth,h=svg.clientHeight,t=f.texture,[x,z]=t.top_left_xz,tw=t.width*t.meters_per_pixel,th=t.height*t.meters_per_pixel;
+ const scale=Math.min((w-60)/tw,(h-82)/th),ox=(w-tw*scale)/2,oy=(h-th*scale)/2;
+ const pt=([a,b])=>[ox+(a-x)*scale,oy+(b-z)*scale], [mx,my]=pt(f.origin);
+ const site=f.points.map(p=>pt([p.xyz[0],p.xyz[2]]));
+ const img=(l,u,r,b,m,s,op)=>'<image preserveAspectRatio="none" x="'+l+'" y="'+u+'" width="'+r+'" height="'+b+'" opacity="'+op+'" href="data:image/'+m+';base64,'+s+'"/>';
+ let html=$('tex').checked?img(ox,oy,tw*scale,th*scale,'webp',t.rgba_webp_base64,.84):'';
+ html+=img(mx,my,f.size[0]*.02*scale,f.size[1]*.02*scale,'png',f.mask,$('tex').checked?.72:1);
+ const q=f.pairs[+$('pairs').value];
+ for(const j of [1,0]){
+   $('line'+(j+1)).textContent=(j?'┄ 备选路 ':'━ 近路 ')+q.lengths[j].toFixed(2)+' m';
+   if(!$('paths').checked)continue;
+   const points=q.paths[j].map(v=>pt(v).join(',')).join(' ');
+   for(const [ink,width] of [['white',7],[j?'#c16a08':'#145ec2',3.6]])
+     html+='<polyline points="'+points+'" fill="none" stroke="'+ink+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" '+(j?'stroke-dasharray="7 6"':'')+'/>';
+ }
+ if($('paths').checked)for(const p of [q.paths[0][0],q.paths[0].at(-1)]){
+   const [a,b]=pt(p);html+='<circle cx="'+a+'" cy="'+b+'" r="4.5" fill="white" stroke="#145ec2" stroke-width="2"/>';
+ }
+ const show=$('all').checked;
+ if(show)site.forEach(([a,b],i)=>{
+   if(!i||i===sel)return;
+   html+='<g data-i="'+i+'" transform="translate('+a+' '+b+')"><title>新候选 '+num(i)+'</title><circle class="pin" r="11" fill="white" stroke="#20554a" stroke-width="1.7"/><text y="4" text-anchor="middle" font-weight="700" font-size="11" fill="#144436">'+num(i)+'</text></g>'
+ });
+ const used=[];
+ for(const i of [sel,0]){
+   const [a,b]=site[i],ink=i?'#ce3826':'#163434',label=i?'新 AP '+num(i):'原 AP';
+   let rect,score=Infinity;
+   for(const [dx,dy] of [[0,-36],[0,36],[59,0],[-59,0],[54,-32],[-54,-32],[54,32],[-54,32],[0,-66],[0,66]]){
+     const l=Math.max(5,Math.min(w-85,a+dx-40)),u=Math.max(4,Math.min(h-32,b+dy-14));
+     let v=used.some(([r,s])=>Math.abs(l-r)<84&&Math.abs(u-s)<32)?500:0;
+     site.forEach(([r,s],j)=>{if((show||!j||j===sel)&&Math.abs(l+40-r)<55&&Math.abs(u+14-s)<29)v+=j===sel||!j?200:10});
+     if(v<score){rect=[l,u];score=v}
+   }
+   used.push(rect);const [l,u]=rect;
+   html+='<g pointer-events="none" data-pin="'+i+'"><path d="M'+a+' '+b+' L'+(l+40)+' '+(u+14)+'" stroke="'+ink+'" stroke-width="2"/><rect x="'+l+'" y="'+u+'" width="80" height="28" rx="7" fill="'+ink+'" stroke="white" stroke-width="1.5"/><text x="'+(l+40)+'" y="'+(u+19)+'" text-anchor="middle" font-weight="700" fill="white">'+label+'</text><g transform="translate('+a+' '+b+')">'+(i?'<circle r="19" fill="#ef3a222a" stroke="#ce3826" stroke-width="1.3"/><circle r="11" fill="#ef432e" stroke="white" stroke-width="3"/>':'<path d="M0 -14 L14 0 L0 14 L-14 0 Z" fill="#163434" stroke="white" stroke-width="3"/>')+'</g></g>'
+ }
+ svg.innerHTML=html+'<g transform="translate(13 '+(h-12)+')"><path d="M0 -5 V0 H'+scale+' v-5" stroke="#173e36" stroke-width="2" fill="none"/><text y="-9" font-size="12" fill="#173e36">1 m</text></g>'
+}
+$('map').onclick=e=>{const el=e.target.closest('[data-i]');if(el)select(+el.dataset.i)};
+for(const id of ['all','paths','tex','pairs'])$(id).onchange=draw;
+openFloor(0);new ResizeObserver(draw).observe($('map'));
+</script></body></html>
