@@ -18,13 +18,16 @@ def attach(base,edges,native):
     good=np.flatnonzero(np.isfinite(base).all(axis=1))
     tree=cKDTree(base[good])
     line=[native[0]]
+    turns=[len(base)]
     for a,b in zip(native,native[1:]):
         n=max(1,int(np.ceil(np.linalg.norm(a-b)/.1)))
         line.extend(np.linspace(a,b,n+1)[1:])
+        turns.append(len(base)+len(line)-1)
     points=np.vstack((base,line))
     start=len(base)
     geo=list(range(start,len(points)))
     extra=set(zip(geo,geo[1:]))
+    extra.update(zip(turns,turns[1:]))
     for u in geo:
         for v in good[tree.query_ball_point(points[u],.06)]:
             if np.linalg.norm(points[u]-points[v])>1.e-9:
@@ -71,7 +74,10 @@ def run(pair):
         matrix=csr_matrix((d,tuple(e.T)),shape=(len(p),)*2)
         line=shortest(matrix+matrix.T,s,h,valid)
         base=evaluate(p,line,tree,db,u)
-        assert base['length']<=np.linalg.norm(np.diff(native,axis=0),axis=1).sum()+TIE
+        native_length=float(np.linalg.norm(np.diff(native,axis=0),axis=1).sum())
+        native_ok=all(legal(finder,a,b,y,tol) for a,b in zip(native,native[1:]))
+        if native_ok:
+            assert base['length']<=native_length+TIE
         def solve(cap,worst):
             from itertools import chain
             v=np.where(u,-85. if worst else -75.,db)
@@ -97,7 +103,8 @@ def run(pair):
             if v is not None:
                 physical_check(finder,p[v['line']].tolist(),y,tol)
         typ=classify(p,centers,base,alt) if state=='change' else dict(kind=state,material=False,obvious=False)
-        return dict(base=base,alt=alt,**typ,category=t['category'],spl_reference_m=t['spl_reference_m'],
+        return dict(base=base,alt=alt,**typ,native_ok=native_ok,native_length=native_length,
+                    category=t['category'],spl_reference_m=t['spl_reference_m'],
                     local=p[len(z['p']):].tolist())
 
     rows={}

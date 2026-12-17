@@ -98,4 +98,5 @@ class GateTest(unittest.TestCase):
             self.assertTrue(np.all(q[line][:,2]==h))
             self.assertEqual(len(q),13)
             self.assertIn([1,12],e.tolist())
+            self.assertIn([2,12],e.tolist())
             self.assertEqual(len(p),2)
