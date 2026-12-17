@@ -102,26 +102,62 @@ def plan(root,scope):
     print(len(jobs),digest(out/'plan.json'))
 
 
-def run(root,scope):
+def direct_rows(collect,world,g,fid,points,logs,evidence):
+    # A missing through path is not proof of either service or outage.
+    # Keep the frozen precision retry. Do not increase the ray budget.
+    from wifinav_through import precise_check,tiny
+    rows=collect(world,g,fid,points,SPECS[0],logs)
+    assert len(rows)==len(points)
+    missing=[i for i,r in enumerate(rows) if not r]
+    if missing:
+        with precise_check():
+            retry=collect(world,g,fid,points[missing],SPECS[0],logs)
+        assert len(retry)==len(missing)
+        for i,row in zip(missing,retry):
+            if not row:
+                evidence.append(dict(xyz=points[i].tolist(),unresolved=True))
+                continue
+            assert len(row)==1 and not row[0][6]
+            gain=row[0][3]
+            assert tiny(gain.real,gain.imag)
+            evidence.append(dict(xyz=points[i].tolist(),real=gain.real,imag=gain.imag,depth=len(row[0][0])))
+            rows[i]=row
+    return rows
+
+
+def run(root,scope,retry=None):
     import mitsuba as mi
     mi.set_variant('cuda_ad_mono_polarized')
     import wifinav_ray_convergence as cv
     from wifinav_radio_fast import initialize, primary, RAYS, DEPTH
-    from wifinav_through import recover
     from audit_objectnav_ap_receiver import make_scene
     initialize()
     out=root/scope
     p=load(out/'plan.json')
-    assert p['code']==digest(Path(__file__)) and p['primary']==[RAYS,DEPTH] and p['scope']==scope
+    assert p['primary']==[RAYS,DEPTH] and p['scope']==scope and p['seed']==86
+    assert list(map(tuple,p['specs']))==list(SPECS)
+    pin=digest(out/'plan.json')
+    if retry is not None:
+        from wifinav_retest_assess import PINS as plans
+        assert pin==plans[scope] and 0<=retry<len(p['jobs'])
+        assert not (out/str(retry)/'done.json').exists()
+        out=root/(scope+'_retry')
+        out.mkdir(exist_ok=True)
+    else:
+        assert p['code']==digest(Path(__file__))
     if scope=='fresh':
         checked(root/'geo/manifest.json',p['geo'])
     current=None
     with TemporaryDirectory(dir=out) as tmp:
         for i,job in enumerate(p['jobs']):
+            if retry is not None and retry!=i:
+                continue
             folder=out/str(i)
             try:
                 folder.mkdir()
             except FileExistsError:
+                if retry is not None:
+                    raise
                 continue
             start=time.monotonic()
             key=job['key']
@@ -152,31 +188,40 @@ def run(root,scope):
             powers=np.empty((len(ix),3))
             counts=np.zeros_like(powers,dtype=int)
             evidence=[]
-            with recover(evidence):
-                for first in range(0,len(ix),64):
-                    block=ix[first:first+64]
-                    groups=[cv.collect(world,g,fid,xyz[block],s,logs) for s in SPECS]
-                    assert all(len(group)==len(block) for group in groups)
-                    for j,(straight,a,b) in enumerate(zip(*groups),first):
-                        assert len(straight)==1 and not straight[0][6]
-                        powers[j],counts[j]=cv.evaluate(straight,[a],[b])
+            for first in range(0,len(ix),64):
+                block=ix[first:first+64]
+                rows=direct_rows(cv.collect,world,g,fid,xyz[block],logs,evidence)
+                groups=[rows]+[cv.collect(world,g,fid,xyz[block],s,logs) for s in SPECS[1:]]
+                assert all(len(group)==len(block) for group in groups)
+                for j,(straight,a,b) in enumerate(zip(*groups),first):
+                    if not straight:
+                        powers[j]=np.nan
+                        counts[j]=[-1,-1,-1]
+                        continue
+                    assert len(straight)==1 and not straight[0][6]
+                    powers[j],counts[j]=cv.evaluate(straight,[a],[b])
             clean=db.copy()
             clean[ix]=powers[:,2]
-            assert np.isfinite(clean).all()
+            missing=sum(bool(x.get('unresolved')) for x in evidence)
+            assert not np.isinf(clean).any() and np.isnan(clean).sum()==missing
             mask=np.zeros(len(db),bool)
             if len(ix):
                 spread,flip,seen=cv.diagnose(powers,counts)
                 mask[ix]=flip|~seen|(spread>3)
             sha=archive(folder/'signals.npz',used=used,db=db,clean=clean,mask=mask,ix=ix,powers=powers,counts=counts)
-            write(folder/'done.json',dict(commit=p['commit'],plan=digest(out/'plan.json'),sha=sha,n=len(db),
+            write(folder/'done.json',dict(commit=commit(),code=digest(Path(__file__)),plan=pin,sha=sha,n=len(db),
+                  unresolved=missing,job=i,site=job['site'],
                   missing=len(ix),uncertain=int(mask.sum()),gpu=os.environ['CUDA_VISIBLE_DEVICES'],
                   seconds=time.monotonic()-start,logs=logs,recover=evidence))
             print('done',i,key,job['j'],len(db),len(ix),mask.sum(),round(time.monotonic()-start,2),flush=True)
 
 
 if __name__=='__main__':
-    cmd,root,scope=sys.argv[1:]
-    if cmd=='geometry':
+    cmd,root,scope,*extra=sys.argv[1:]
+    if cmd=='retry':
+        i,=extra
+        run(Path(root),scope,int(i))
+    elif cmd=='geometry':
         fresh(Path(root)/'geo')
     else:
         {'plan':plan,'run':run}[cmd](Path(root),scope)

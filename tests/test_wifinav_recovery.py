@@ -98,6 +98,31 @@ class RecoveryTest(unittest.TestCase):
                     self.assertAlmostEqual(expected,got[1])
                     self.assertEqual(len(got[0]),len(set(got[0])))
 
+    def test_missing_through_is_not_service(self):
+        from unittest.mock import patch
+        from contextlib import nullcontext
+        import types,sys
+        from wifinav_retest_radio import direct_rows
+        from wifinav_recovery import score
+        through=types.SimpleNamespace(precise_check=nullcontext,tiny=lambda a,b: abs(a)<1.e-19)
+        ray=[((1,),None,None,1.e-22j,None,None,False)]
+        points=np.arange(9).reshape(3,3)
+        calls=[]
+        def collect(w,g,f,q,spec,logs):
+            self.assertEqual(spec,(0,32,16))
+            calls.append(q.tolist())
+            return [ray,[],[]] if len(q)==3 else [[],ray]
+        evidence=[]
+        with patch.dict(sys.modules,{'wifinav_through':through}):
+            rows=direct_rows(collect,None,None,None,points,[],evidence)
+        self.assertEqual(calls,[points.tolist(),points[1:].tolist()])
+        self.assertEqual(rows,[ray,[],ray])
+        self.assertTrue(evidence[0]['unresolved'])
+        parts=np.array([[0.,0.],[1.,0.],[2.1,0.]]),np.arange(2),np.array([1.,1.1])
+        for db in [-75.,-85.]:
+            result=score(parts,np.array([-90.,db]),np.array([False,True]))
+            self.assertEqual((result['low'],result['high'],result['verdict']),(1.,2.1,'unknown'))
+
     def test_paired_filter_and_gate(self):
         a=dict(change=1,over=1,unknown=27,extra=1.,groups=1,gain=2,n=100)
         b=dict(a,change=6,unknown=14)

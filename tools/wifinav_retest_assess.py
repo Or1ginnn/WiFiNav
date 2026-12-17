@@ -40,7 +40,14 @@ def gate(a,b,eligible,improved,potential,pending):
 
 def data(root,scope,i,z,files):
     folder=root/scope/str(i)
-    meta=load(folder/'done.json')
+    if not (folder/'done.json').exists():
+        folder=root/(scope+'_retry')/str(i)
+        meta=load(folder/'done.json')
+        job=load(root/scope/'plan.json')['jobs'][i]
+        assert meta['job']==i and meta['site']==job['site']
+        assert meta['code']==digest(Path(__file__).with_name('wifinav_retest_radio.py'))
+    else:
+        meta=load(folder/'done.json')
     files[i]=digest(folder/'done.json')
     assert meta['plan']==PINS[scope]
     with np.load(checked(folder/'signals.npz',meta['sha'])) as f:
@@ -49,11 +56,19 @@ def data(root,scope,i,z,files):
         assert np.array_equal(ix,np.flatnonzero(np.isnan(f['db']))) and meta['missing']==len(ix)
         values=f['db'].copy()
         values[ix]=p[:,2]
-        assert np.isfinite(values).all() and np.array_equal(values,f['clean'])
+        unknown=np.isnan(values)
+        assert not np.isinf(values).any() and np.array_equal(values,f['clean'],equal_nan=True)
+        assert int(unknown.sum())==meta.get('unresolved',0)
+        assert np.array_equal(unknown[ix],(c==-1).all(axis=1))
+        assert np.isnan(p[unknown[ix]]).all() and np.isfinite(p[~unknown[ix]]).all()
         flags=np.zeros(len(values),bool)
         if len(ix):
             flags[ix]=(np.ptp(p,axis=1)>3)|(c[:,:2].min(axis=1)==0)|((p.min(axis=1)<-75)&(p.max(axis=1)>=-75))
         assert np.array_equal(flags,f['mask']) and int(flags.sum())==meta['uncertain']
+        assert flags[unknown].all()
+        # Use the optimistic bound for nominal scoring only. All decisions
+        # use both extreme assignments, just as for initial missing cells.
+        values[unknown]=-75.
         def field(v,u):
             db=np.full(len(z['rx']),np.nan)
             mask=np.ones(len(db),bool)
