@@ -102,11 +102,13 @@ def segments(p,q,length,runs):
     return intervals
 
 
-def search(graph, start, goal, cap, points, max_labels=600000):
+def search(graph, start, goal, cap, points, max_labels=600000, *, prices=None, lower=None):
     """Shortest simple path under a cap. Relax visits, then track every repeated
     node/position of the tentative optimum. Each relaxation includes all legal
     simple paths. Return only when its optimum is itself simple.
     """
+    # Optional additive travel prices must not replace physical metres in
+    # advance(). lower is an admissible bound on the remaining travel price.
     coords = [tuple(p) for p in points]
     tracked = {}
     while True:
@@ -156,7 +158,10 @@ def search(graph, start, goal, cap, points, max_labels=600000):
                 else:
                     suffix=(v,) if rest else ()
                 next_state=v,rest,visited|nbit|pbit,suffix
-                price=cost+d
+                weight=d if prices is None else prices[u,v]
+                if not math.isfinite(weight) or weight+1.e-10<d:
+                    raise ValueError("edge price must cover physical length")
+                price=cost+weight
                 frontier=best.setdefault(next_state,{})
                 if any(t<=end and c<=price for t,c in frontier.items()):
                     continue
@@ -166,7 +171,8 @@ def search(graph, start, goal, cap, points, max_labels=600000):
                 frontier[end]=price
                 if len(labels)>=max_labels:
                     raise RuntimeError('recovery state budget exhausted, no certificate')
-                heappush(queue,(price+math.dist(coords[v],coords[goal]),len(labels)))
+                h=math.dist(coords[v],coords[goal]) if lower is None else lower[v]
+                heappush(queue,(price+h,len(labels)))
                 labels.append((next_state,end,price,i))
         else:
             return None
