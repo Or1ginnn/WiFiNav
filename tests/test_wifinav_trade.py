@@ -58,3 +58,23 @@ class TradeTest(unittest.TestCase):
         result=classify(p,[[1.,.5]],a,dict(b,line=[0,3,1],length=3.61))
         self.assertTrue(result['material'])
         self.assertFalse(result['obvious'])
+
+
+class GateTest(unittest.TestCase):
+    def test_increment_alone_insufficient(self):
+        from wifinav_trade_review import release
+        def layout(n):
+            return {k:dict(site=n,rows={i:dict(kind='channel' if i<n else 'same',
+                        material=i<n,obvious=i==0 and n>0,base=dict(length=1.,exposed=1.),
+                        alt=dict(length=1.3 if i<n else 1.,exposed=0. if i<n else 1.))
+                        for i in range(20)}) for k in ('a','b')}
+        panel={k:list(range(20)) for k in ('a','b')}
+        def check(b):
+            return release(panel,layout(0),b,set(panel),2,0)
+        self.assertTrue(check(layout(1))['plan']['passed'])
+        self.assertFalse(check(layout(1))['passed'])
+        self.assertTrue(check(layout(10))['passed'])
+        partial=layout(11)
+        partial['a']['rows'].pop(1)
+        with self.assertRaises(ValueError):
+            check(partial)
