@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-17 三项修复复验
+
+服务器 `runtime/diagnostics/wifinav_retest_20261217/`。原两层 7 个位置和独立组 28 个位置已核验，含 fresh_retry 的三个失败重试。GPU 0、1、2 已释放。routes01 为原 1,000 条重放及 48 条局部重规划，small01 和 smallgpu01 为同一条完整图对照。复核见 recount01.json。[命令及哈希](experiments/wifinav_retest_2026-12-17.md)。未恢复旧队列或替换验证集。
+
 ## 2026-12-17 恢复计分与选址复核
 
 服务器 `runtime/diagnostics/wifinav_spatial_20261217/`。复用 Habitat 0.3.0 与独立 Sionna RT 2.2.0，GPU 0、1、2 的 64 个成对初筛作业均结束。CPU 独立复核保存为同目录的 verify_guard_ed39/rows.json 与 acceptance9ae.json。未改暂停队列。原始信号文件留在服务器，本机只取核验摘要和必要的逐行记录。详见[实验记录](experiments/wifinav_spatial_2026-12-17.md)。
