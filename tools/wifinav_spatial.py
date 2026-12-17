@@ -118,7 +118,7 @@ def audit(out):
     assert len(rows)==len({(r['key'],r['row']) for r in rows})==1000
     write(out/'rows.json',rows)
     summary = dict(commit=commit(),signal=PIN,source=HALTED_FILES,rows=digest(out/'rows.json'),
-                   old=sum(r['old']<=2 for r in rows),loops=sum(bool(r['loops']) for r in rows))
+                   old=int(sum(r['old']<=2 for r in rows)),loops=sum(bool(r['loops']) for r in rows))
     for k in ('actual','reference'):
         summary[k] = dict(Counter(r[k]['verdict'] for r in rows))
         summary[k+'_changes'] = dict(Counter(r[k]['verdict'] for r in rows if r['old']<=2))
@@ -174,5 +174,48 @@ def ray(out):
     write(out/'recheck.json',dict(commit=commit(),source=PIN,seed=86,specs=specs,rows=rows,log=log))
 
 
+def confirm(out, i):
+    """One fixed-budget confirmation on two new disjoint groups, no stopping on signal."""
+    import mitsuba as mi
+    mi.set_variant('cuda_ad_mono_polarized')
+    from wifinav_grid2 import checked, load, write, commit, digest
+    from wifinav_ray_convergence import collect, evaluate, initialize
+    from wifinav_ray_refine import decode
+    from tempfile import TemporaryDirectory
+    initialize()
+    from audit_objectnav_ap_receiver import make_scene
+    out.mkdir(parents=True)
+    m = load(checked(VAL/'manifest.json',PIN))
+    rec = load(checked(VAL/'grid.json',m['grid']))['floors'][FOCUS]
+    g = load(checked(ROOT/rec['geometry'],rec['sha']))
+    with np.load(checked(VAL/'fields'/(FOCUS+'.npz'),m['files'][FOCUS]['sha'])) as z:
+        xyz = z['xyz'][IDX[i:i+1]]
+    prior = out.parent/'ray01'
+    first = load(prior/'recheck.json')
+    assert first['source']==PIN and first['rows'][i]['xyz']==xyz[0].tolist()
+    groups = [tuple((3000000+sign*k,20,1) for k in range(start,1000000,31250)
+                    for sign in (-1,1)) for start in (7813,23437)]
+    specs = sum(groups,())
+    assert len(specs)==128 and len({s[0] for s in [*specs,*first['specs']]})==227
+    log = []
+    with TemporaryDirectory(dir=out) as tmp:
+        world,_ = make_scene(g,Path(tmp))
+        raw = [collect(world,g,'L1',xyz,s,log)[0] for s in specs]
+    base = decode(json.dumps([r[i] for r in load(prior/'paths.json')]))
+    a,b = raw[:64],raw[64:]
+    all_a = base[1:18]+base[35:67]+a
+    all_b = base[18:35]+base[67:]+b
+    row = dict(idx=IDX[i],fresh=evaluate(base[0],a,b),pooled=evaluate(base[0],all_a,all_b),
+               strong=[sum(any(abs(r[3])>10**((-75-15)/20) for r in run) for run in group)
+                       for group in (a,b)])
+    write(out/'paths.json',json.loads(json.dumps(raw,default=lambda x:[x.real,x.imag])))
+    write(out/'recheck.json',dict(commit=commit(),source=PIN,prior=digest(prior/'paths.json'),
+                                  seed=86,specs=specs,row=row,log=log))
+    print(row)
+
+
 if __name__=='__main__':
-    {'audit':audit,'ray':ray}[sys.argv[1]](Path(sys.argv[2]))
+    if sys.argv[1]=='confirm':
+        confirm(Path(sys.argv[2]),int(sys.argv[3]))
+    else:
+        {'audit':audit,'ray':ray}[sys.argv[1]](Path(sys.argv[2]))
