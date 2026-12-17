@@ -28,3 +28,11 @@ class ReviewTests(unittest.TestCase):
         self.assertIsNone(display(group,z,db,mask)[1]['pick'])
         db[0]=-60.
         self.assertEqual(display(group,z,db,mask)[1]['pick'],0)
+
+    def test_slope_survives_subdivision(self):
+        from wifinav_hand_fine import cut
+        from scipy.spatial import cKDTree
+        pts=np.array([[0.,0.],[.1,0.],[.2,0.]])
+        _,cells,ds=cut(pts,np.array([.2,.3]),cKDTree(pts))
+        np.testing.assert_array_equal(cells,[0,1,1,2])
+        np.testing.assert_allclose(ds,[.1,.1,.15,.15])
