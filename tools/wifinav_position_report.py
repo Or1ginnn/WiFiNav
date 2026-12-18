@@ -20,9 +20,9 @@ def grid_map(k,src):
         ij=np.rint((xy-grid['origin'])/.02).astype(int)[:,::-1]
         order=np.argsort(np.ravel_multi_index(tuple(ij.T),grid['shape']))
         db=z['clean'][order]
-        assert np.isfinite(db).all() and np.max(abs(db))<327.
+        assert np.isfinite(db).all() and np.max(abs(db))<3276.
         u=z['uncertain'][order]
-        grid.update(db=pack(np.rint(100*db).astype('<i2')),uncertain=pack(np.packbits(u)),
+        grid.update(db=pack(np.rint(10*db).astype('<i2')),uncertain=pack(np.packbits(u)),
                     weak=pack(np.packbits(db<-75)),n=len(db),unstable=int(u.sum()))
     return grid
 
