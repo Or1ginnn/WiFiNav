@@ -14,3 +14,30 @@ class APSelection(unittest.TestCase):
         self.assertEqual(decision('bottleneck',dict(failed=[]),[]),'no_candidate')
         with self.assertRaises(ValueError):
             decision('model',dict(failed=[]),[1])
+
+
+class Screen(unittest.TestCase):
+    def test_only_certified_signal_counts(self):
+        from wifinav_position_compare import score
+        import numpy as np
+        from scipy.sparse import csr_matrix
+        p=np.array([[0.,0.,0.],[1.,0.,0.],[2.,0.,0.]])
+        mat=csr_matrix([[0.,1.,0.],[1.,0.,1.],[0.,1.,0.]])
+        for db,kind in [([-75.]*3,'same'),([-76.]*3,'same'),([-70.,np.nan,-60.],'unknown')]:
+            a=np.array(db)
+            result,_=score(p,mat,[(0,[0,1,2])],a,~np.isfinite(a),np.empty((0,2)))
+            self.assertEqual(result['kinds'][kind],1)
+            self.assertEqual(result['change'],0)
+
+    def test_detour_without_evidence_of_an_island(self):
+        import numpy as np
+        from scipy.sparse import csr_matrix
+        from wifinav_position_compare import score
+        p=np.array([[0.,0.,0.],[1.5,0.,0.],[3.,0.,0.],[0.,0.,1.],[3.,0.,1.]])
+        e=np.array([[0,1],[1,2],[0,3],[3,4],[4,2]])
+        m=csr_matrix((np.linalg.norm(p[e[:,0]]-p[e[:,1]],axis=1),tuple(e.T)),shape=(5,5))
+        for obstacles,c in [([],0),([[1.5,.5]],1)]:
+            v,_=score(p,m+m.T,[(1,[0,1,2])],np.array([-80.,-90.,-80.,-63.,-64.]),
+                      np.zeros(5,bool),np.array(obstacles))
+            self.assertEqual(v['change'],c)
+            self.assertEqual(v['material'],1)
