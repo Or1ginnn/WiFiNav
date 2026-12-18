@@ -132,6 +132,29 @@ def prepare(out,dest):
     doc = load(out/'review.json')
     verify_receivers(out,doc)
     csvrows = inspect(doc,geometry())
+    from collections import Counter
+    extra = load(checked(out.parent/'corridor.json','31d3c3d45ca407a20b287cf93779014a39bb50a9e27386373ce65fc2cfb0af9c'))
+    assert extra['review']==digest(out/'review.json')
+    bands = Counter()
+    for f in doc['floors'].values():
+        for k,a in f['arms'].items():
+            cases = extra['cases'].get(str(a['j']),{})
+            for i,r in a['rows'].items():
+                ok = bool(r['alt']) and r['base']['verdict']=='fail'
+                assert (i in cases)==ok
+                if not ok:
+                    continue
+                ex = cases[i]
+                if k==f['selected']:
+                    bands[ex['kind']]+=1
+                if 'points' in ex:
+                    assert ex['bound']<=.5 and ex['peak']<=2.+1.e-9
+                    ex['points']=compact(ex['points'])
+                    assert ex['points'][0]==r['base']['points'][0] and ex['points'][-1]==r['base']['points'][-1]
+                r['band']=ex
+    assert sum(bands.values())==doc['counts']['selected']['rescued']
+    doc['band']=bands
+    print('band',bands,flush=True)
     dest.mkdir()
     with (dest/'tasks.csv').open('w',encoding='utf-8-sig',newline='') as fh:
         writer = csv.writer(fh)
