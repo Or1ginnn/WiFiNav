@@ -8,7 +8,7 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.spatial import cKDTree
 from wifinav_branch_sites import rank,traces
-from wifinav_position import checked,digest,load,write,commit,ROOT,BASE,sources,SCREEN,PROBE
+from wifinav_position import checked,digest,load,write,commit,archive,ROOT,BASE,sources,SCREEN,PROBE
 from wifinav_position_bound import SITES
 from wifinav_position_compare import geometry
 from wifinav_detour import alternatives,pairs
@@ -27,6 +27,13 @@ def propose(sites,rounds):
     return max(better,key=key) if better else 0
 
 
+def graph_file(job):
+    root,out,k,points,info=job
+    p,m,_,centers=geometry(root/'shadow01',k,'val')
+    h=archive(out/(k+'.npz'),p=p,data=m.data,indices=m.indices,indptr=m.indptr,centers=centers)
+    return k,h
+
+
 def work(job):
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
@@ -40,7 +47,12 @@ def work(job):
     floor=load(checked(SCREEN,PROBE))
     xyz=np.load(checked(BASE/'grids'/(k+'.npy'),info['grid']))
     tree=cKDTree(xyz[:,::2])
-    p,mat,_,centers=geometry(root/'shadow01',k,'val')
+    geom=out.parent/'sight_graph01'
+    meta=load(geom/'manifest.json')
+    assert meta['code']==digest(Path(__file__)) and meta['geometry']==SHADOW
+    with np.load(checked(geom/(k+'.npz'),meta['files'][k])) as z:
+        p,centers=z['p'],z['centers']
+        mat=csr_matrix((z['data'],z['indices'],z['indptr']),shape=(len(p),len(p)))
     index=cKDTree(p[:,::2])
     results=[]
     for run,cfg in enumerate(floor['config']):
@@ -80,10 +92,12 @@ def run(root,out):
     grid,_=sources()
     args=[(root,out,k,r['points'],grid[k]) for k,r in records.items() if r['status']=='compare']
     assert len(args)==32 and sum(len(a[3]) for a in args)==len(config['jobs'])
+    build=out.name=='sight_graph01'
+    inputs=None if build else digest(out.parent/'sight_graph01/manifest.json')
     out.mkdir()
     with ProcessPoolExecutor(10,mp_context=mp.get_context('spawn')) as pool:
-        files=dict(pool.map(work,args))
-    write(out/'manifest.json',dict(commit=commit(),code=digest(Path(__file__)),sites=SITES,
+        files=dict(pool.map(graph_file if build else work,args))
+    write(out/'manifest.json',dict(commit=commit(),code=digest(Path(__file__)),sites=SITES,inputs=inputs,
          geometry=SHADOW,probes=PROBE,files=files))
     print(digest(out/'manifest.json'))
 
