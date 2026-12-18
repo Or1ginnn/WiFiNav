@@ -136,8 +136,15 @@ def prepare(out,dest):
     extra = load(checked(out.parent/'corridor.json','31d3c3d45ca407a20b287cf93779014a39bb50a9e27386373ce65fc2cfb0af9c'))
     assert extra['review']==digest(out/'review.json')
     bands = Counter()
-    for f in doc['floors'].values():
+    from scipy.spatial import cKDTree
+    from wifinav_link import inputs, attach, evidence, TIE
+    for key,f in doc['floors'].items():
+        z = grid_at(key)
+        tree = cKDTree(z['xyz'][:,::2])
+        _,g,fid,_ = inputs(key)
+        src = {str(t['source_row']):np.asarray(t['native']) for t in g['tasks'] if t['floor']==fid}
         for k,a in f['arms'].items():
+            db,u,_ = collect(out.parent/'radio01',a['j'],z)
             cases = extra['cases'].get(str(a['j']),{})
             for i,r in a['rows'].items():
                 ok = bool(r['alt']) and r['base']['verdict']=='fail'
@@ -149,6 +156,15 @@ def prepare(out,dest):
                     bands[ex['kind']]+=1
                 if 'points' in ex:
                     assert ex['bound']<=.5 and ex['peak']<=2.+1.e-9
+                    p,_,_ = attach(z['p'],z['ij'],src[i])
+                    ix=np.flatnonzero(np.isfinite(p).all(axis=1))
+                    d,ids=cKDTree(p[ix,::2]).query(ex['points'])
+                    assert d.max()==0
+                    v=evidence(p,ix[ids].tolist(),tree,db,u)
+                    v.pop('line')
+                    assert abs(v['length']-ex['length'])<TIE and abs(v['high']-ex['peak'])<TIE
+                    assert v['verdict']=='pass' and (v['uncertain'] or v['cost']+TIE>=r['alt']['cost'])
+                    ex['score']=v
                     ex['points']=compact(ex['points'])
                     assert ex['points'][0]==r['base']['points'][0] and ex['points'][-1]==r['base']['points'][-1]
                 r['band']=ex

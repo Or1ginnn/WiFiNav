@@ -81,7 +81,7 @@ if(!preview){
  $('lead').innerHTML='<h2>最优路线怎么走？</h2><p>选址后，<b>'+n+' 条</b>已确定图上最优路线。'+k.same+' 条沿原路，'+k.local+' 条局部调整，'+k.separated+' 条明显偏离但没换通道，'+k.channel+' 条换通道。</p><p class="muted">'+c.over+' 条在当前图与停点下无达标路线。'+c.unknown+' 条最优解待核，其中信号不稳定 '+c.reasons.radio+' 条、搜索达到上限 '+c.reasons.budget+' 条、路线形状异常 '+c.reasons.loop+' 条。</p>';
  $('summary').innerHTML=head(['布局','沿原路','局部调整','偏离','换通道','超限¹','待核'])+
  [['original','原位'],['trial','试放'],['selected','选址后']].map(([key,name])=>{const r=counts[key],v=r.kinds;return tr([name,v.same||0,v.local||0,v.separated||0,v.channel||0,r.over,r.unknown],key==='selected'?'green':'')}).join('');
- $('summary').insertAdjacentHTML('afterend','<small>¹ 只针对固定停点与这张图。6 层试放，4 层保留对照。通过换位 '+moved+' 层。</small>');
+ $('summary').insertAdjacentHTML('afterend','<small>¹ 只针对固定停点与这张图。6 层试放，4 层保留对照。实际换位 '+moved+' 层。</small>');
  const box=document.createElement('details');
  box.innerHTML='<summary>通信达标单独看　·　近路已达标 '+c.pass_near+' 条，改走蓝线新增 '+c.rescued+' 条</summary>'+
  '<p>达标只看最长连续严重弱段 ≤ 2 m。选址后至少 '+(c.pass_near+c.rescued)+' 条有已确认的达标走法，其中 '+(c.pass_near+c.rescued-n)+' 条近路已达标，最优路线还待核。达标与最优不能混算。</p>'+
@@ -130,12 +130,12 @@ function show(i,which){
  function data(label,v){
   return tr([label,...(v?[fmt(v.length),fmt(v.exposed),fmt(v.peak),v.min_db.toFixed(1),fmt(v.cost),v.verdict==='pass'?'达标':v.verdict==='fail'?'超限':'待核']:Array(6).fill('—'))])
  }
- $('details').innerHTML=head(['走法','路长 m','累计严重弱段 m','最长连续 m','最弱 dBm','总成本','通信'])+data('几何最短路',base)+data('通信最优路',v);
+ $('details').innerHTML=head(['走法','路长 m','累计严重弱段 m','最长连续 m','最弱 dBm','总成本','通信'])+data('几何最短路',base)+data('通信最优路',v)+(r.band?.score?data('半米内达标示例',r.band.score):'');
  if(r.band){
   const v=r.band;
   $('verdict').innerHTML+='<br>'+({inside:v.via==='blue'?'蓝线全程距近路不超过 0.5 m。':'另有一条达标路线全程离黄线不超过 0.5 m。可勾选绿色示例，路长 '+fmt(v.length||0)+' m，最长连续严重弱段最多 '+fmt(v.peak||0)+' m。',outside:'在这张图上，仅在黄线周围 0.5 m 内调整无法达标。',uncertain:'尚不能确定只在黄线周围 0.5 m 内调整能否达标。'}[v.kind]);
  }
- $('meta').textContent='本层 '+g.n.toLocaleString()+' 个接收点，'+g.unresolved+' 个信号待核。'+(preview?'':t.old?'可开启紫色虚线，对照上版几何绕障路线。':'上版未记录合规绕障路线。')+(base?.uncertain?' 表中为当前估值。':'');
+ $('meta').textContent='本层 '+g.n.toLocaleString()+' 个接收点，'+g.unresolved+' 个信号待核。'+(preview?'':t.old?'可开启紫色虚线，对照上版几何绕障路线。':'上版未记录合规绕障路线。')+(base?.uncertain||r.band?.score?.uncertain?' 含灰点的路线按当前估值展示。':'');
  draw()
 }
 const bit=(v,i)=>!!(v.charCodeAt(i>>3)&(128>>(i%8)));
