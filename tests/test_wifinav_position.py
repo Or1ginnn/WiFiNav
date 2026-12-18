@@ -41,3 +41,14 @@ class Screen(unittest.TestCase):
                       np.zeros(5,bool),np.array(obstacles))
             self.assertEqual(v['change'],c)
             self.assertEqual(v['material'],1)
+
+
+class UpperBound(unittest.TestCase):
+    def test_allow_or_exclude_detour(self):
+        import numpy as np
+        from wifinav_position_bound import span_bound
+        p=np.array([[0.,0.,0.],[3.,0.,0.],[0.,0.,1.],[3.,0.,1.]])
+        e=np.array([[0,1],[0,2],[2,3],[3,1]])
+        cost=np.array([3.,1.,3.,1.])
+        self.assertGreaterEqual(span_bound(p,e,cost,0,1,p[:2,::2],5),3.)
+        self.assertEqual(span_bound(p,e,cost,0,1,p[:2,::2],4),0.)
