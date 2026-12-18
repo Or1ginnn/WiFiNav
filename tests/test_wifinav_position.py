@@ -58,3 +58,13 @@ class UpperBound(unittest.TestCase):
         import numpy as np
         p=np.array([[0.,.3,0.],[.04,.3,0.],[.08,.3,0.]])
         self.assertAlmostEqual(measure(p,[0,1,2],np.array([-80.,-70.,-80.]))['high'],.08)
+
+
+class BlindProposal(unittest.TestCase):
+    def test_both_rounds_and_tie(self):
+        from wifinav_position_sight import propose
+        points=[dict(rank=i) for i in [3,4,2]]
+        one=dict(scores=[[1,2],[3,3],[3,3]])
+        two=dict(scores=[[1,2],[1,2],[2,1]])
+        self.assertEqual(propose(points,[one,two]),0)
+        self.assertEqual(propose(points,[one,one]),2)
