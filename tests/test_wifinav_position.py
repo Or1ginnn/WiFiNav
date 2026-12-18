@@ -52,3 +52,9 @@ class UpperBound(unittest.TestCase):
         cost=np.array([3.,1.,3.,1.])
         self.assertGreaterEqual(span_bound(p,e,cost,0,1,p[:2,::2],5),3.)
         self.assertEqual(span_bound(p,e,cost,0,1,p[:2,::2],4),0.)
+
+    def test_sub_five_cm_good_run(self):
+        from wifinav_position_compare import measure
+        import numpy as np
+        p=np.array([[0.,.3,0.],[.04,.3,0.],[.08,.3,0.]])
+        self.assertAlmostEqual(measure(p,[0,1,2],np.array([-80.,-70.,-80.]))['high'],.08)

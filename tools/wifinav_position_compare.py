@@ -55,7 +55,7 @@ def measure(p,line,db):
     pts=np.vstack((coords[:1],(coords[1:]+coords[:-1])*.5,coords[-1:]))
     v=db[line]
     weak=v<-75
-    m=peak(pts,weak,ds)
+    m=peak(pts[:,::2],weak,ds)
     return dict(length=float(d.sum()),line=line,exposed=float(ds[weak].sum()),low=m,high=m,
                 cost=float(ds@(1.+weak+np.clip((-75-v)/10,0,1))))
 
