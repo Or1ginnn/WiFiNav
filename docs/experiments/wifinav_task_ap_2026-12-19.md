@@ -118,3 +118,10 @@ tools/wifinav_task_ap_radio_pair.py 从三块已验收预检和一块已写完�
 ### 22:20 已完成点位快照
 
 从旧规则 retry01 的首轮 19 个点中，只取 13 个已完整写入信号场的点，用同一求解器在 retry_preview01 独立目录核验 79 块收据并重算，不修改正式补试。13 条均有确认的通信达标路线；新增符合 20 cm 及通信改善的 1 条是报告第 3 题 DYehNKdT76V.L2 源行 22，AP 15，最大偏离 0.2691 m，弱区累计减少 0.9000 m。与原先已通过初筛的第 6 题合并，共 2/20，旧楼层 AP 对照仍为 3/20。尚未纳入未完成的 6 个旧补试点、其他轮次或新规则选点。快照求解清单 35af9944798a4ab3ebc76682864f29f91ce85a589f1e208a2c00a7cdf8d403c9，摘要 02e81ca61ab835c5d0d01b0cf47ed76ed6214aaef0b94722a259ce21d4200a44。本机 runtime/reports/wifinav_task_ap_20261219_retry_preview01/index.html 保持首批报告题号，可看 AP、RSSI 和两条路线。
+
+
+### 22:50 新选址接管 GPU 2
+
+旧规则补试第 1/2 轮完成，累积 59/76 个新 AP 与任务配对，均选出 3/20 条符合 20 cm 且通信改善。第 1 题 7MXmsvcQjpJ.L1 源行 25 用 AP 32，偏离 0.3962 m、严重弱区少走 1.8971 m；第 3 和 6 题与快照一致。放量仍待达到目标并经过 2 cm 复核。第 2 轮求解清单 11524afd3f0d69ffa76551689cd1703162cd0c96f3c567d4a06d3fecafbbd623，报告清单 37ff482430ca910b1cb7c9bc58a66c4fccebef66e6d929b339f1bfd593b206de。本机 runtime/reports/wifinav_task_ap_20261219_retry_round02/index.html 保持原题号。
+
+为优先验证新选址，22:50:01 停止旧规则第 3 轮，保留 77 个已完整写入的块。计划 SHA-256 bb02a5b5009081a988db9b1dd6b2509a1c02ac3cf6d842edb7ed5a6e73b70ace。若恢复，将未完成目录 round03/screen/MHPLjHsuG27.L1.42/4096 单独归档，再按旧入口从第 3 轮继续。22:50:05 新规则 local02 拿到 GPU 2，复用第 1 轮的 37 块（清单 3ba6b2fa86a6e3df00463b9614e00e51196264dd8fb11358efaa33e62b6db83f），另有 88 块需新算。没有修改任何冻结输入或其他 GPU 进程。
