@@ -12,6 +12,8 @@ tools/wifinav_task_ap_sparse.py 用原图恢复三维最短路，对备选路线
 
 tools/wifinav_task_ap_last_screen.py 从固定候选池冻结末轮每题一个新点，核验可复用收据，并合并原 20 题的逐题报告。tools/wifinav_task_ap_fine.py 单独冻结入选点的 2 cm 信号复核和配对报告。
 
+tools/wifinav_task_ap_fine_report.py 按清单 SHA 和楼层、源行合并 5 cm 初筛与 2 cm 独立复核，在本机生成逐任务对照 HTML。它只读取验收产物，筛选和求解由原脚本完成。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 tools/wifinav_ap5.py、wifinav_ap5_solve.py 和 wifinav_ap5_report.py 依次做候选提名与渲染、配对求解、离线报告。本机 runtime/reports/wifinav_ap5_20261219/index.html。[记录](experiments/wifinav_ap5_2026-12-19.md)。

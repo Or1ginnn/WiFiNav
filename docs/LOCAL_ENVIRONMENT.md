@@ -14,6 +14,10 @@ radio_rank02 完整 5 cm 及 radio_conflict01 单点补验均已退出。GPU 2 �
 
 last01 使用同一 Habitat、Sionna 和冻结主求解器，在服务器独立工作区加载 9abaf8a。北京时间 2026-12-20 00:42:34，pilot01 结束后获取 runtime/queue/four_gpu.lock 并开始在 GPU 0 实算。日志 runtime/diagnostics/wifinav_task_ap_20261219_last01/run.log。last01 于 01:03:18 结束，GPU 0 释放；01:07:25 同卡项目锁接续 fine_extra01，冻结隔离版本 a3177fe，只验证第 16 题新 AP 的 2 cm 场，01:16:36 结束并再次释放 GPU 0。GPU 2 同时运行独立的 fine_hits01，未修改两批脚本或依赖。
 
+fine_hits01 第 01 题在 01:29 左右用尽文件系统可用 inode，181/213 收据已写入；文件系统仍有约 3.9 TiB 空余容量。未删除实验或共享文件，检测到 inode 恢复后于 01:32:01 按原 GPU 2 项目锁启动 resume_inode01.sh，仍用冻结计划、c3ba21f 主求解器、4ae871d 隔离报告代码和原依赖。续算日志为同目录 resume_inode01.log。
+
+fine_hits01 于北京时间 01:37:08 完成 213/213 块和 13 个位置场记录。原故障前缀、无收据数组和续算日志均保留；第 16 题的 35 块属于独立 fine_extra01。两批 GPU 已释放，01:37:12 检查 GPU 0、2 分别只占 16、15 MiB，GPU 3 其他负载未动。无共享环境变更，没有启动正式 1,000 条。完成后才可快进服务器主工作区；归档仍按原冻结版本复现。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 服务器 ~/WiFiNav/runtime/diagnostics/wifinav_ap5_20261219/ 的 run01、solve02、view01 已完成。GPU 0、1、2 的本批工作已退出。保留 solve01 汇总错误现场，无环境变更。[记录](experiments/wifinav_ap5_2026-12-19.md)。
