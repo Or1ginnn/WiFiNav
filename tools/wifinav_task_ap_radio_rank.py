@@ -340,6 +340,38 @@ def dense(out):
           'witness',sum(any(v['name']==chosen[k] and v['rank'][0] for v in vs) for k,vs in options.items() if chosen[k]),flush=True)
 
 
+def repair_conflict(out, table):
+    """Freeze the top unused site for an already adjudicated AP collision."""
+    p=load(checked(table/'protocol.json','7d0e04a9917a711b6ad056b5c9f1dafa4a80e30ff148f140abdaeb6f00256f12'))
+    n=load(checked(table/'nominate/nominations.json','576be87bb0db1eb2613e06bb3693bf07d8e71a2419cdac9df79ac535c3393d6f'))
+    review=table/'preview_early01'
+    m=load(checked(review/'manifest.json','4b8c09ab73badecfcf428f9106a08732fe7709645165ef2dbc1dfd929a096de2'))
+    a=load(checked(review/'summary.json',m['summary']))
+    k,i='mL8ThkuaVTM.L1','27'; key=f'{k}:{i}'
+    assigned={t['id']:t['selected'] for t in a['tasks']}
+    paired={r['id']:r for r in a['paired']}
+    owner=paired[k+':3']; other=paired[key]
+    assert owner['radio_ap']==other['radio_ap']==5 and owner['radio']['hit'] and other['radio']['hit']
+    assert assigned[k+':3']['site']==5 and not assigned[key]['hit']
+    taken={r['site'] for t,r in assigned.items() if t.startswith(k+':') and r and r['hit']}
+    prior=records()
+    options=[x for x in n['options'][key] if x['rank'] is not None and
+             p['jobs'][x['name']]['site']['rank'] not in taken and
+             location(p['jobs'][x['name']]['site']['xyz']) not in prior[k,i]]
+    choice=max(options,key=lambda x:(x['rank'],-p['jobs'][x['name']]['site']['rank']))
+    j=dict(p['jobs'][choice['name']],rows=[i]); assert j['site']['rank']==4
+    d=out/'nominate';d.mkdir(parents=True)
+    nom=d/'nominations.json'
+    write(nom,dict(commit=commit(),source=n['protocol'],preview=m['summary'],choices={key:j['key']},
+        primary_occupied=5,reason='distinct mounting coordinates',model_revision=None))
+    screen=out/'screen'; screen.mkdir()
+    shutil.copyfile(checked(PILOT/'screen'/(k+'.npy'),j['rx']),screen/(k+'.npy'))
+    plan=load(table/'screen/plan.json')
+    plan.update(commit=commit(),nominations=digest(nom),jobs=[j])
+    write(screen/'plan.json',plan)
+    print('distinct AP plan',digest(screen/'plan.json'),j['key'],key,flush=True)
+
+
 def export(out):
     p=frozen(out)
     nominees=load(out/'nominate/nominations.json')
@@ -394,12 +426,17 @@ def main():
     actions=dict(prepare=prepare,calibration=lambda d:sim(d,'calibration'),
                  screen_sparse=lambda d:sim(d,'screen_sparse'),dense=dense,replay=replay,export=export)
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=actions)
+    parser.add_argument('action',choices=[*actions,'repair_conflict'])
     parser.add_argument('root',type=Path)
+    parser.add_argument('--from-batch',type=Path)
     a=parser.parse_args()
     out=a.root.resolve()
     require(PARENT==out.parent and __debug__,'run within project diagnostics with assertions enabled')
-    actions[a.action](out)
+    if a.action=='repair_conflict':
+        require(a.from_batch is not None,'use the frozen pilot comparison')
+        repair_conflict(out,a.from_batch.resolve())
+    else:
+        actions[a.action](out)
 
 
 if __name__=='__main__':
