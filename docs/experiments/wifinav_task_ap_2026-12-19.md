@@ -159,3 +159,6 @@ local02 按 1f2f21a 完成 125/125 个无线块（37 复用、88 新算）和 19
 
 
 第一个 4/15 新配对预览：包含第 9 题和 mL8ThkuaVTM.L1 的 AP 5。同一位置使第 13 题偏离 43.2 cm、严重弱区少走 0.73 m，第 14 题偏离 22.4 cm、严重弱区少走 1.18 m。在严格楼层内不重复的最终匹配下，AP 5 给第 13 题；第 14 题本次不计，保留其结果，并优先检查第 14 题的次位 AP 4 是否能独立成立。AP 5 收据 fda58c27628c5778c248c312f47485aa8e1c3d583697e1698bae146151f4dfe1，快照清单 4b8c09ab73badecfcf428f9106a08732fe7709645165ef2dbc1dfd929a096de2，当前合并 5/20 初筛命中。本机 runtime/reports/wifinav_task_ap_20261219_radio_rank02_preview01/index.html。
+
+
+第 14 题独立位置补验已冻结，服务器 radio_conflict01，提交 1e0f74b，完整 5 cm 计划 d93c9403dddaa3e742ba44ae87e57a0644280be8829f8b8d484749af960e1ac1，入口 SHA-256 cd5644ff2afe3d8b6c4b56884d8b3c41830bee9aebc7c21592d95859f20e6dde。等待 radio_rank02 完整写出审阅结果及 GPU 2 项目锁后，才计算 AP 4。该补验单列，不冒充原来每题一组的实测，也不把 AP 5 同时分配给两题。

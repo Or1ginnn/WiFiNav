@@ -372,10 +372,33 @@ def repair_conflict(out, table):
     print('distinct AP plan',digest(screen/'plan.json'),j['key'],key,flush=True)
 
 
-def export(out):
-    p=frozen(out)
-    nominees=load(out/'nominate/nominations.json')
-    rows=records(); check=trial.records(out,'screen'); paired={}
+def export(out, *, append_to=None):
+    if append_to is None:
+        p=frozen(out)
+        base=out
+    else:
+        base=append_to
+        p=load(checked(base/'protocol.json','7d0e04a9917a711b6ad056b5c9f1dafa4a80e30ff148f140abdaeb6f00256f12'))
+    base_plan=load(base/'screen/plan.json')
+    nominees=load(checked(base/'nominate/nominations.json',base_plan['nominations']))
+    rows=records(); paired={}
+    if append_to is None:
+        check=trial.records(out,'screen')
+    else:
+        mp=load(out/'screen/manifest.json')
+        jobs=load(checked(out/'screen/plan.json',mp['plan']))['jobs']
+        (j,)=jobs
+        assert set(mp['files'])=={j['key']} and j['key']=='mL8ThkuaVTM.L1.4' and j['rows']==['27']
+        r=load(checked(out/'screen/solved'/(j['key']+'.json'),mp['files'][j['key']]))
+        assert r['plan']==mp['plan'] and r['job']==j
+        check={j['key']:r}
+        m=load(base/'screen/manifest.json')
+        earlier={j['key']:j for j in load(checked(base/'screen/plan.json',m['plan']))['jobs']}
+        assert set(earlier)==set(m['files']) and not set(earlier)&set(check)
+        for key,sha in m['files'].items():
+            rec=load(checked(base/'screen/solved'/(key+'.json'),sha))
+            assert rec['job']==earlier[key] and rec['plan']==m['plan']
+            check[key]=rec
     local=load(PARENT/(STEM+'local02')/'review/summary.json')
     for r in local['paired']:
         paired[r['id']]=r
@@ -384,7 +407,9 @@ def export(out):
         for i,row in rec['rows'].items():
             xyz=location(j['site']['xyz']); assert xyz not in rows[k,i]
             m=metrics(row)
-            paired[f'{k}:{i}'].update(radio_ap=j['site']['rank'],radio=m)
+            label=paired[f'{k}:{i}']
+            tag='alternate' if append_to is not None and name not in earlier else 'radio'
+            label.update({tag+'_ap':j['site']['rank'],tag:m})
             rows[k,i][xyz]=dict(row,site=j['site'],arm='geometry',metrics=m,signal=rec['signal'],source=rec['source'])
     floors=by_floor(rows)
     selected={k:assign(f) for k,f in floors.items()}
@@ -394,6 +419,9 @@ def export(out):
                    radio_pairs=sum(map(bool,nominees['choices'].values())),
                    radio_hits=sum(r.get('radio',{}).get('hit',False) for r in paired.values()),
                    radio_hit_material=sum(r.get('radio',{}).get('hit',False) and r['radio']['material'] for r in paired.values()))
+    if append_to is not None:
+        summary.update(alternate_manifest=digest(out/'screen/manifest.json'),manifest=digest(base/'screen/manifest.json'),
+            alternate_hits=sum(r.get('alternate',{}).get('hit',False) for r in paired.values()))
     items,maps,arms=[],{},defaultdict(list)
     for k,f in floors.items():
         layer,slots=[],{}
@@ -415,7 +443,7 @@ def export(out):
                 selection_reason='retry_hit' if choice and choice['metrics']['hit'] else 'retry_fallback' if choice else 'unresolved'))
         maps[k]=dict(maps=layer)
     summary['counts']={k:dict(trial.counts(v),gap20=sum(r['metrics']['hit'] for r in v)) for k,v in arms.items()}
-    review=out/'review'; review.mkdir()
+    review=out/('combined' if append_to is not None else 'review'); review.mkdir()
     write(review/'summary.json',summary)
     write(review/'view.json',dict(summary=summary,tasks=items,floors=maps))
     write(review/'manifest.json',dict(summary=digest(review/'summary.json'),view=digest(review/'view.json')))
@@ -426,7 +454,7 @@ def main():
     actions=dict(prepare=prepare,calibration=lambda d:sim(d,'calibration'),
                  screen_sparse=lambda d:sim(d,'screen_sparse'),dense=dense,replay=replay,export=export)
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=[*actions,'repair_conflict'])
+    parser.add_argument('action',choices=[*actions,'repair_conflict','combined'])
     parser.add_argument('root',type=Path)
     parser.add_argument('--from-batch',type=Path)
     a=parser.parse_args()
@@ -435,6 +463,9 @@ def main():
     if a.action=='repair_conflict':
         require(a.from_batch is not None,'use the frozen pilot comparison')
         repair_conflict(out,a.from_batch.resolve())
+    elif a.action=='combined':
+        require(a.from_batch is not None,'combined review also requires the corrected screen')
+        export(out,append_to=a.from_batch.resolve())
     else:
         actions[a.action](out)
 
