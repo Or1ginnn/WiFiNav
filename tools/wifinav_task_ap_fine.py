@@ -12,7 +12,7 @@ from wifinav_grid2 import checked, commit, digest, load, require, ranges, write
 from wifinav_position import BASE, sources
 
 
-def prepare(out, review, pin):
+def prepare(out, review, pin, only=()):
     receipt=load(checked(review/'manifest.json',pin))
     view=load(checked(review/'view.json',receipt['view']))
     summary=load(checked(review/'summary.json',receipt['summary']))
@@ -21,6 +21,11 @@ def prepare(out, review, pin):
     assert {(t['floor'],t['row']) for t in view['tasks']}=={(k,i) for k,ids in start['floors'].items() for i in ids}
     records=load(checked(PILOT/'screen/manifest.json',PILOT_SOLVED))
     template=load(checked(PILOT/'screen/plan.json',records['plan']))
+    eligible = {t['id'] for t in view['tasks'] if t['selected'] is not None
+                and t['options'][t['selected']]['metrics']['hit']}
+    require(len(eligible)==summary['selected_hits'],'inconsistent 5 cm hit count')
+    chosen_ids = set(only) if only else eligible
+    require(chosen_ids <= eligible,'only confirmed 5 cm hits can be sent to 2 cm')
     grid,_=sources()
     jobs, cases, unique = {}, [], defaultdict(set)
     for t in view['tasks']:
@@ -29,7 +34,7 @@ def prepare(out, review, pin):
             continue
         k,i=t['floor'],t['row']
         first,chosen=t['options'][0],t['options'][idx]
-        if not chosen['metrics']['hit']:
+        if t['id'] not in chosen_ids:
             continue
         src,= (j for j in template['jobs'] if j['floor']==k and j['site']['rank']==j['prior']['rank'])
         assert (first['arm']=='original' and first['site']['xyz']==src['site']['xyz']
@@ -47,13 +52,13 @@ def prepare(out, review, pin):
             j=jobs.setdefault(key,dict(src,key=key,site=s,n=info['n'],rx=info['grid'],rows=[]))
             assert j['site']['xyz']==s['xyz']
             j['rows'].append(i)
-    require(bool(cases) and len(cases)==summary['selected_hits'],'5 cm selection and usable cases differ')
+    require(bool(cases) and len(cases)==len(chosen_ids),'5 cm selection and usable cases differ')
     dest=out/'final'
     n=out/'nominate'
     n.mkdir(parents=True)
     dest.mkdir()
     write(n/'nominations.json',dict(review=pin,view=receipt['view'],source=str(review),cases=cases,
-        cohort=20,passed_5cm_target=len(cases)>=summary['target'],model_revision=None,
+        cohort=20,passed_5cm_target=len(eligible)>=summary['target'],only=sorted(chosen_ids),model_revision=None,
         scope='Only 5 cm hits; confirm transfer, cannot by itself approve release'))
     nom=digest(n/'nominations.json')
     write(out/'selection.json',dict(nominations=nom,source=summary['manifest'],cases=cases))
@@ -105,12 +110,13 @@ def main():
     p.add_argument('output',type=Path)
     p.add_argument('--review',type=Path)
     p.add_argument('--pin')
+    p.add_argument('--only-task', action='append', default=[], help='Recheck only this 5 cm hit by floor:source_row')
     a=p.parse_args()
     out=a.output.resolve()
     require(out.parent==PARENT and __debug__,'use a fresh project diagnostics directory')
     if a.action=='prepare':
         require(a.review is not None and bool(a.pin),'freeze a completed 5 cm review by SHA-256')
-        prepare(out,a.review.resolve(),a.pin)
+        prepare(out,a.review.resolve(),a.pin,a.only_task)
     else:
         report(out)
 
