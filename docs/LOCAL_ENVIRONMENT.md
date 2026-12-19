@@ -10,6 +10,8 @@
 
 22:50 停止 retry01 第三轮，保留 77 个完整块；同卡完成 local02 的 125 个块和 19 次路线求解。23:15 复用同一 GPU 2 项目锁启动 radio_rank01（79ab7b8 隔离 checkout），通过 5 cm 抽点校准后继续新点筛选。服务器 GitHub 代理端口拒绝、直连超时，使用校验过的 bundle；主工作区仍固定在 c3ba21f，供 GPU 0 原批使用。
 
+radio_rank02 完整 5 cm 及 radio_conflict01 单点补验均已退出。GPU 2 在 23:55:48（北京时间）使用相同环境、项目锁及隔离版本 4ae871d 启动 fine_hits01 的 7 个入选点 2 cm 复核，GPU 0 的 pilot01 保持运行。两个批次各有独立日志和清单。服务器主 checkout 在算完前继续保持 c3ba21f，后续代码用单独 ref 同步。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 服务器 ~/WiFiNav/runtime/diagnostics/wifinav_ap5_20261219/ 的 run01、solve02、view01 已完成。GPU 0、1、2 的本批工作已退出。保留 solve01 汇总错误现场，无环境变更。[记录](experiments/wifinav_ap5_2026-12-19.md)。
