@@ -424,8 +424,9 @@ def export(root,stage):
             project_rows.append(dict(id=f'{k}:{i}',floor=k,row=i,category=x['cat'],
                 geometry_status=n['floors'][k]['rows'][i]['geometry'],selection_reason=decision['reason'],
                 selected=sel,options=[dict(r,map=ix[r['site']['rank']]) for r in v]))
-    scope=load(root/'protocol.json').get('scope')
-    diagnostic=scope is not None
+    protocol_data=load(root/'protocol.json')
+    scope=protocol_data.get('scope')
+    diagnostic=protocol_data.get('release_gate_eligible',scope is None) is not True
     summary=dict(n=len(project_rows),counts={k:counts(v) for k,v in by_arm.items()},step=STAGES[stage],
         stage=stage, floors=len(fs), lost=lost, reused_task_layouts=dupes, commit=commit(),
         scope=scope or ('engineering sample' if len(project_rows)<1000 else 'full validation benchmark redesign'),

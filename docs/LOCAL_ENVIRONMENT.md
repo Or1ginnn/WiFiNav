@@ -6,6 +6,8 @@
 
 服务器批次 runtime/diagnostics/wifinav_task_ap_20261219_smoke01 与 wifinav_task_ap_20261219_pilot01。使用现有 Habitat 0.3.0、Sionna RT 2.2.0 py311 和项目 GPU 锁。无线进程显式设置 WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized、沿用系统 libstdc++ 和现有 LLVM 19。首轮在 GPU 0 运行。4 条预检结束；20 条小批固定在 c3ba21f，结束前不快进服务器主工作区。全量容量清单在 runtime/diagnostics/wifinav_task_ap_20261219_full01。详见[逐任务 AP 运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
 
+独立诊断 geom01 用 37c5530 的隔离工作区保持同一份数据输入，服务器主工作区仍可继续跑冻结小批。Habitat Python 不支持 -P；隔离入口用 runpy.run_path 并固定 GIT_DIR。稀疏无线同坐标校准单独保存协议、冻结的接收坐标和对比记录。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 服务器 ~/WiFiNav/runtime/diagnostics/wifinav_ap5_20261219/ 的 run01、solve02、view01 已完成。GPU 0、1、2 的本批工作已退出。保留 solve01 汇总错误现场，无环境变更。[记录](experiments/wifinav_ap5_2026-12-19.md)。
