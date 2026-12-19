@@ -15,7 +15,7 @@ PIN = '8b61af583b60ba181321bd21160b635b34600cffebd3a24996ccf6bc00d44b10'
 
 
 def stats(rows):
-    rows = list(rows)
+    rows = list(rows.values()) if isinstance(rows,dict) else list(rows)
     c = Counter(x['kind'] for x in rows)
     ok = [x for x in rows if x['alt']]
     changes = [x for x in rows if x['kind'] in pilot.CHANGED]

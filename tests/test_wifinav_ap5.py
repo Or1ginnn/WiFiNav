@@ -39,6 +39,7 @@ class Placement(unittest.TestCase):
         a = dict(cost=9.,length=5.,verdict='pass',exposed=1.,points=[0,1])
         change = dict(kind='local',base=a,alt=dict(a,cost=8.,points=[0,2,1]))
         r = stats([dict(kind='unknown',base=a,alt=None),dict(kind='same',base=a,alt=a),change])
+        self.assertEqual(stats({'27':change}),stats([change]))
         self.assertEqual((r['n'],r['changed'],r['saved']),(3,1,0))
         with self.assertRaises(ValueError):
             stats([dict(change,alt=dict(a,points=[0,3,1]))])
