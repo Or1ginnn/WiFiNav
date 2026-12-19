@@ -424,16 +424,19 @@ def export(root,stage):
             project_rows.append(dict(id=f'{k}:{i}',floor=k,row=i,category=x['cat'],
                 geometry_status=n['floors'][k]['rows'][i]['geometry'],selection_reason=decision['reason'],
                 selected=sel,options=[dict(r,map=ix[r['site']['rank']]) for r in v]))
+    scope=load(root/'protocol.json').get('scope')
+    diagnostic=scope is not None
     summary=dict(n=len(project_rows),counts={k:counts(v) for k,v in by_arm.items()},step=STAGES[stage],
         stage=stage, floors=len(fs), lost=lost, reused_task_layouts=dupes, commit=commit(),
-        scope='engineering sample' if len(project_rows)<1000 else 'full validation benchmark redesign',
+        scope=scope or ('engineering sample' if len(project_rows)<1000 else 'full validation benchmark redesign'),
         manifest=digest(root/stage/'manifest.json'),nominations=nsha, selection=digest(root/'selection.json'))
     assert all(len(by_arm[arm]) == len(project_rows) for arm in ('selected','original','random'))
     # Compact manifests can be audited without the local visualization assets.
     total=summary['n']
     orig,new=summary['counts']['original'],summary['counts']['selected']
     gain=new['material']-orig['material']
-    summary['gate']=dict(confirmed_2cm=stage=='final',passed=stage=='final' and total>=20 and lost<=GATE['max_new_unsafe']
+    summary['gate']=dict(confirmed_2cm=stage=='final',eligible=not diagnostic,
+        passed=not diagnostic and stage=='final' and total>=20 and lost<=GATE['max_new_unsafe']
         and not dupes and gain>=max(GATE['min_separated_gain'],GATE['min_fraction_gain']*total), material_gain=gain)
     p=root/stage/'export'
     p.mkdir()
