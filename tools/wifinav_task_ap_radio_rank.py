@@ -1,0 +1,370 @@
+"""Use actual 5 cm radio readings to rank the next AP on the fixed pilot."""
+import argparse
+from collections import defaultdict
+from pathlib import Path
+import os
+import shutil
+from tempfile import TemporaryDirectory
+from time import monotonic
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+import wifinav_task_ap as trial
+from wifinav_task_ap_local_check import LOCAL, RETRY, QUEUE, source
+from wifinav_task_ap_retry import PILOT, PILOT_SOLVED, assign, status, metrics
+from wifinav_task_ap_assignment import location
+from wifinav_task_ap_sparse import exact_reference, probe_lines, evidence
+from wifinav_spatial import pieces
+from wifinav_grid2 import archive, checked, commit, digest, load, require, validate, write
+from wifinav_position import BASE, scene, sources
+from wifinav_swap_compare import PRE, old
+from wifinav_through import recover, tiny
+
+PARENT = PILOT.parent
+STEM = 'wifinav_task_ap_20261219_'
+RUNS = (
+    (PILOT/'screen', PILOT_SOLVED),
+    (RETRY/'round01/screen', '2467d3ec9570a5c332792591b8955305e556bf3b36338dc82a8fd4cc28282b2f'),
+    (RETRY/'round02/screen', '11524afd3f0d69ffa76551689cd1703162cd0c96f3c567d4a06d3fecafbbd623'),
+    (PARENT/(STEM+'local02')/'screen', '2b4fd9381ca9e15b5654a146cd33d117f2288df0ccdc859f5219b6f754ac89f8'),
+)
+LOCAL01 = PARENT/(STEM+'local01')
+PROBES = '2922946009f123f0793b37b4c7dea15cf4a9bc13405bc4d5597a6b1f4c00b7a1'
+NEAR_DB = .01  # one percent of a dB; retain cells this close to the severe threshold
+RULE = dict(max_abs_error_db=NEAR_DB, exact_shortest_cells=True, max_dense_new_per_task=1,
+            excluded='every shortest-route cell confirmed above the severe threshold',
+            ranking='verified probe gain, shortest has weak evidence, near/far weak contrast, position order')
+SCRIPT = Path(__file__)
+
+
+def records():
+    all_rows = defaultdict(dict)
+    for path, pin in RUNS:
+        m = load(checked(path/'manifest.json', pin))
+        for pair, options in source(path,m['plan'],True).items():
+            for xyz, option in options.items():
+                if xyz in all_rows[pair]:
+                    assert option['metrics']==all_rows[pair][xyz]['metrics']
+                all_rows[pair][xyz] = option
+    assert len(all_rows)==20
+    return all_rows
+
+
+def by_floor(rows):
+    floors = defaultdict(dict)
+    for (k,i),opts in rows.items():
+        floors[k][i] = sorted(opts.values(),key=lambda x:x['arm']!='original')
+        assert floors[k][i][0]['arm']=='original'
+    return floors
+
+
+def pack_routes(k, ids, info, gridfile, probes):
+    prior = old(k)
+    g, finder, mesh = scene(info)
+    assert mesh==prior['mesh']==probes['mesh'] and prior['graph']==probes['graph']
+    fid=k.split('.')[1]
+    y,tol=g['floors'][fid]['y'],g['config']['floor_tolerance_m']
+    native={str(t['source_row']):np.asarray(t['native']) for t in g['tasks'] if t['floor']==fid}
+    with np.load(checked(PRE/'base01'/(k+'.npz'),prior['graph'])) as z:
+        nodes,edges=z['p'],z['edges']
+    tree=cKDTree(np.load(gridfile)[:,::2])
+    routes={}
+    for i in ids:
+        base=exact_reference(finder,y,tol,nodes,edges,native[i],prior['rows'][i]['base'])
+        alt=probe_lines(finder,y,tol,base,probes['rows'][i]['alternatives'])
+        routes[i]=[dict(parts=[v.tolist() for v in pieces(line,tree)],gap=gap)
+                   for line,gap in [(base,0.),*alt]]
+    return routes
+
+
+def prepare(out):
+    prior=records()
+    queue=load(checked(RETRY/'retry.json',QUEUE))['queue']
+    local=load(checked(LOCAL01/'nominate/nominations.json',LOCAL))['floors']
+    probes=load(checked(LOCAL01/'probes.json',PROBES))['floors']
+    p=load(checked(PILOT/'screen/plan.json',load(checked(PILOT/'screen/manifest.json',PILOT_SOLVED))['plan']))
+    grid,_=sources()
+    origins={j['floor']:j for j in p['jobs'] if j['site']['rank']==j['prior']['rank']}
+    floors=by_floor(prior)
+    keep={k:assign(v) for k,v in floors.items()}
+    routes, targets, jobs, calibration, shadow={},{},{},{},{}
+    for k,f in floors.items():
+        orig=origins[k]
+        path=checked(PILOT/'screen'/(k+'.npy'),orig['rx'])
+        routes[k]=pack_routes(k,f,grid[k],path,probes[k])
+        for i,opts in f.items():
+            key=f'{k}:{i}'
+            for option in opts:
+                if option['arm']!='original':
+                    ap=option['site']['rank']
+                    shadow[f'{key}/{ap}']=dict(id=key,job=dict(orig,site=option['site']),
+                        source=option['source'],signal=option['signal'],metrics=option['metrics'],base=option['base'])
+            if keep[k][i] and keep[k][i]['metrics']['hit']:
+                continue
+            sites={}
+            for s in queue[k][i]+local[k]['rows'][i]['sites']:
+                xyz=location(s['xyz'])
+                if xyz not in prior[k,i]:
+                    assert not s['failed'] and s['rank']!=orig['prior']['rank']
+                    sites.setdefault(xyz,s)
+            targets[key]=list(sites.values())
+            for s in sites.values():
+                name=f"{k}.{s['rank']}"
+                j=jobs.setdefault(name,dict(orig,key=name,site=s,rows=[]))
+                assert j['site']['xyz']==s['xyz']
+                j['rows'].append(i)
+    # One task/AP pair per floor, preferring hits and unstable cases, frozen before replay.
+    for key,r in shadow.items():
+        k=r['job']['floor']
+        order=(not r['metrics']['hit'],r['metrics']['confirmed'],key)
+        if k not in calibration or order<calibration[k][0]:
+            calibration[k]=(order,key)
+    cal=[v[1] for _,v in sorted(calibration.items())]
+    require(len(targets)==17 and all(targets.values()) and len(cal)==16,'pilot set or available candidates changed')
+    out.mkdir(exist_ok=True)
+    require(not (out/'protocol.json').exists(),'protocol already present')
+    spec=dict(commit=commit(),script=digest(SCRIPT),radio_driver=digest(trial.CODE),
+        radio_module=digest(Path(trial.radio.__file__)),radio_spec=p['spec'],model_revision=None,
+        solver_inputs=p['original'],queue=QUEUE,local=LOCAL,probes=PROBES,rule=RULE,
+        prior=[h for _,h in RUNS],routes=routes,targets=targets,jobs=jobs,shadow=shadow,calibration=cal)
+    write(out/'protocol.json',spec)
+    print('protocol',digest(out/'protocol.json'),'unresolved',len(targets),'pairs',sum(map(len,targets.values())),
+          'fields',len(jobs),'calibration',len(cal),flush=True)
+
+
+def needs(routes):
+    return np.unique(np.concatenate([np.asarray(r['parts'][1],int) for r in routes]))
+
+
+def reading(routes, ids, db, uncertain):
+    marks=[]
+    for r in routes:
+        pts,ix,d=map(np.asarray,r['parts'])
+        slots=np.searchsorted(ids,ix)
+        assert np.array_equal(ids[slots],ix)
+        vals=db[slots]
+        # A value indistinguishable from the cutoff supplies no proof of strong coverage.
+        mask=uncertain[slots] | (abs(vals+75.)<=NEAR_DB)
+        parts=(pts,np.arange(len(ix)),d)
+        marks.append(dict(evidence(parts,vals,mask),gap=r['gap']))
+    return marks
+
+
+def rank(scores):
+    a,*alts=scores
+    if a['weak_upper']<=1e-9 and a['uncertain_cells']==0:
+        return None
+    choices=[]
+    for b in alts:
+        if b['gap']<.20:
+            continue
+        savings=a['weak_lower']-b['weak_upper']
+        rescue=a['verdict']=='fail' and b['verdict']=='pass'
+        cheap=b['cost_high']<a['cost_low']-1e-7
+        gain=(b['verdict']=='pass' and (rescue or (cheap and savings>1e-7)))
+        choices.append((gain, rescue, savings, a['cost_low']-b['cost_high']))
+    gain,rescue,savings,cost=max(choices,default=(False,False,0.,0.))
+    # No witness is a lower priority only. Large unavoidably weak corridors
+    # should not outrank a site with a confirmed useful detour.
+    return gain,rescue,a['weak_lower']>0,savings,cost,a['weak_lower']
+
+
+def frozen(out):
+    p=load(out/'protocol.json')
+    assert p['commit']==commit() and p['script']==digest(SCRIPT) and p['rule']==RULE
+    assert p['radio_driver']==digest(trial.CODE) and p['radio_module']==digest(Path(trial.radio.__file__))
+    return p
+
+
+def calibrate_summary(p):
+    rows=[]
+    for key,r in p['shadow'].items():
+        k,i=r['id'].split(':')
+        paths=p['routes'][k][i]
+        ids=needs(paths)
+        with np.load(checked(Path(r['source']),r['signal'])) as z:
+            ss=reading(paths,ids,z['clean'][ids],z['uncertain'][ids])
+        a=ss[0]
+        assert abs(a['exposed']-r['base']['exposed'])<1e-7
+        rows.append(dict(key=key,dense=r['metrics']['hit'],excluded=rank(ss) is None,
+                         witness=bool(rank(ss) and rank(ss)[0]),scores=ss))
+    return rows
+
+
+def sim(out, phase):
+    import mitsuba as mi
+    mi.set_variant('cuda_ad_mono_polarized')
+    from audit_objectnav_ap_receiver import make_scene
+    from wifinav_batch2 import grouping
+    from wifinav_radio_fast import initialize
+
+    p=frozen(out)
+    dest=out/phase
+    dest.mkdir(exist_ok=True)
+    grid,_=sources()
+    device=os.environ['CUDA_VISIBLE_DEVICES']
+    assert device and ',' not in device
+    pin=digest(out/'protocol.json')
+    if phase=='screen_sparse':
+        c=load(out/'calibration/manifest.json')
+        assert c['protocol']==pin and c['passed']
+        cases=[(name,j,None) for name,j in sorted(p['jobs'].items())]
+    else:
+        cases=[(r['job']['floor'],dict(r['job'],rows=[r['id'].split(':')[1]]),r)
+               for r in (p['shadow'][key] for key in p['calibration'])]
+    initialize()
+    reports=[]
+    for name,j,ref in cases:
+        k=j['floor']
+        ids=np.unique(np.concatenate([needs(p['routes'][k][i]) for i in j['rows']]))
+        proofpath=dest/(name+'.json')
+        if proofpath.is_file():
+            rec=load(proofpath)
+            assert rec['protocol']==pin and rec['job']==j and rec['ids']==ids.tolist()
+            checked(dest/(name+'.npz'),rec['array'])
+            reports.append(rec)
+            continue
+        g,fid,_=trial.radio.inputs(dict(j,key=k,grid=grid[k]['grid'],n=grid[k]['n']),grid)
+        xyz=np.load(checked(PILOT/'screen'/(k+'.npy'),j['rx']))
+        start=monotonic(); proof=[]
+        with TemporaryDirectory(dir=dest) as tmp, grouping('pair'):
+            world,shape=make_scene(g,Path(tmp))
+            with recover(proof):
+                data,stats=trial.compute(world,g,fid,xyz[ids])
+            del world,shape
+        counts=validate(data,len(ids))
+        require(all(tiny(x['real'],x['imag']) for x in proof),'radio repair evidence invalid')
+        rec=dict(name=name,job=j,protocol=pin,gpu=device,ids=ids.tolist(),seconds=monotonic()-start,
+                 counts=counts,stats=stats,repair=proof,array=archive(dest/(name+'.npz'),**data))
+        if ref is not None:
+            with np.load(checked(Path(ref['source']),ref['signal'])) as z:
+                assert np.array_equal(z['xyz'],xyz)
+                delta=float(abs(z['clean'][ids]-data['clean']).max())
+                flips={str(t):int(np.count_nonzero((z['clean'][ids]<t)!=(data['clean']<t))) for t in (-75.,-67.)}
+                uncertainty=int(np.count_nonzero(z['uncertain'][ids]!=data['uncertain']))
+            rec.update(max_db=delta,flips=flips,uncertainty_changes=uncertainty)
+        write(proofpath,rec)
+        reports.append(rec)
+        print(phase,name,len(ids),round(rec['seconds'],2),rec.get('max_db'),flush=True)
+    m=dict(protocol=pin,fields=len(reports),points=sum(len(r['ids']) for r in reports),
+        seconds=sum(r['seconds'] for r in reports),files={r['name']:digest(dest/(r['name']+'.json')) for r in reports})
+    if phase=='calibration':
+        shadow=calibrate_summary(p)
+        write(dest/'shadow.json',shadow)
+        m.update(max_db=max(r['max_db'] for r in reports),flips={t:sum(r['flips'][t] for r in reports) for t in ('-75.0','-67.0')},
+            uncertainty_changes=sum(r['uncertainty_changes'] for r in reports),shadow=digest(dest/'shadow.json'),
+            shadow_cases=len(shadow),shadow_excluded=sum(r['excluded'] for r in shadow),
+            shadow_hit=sum(r['dense'] for r in shadow),shadow_hit_excluded=sum(r['dense'] and r['excluded'] for r in shadow),
+            shadow_hit_witness=sum(r['dense'] and r['witness'] for r in shadow))
+        m['passed']=m['max_db']<=NEAR_DB and not any(m['flips'].values()) and not m['uncertainty_changes'] and not m['shadow_hit_excluded']
+    write(dest/'manifest.json',m)
+    print(phase,'manifest',digest(dest/'manifest.json'),{k:v for k,v in m.items() if k!='files'},flush=True)
+
+
+def dense(out):
+    p=frozen(out)
+    dest=out/'screen_sparse'
+    c=load(out/'calibration/manifest.json')
+    m=load(dest/'manifest.json')
+    pin=digest(out/'protocol.json')
+    assert c['protocol']==m['protocol']==pin and c['passed'] and set(m['files'])==set(p['jobs'])
+    options=defaultdict(list)
+    for name,j in p['jobs'].items():
+        rec=load(checked(dest/(name+'.json'),m['files'][name]))
+        assert rec['protocol']==pin and rec['job']==j
+        with np.load(checked(dest/(name+'.npz'),rec['array'])) as z:
+            for i in j['rows']:
+                scores=reading(p['routes'][j['floor']][i],np.asarray(rec['ids']),z['clean'],z['uncertain'])
+                options[f"{j['floor']}:{i}"].append(dict(name=name,scores=scores,rank=rank(scores)))
+    assert set(options)==set(p['targets'])
+    chosen, jobs={},{}
+    for key, opts in sorted(options.items()):
+        eligible=[v for v in opts if v['rank'] is not None]
+        chosen[key]=max(eligible,key=lambda v:(v['rank'],-p['jobs'][v['name']]['site']['rank']))['name'] if eligible else None
+        if chosen[key]:
+            name=chosen[key]
+            j=jobs.setdefault(name,dict(p['jobs'][name],rows=[]))
+            j['rows'].append(key.split(':')[1])
+    n=out/'nominate'
+    n.mkdir()
+    write(n/'nominations.json',dict(protocol=pin,calibration=digest(out/'calibration/manifest.json'),
+        sparse=digest(dest/'manifest.json'),choices=chosen,options=dict(options)))
+    screen=out/'screen'
+    screen.mkdir()
+    for j in jobs.values():
+        k=j['floor']; dst=screen/(k+'.npy')
+        if not dst.exists():
+            shutil.copyfile(checked(PILOT/'screen'/(k+'.npy'),j['rx']),dst)
+    plan=load(PILOT/'screen/plan.json')
+    plan.update(commit=commit(),nominations=digest(n/'nominations.json'),jobs=sorted(jobs.values(),key=lambda j:(j['n'],j['key'])))
+    write(screen/'plan.json',plan)
+    print('dense',digest(screen/'plan.json'),'pairs',sum(map(bool,chosen.values())),
+          'screened',sum(map(len,options.values())),'excluded',sum(v['rank'] is None for opts in options.values() for v in opts),
+          'witness',sum(any(v['name']==chosen[k] and v['rank'][0] for v in vs) for k,vs in options.items() if chosen[k]),flush=True)
+
+
+def export(out):
+    p=frozen(out)
+    nominees=load(out/'nominate/nominations.json')
+    rows=records(); check=trial.records(out,'screen'); paired={}
+    local=load(PARENT/(STEM+'local02')/'review/summary.json')
+    for r in local['paired']:
+        paired[r['id']]=r
+    for name,rec in check.items():
+        j=rec['job']; k=j['floor']
+        for i,row in rec['rows'].items():
+            xyz=location(j['site']['xyz']); assert xyz not in rows[k,i]
+            m=metrics(row)
+            paired[f'{k}:{i}'].update(radio_ap=j['site']['rank'],radio=m)
+            rows[k,i][xyz]=dict(row,site=j['site'],arm='geometry',metrics=m,signal=rec['signal'],source=rec['source'])
+    floors=by_floor(rows)
+    selected={k:assign(f) for k,f in floors.items()}
+    summary=status(floors,selected)
+    summary.update(stage='screen',step=.05,commit=commit(),manifest=digest(out/'screen/manifest.json'),
+                   prior_manifests=p['prior'],floors=len(floors),paired=list(paired.values()),
+                   radio_pairs=sum(map(bool,nominees['choices'].values())),
+                   radio_hits=sum(r.get('radio',{}).get('hit',False) for r in paired.values()),
+                   radio_hit_material=sum(r.get('radio',{}).get('hit',False) and r['radio']['material'] for r in paired.values()))
+    items,maps,arms=[],{},defaultdict(list)
+    for k,f in floors.items():
+        layer,slots=[],{}
+        for i,opts in f.items():
+            choice=selected[k][i]
+            arms['original'].append(opts[0])
+            arms['random'].extend(r for r in opts if r['arm']=='random')
+            if choice:
+                arms['selected'].append(choice)
+            options=[]
+            for r in opts:
+                sig=r['signal']
+                if sig not in slots:
+                    slots[sig]=len(layer)
+                    layer.append(trial.map_layer(r['source'],sig,.05))
+                options.append(dict({a:b for a,b in r.items() if a not in ('source','native')},map=slots[sig]))
+            items.append(dict(id=f'{k}:{i}',floor=k,row=i,category=opts[0]['cat'],options=options,
+                selected=next((j for j,r in enumerate(opts) if r is choice),None),
+                selection_reason='retry_hit' if choice and choice['metrics']['hit'] else 'retry_fallback' if choice else 'unresolved'))
+        maps[k]=dict(maps=layer)
+    summary['counts']={k:dict(trial.counts(v),gap20=sum(r['metrics']['hit'] for r in v)) for k,v in arms.items()}
+    review=out/'review'; review.mkdir()
+    write(review/'summary.json',summary)
+    write(review/'view.json',dict(summary=summary,tasks=items,floors=maps))
+    write(review/'manifest.json',dict(summary=digest(review/'summary.json'),view=digest(review/'view.json')))
+    print('review',digest(review/'manifest.json'),{k:v for k,v in summary.items() if k not in ('tasks','paired')},flush=True)
+
+
+def main():
+    actions=dict(prepare=prepare,calibration=lambda d:sim(d,'calibration'),
+                 screen_sparse=lambda d:sim(d,'screen_sparse'),dense=dense,export=export)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action',choices=actions)
+    parser.add_argument('root',type=Path)
+    a=parser.parse_args()
+    out=a.root.resolve()
+    require(PARENT==out.parent and __debug__,'run within project diagnostics with assertions enabled')
+    actions[a.action](out)
+
+
+if __name__=='__main__':
+    main()
