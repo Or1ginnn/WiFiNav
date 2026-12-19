@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-19 逐任务 AP 测试集重做
+
+tools/wifinav_task_ap_candidates.py 为固定任务提名可安装点与随机对照，tools/wifinav_task_ap.py 负责仿真、重算、冻结与导出。[方案和运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 tools/wifinav_ap5.py、wifinav_ap5_solve.py 和 wifinav_ap5_report.py 依次做候选提名与渲染、配对求解、离线报告。本机 runtime/reports/wifinav_ap5_20261219/index.html。[记录](experiments/wifinav_ap5_2026-12-19.md)。

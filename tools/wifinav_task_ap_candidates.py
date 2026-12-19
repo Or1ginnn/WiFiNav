@@ -1,0 +1,253 @@
+"""Nominate task-specific AP sites on frozen geometry; final RSSI is computed separately."""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+from hashlib import sha256
+import json
+import multiprocessing as mp
+from pathlib import Path
+
+import numpy as np
+from scipy.sparse.csgraph import dijkstra
+from scipy.spatial import cKDTree
+
+from wifinav_ap5 import contrast, probes
+from wifinav_detour import enclosed, obstacles, trace
+from wifinav_grid2 import checked, commit, digest, load, write
+from wifinav_link import floor_map, matrix, simple
+from wifinav_position import BASE, ROOT, sources
+from wifinav_position_bound import SITES
+from wifinav_swap_compare import ORIGINAL, PRE, old
+from wifinav_trade import offset
+
+SEED = 'wifinav-task-ap-v1'
+MIN_SEPARATION_M = 1.30
+RULE = {
+    'cut_radii_m': [.85, 1.10], 'cut_fractions': [.5, 1/3, 2/3],
+    'max_endpoint_snap_m': .06, 'max_detour_m': 12.,
+    'ray_samples_m': .12, 'min_site_distance_m': MIN_SEPARATION_M,
+    'min_original_distance_on_small_floors_m': .25,
+    'min_distinct_span_m': 1., 'min_distinct_offset_m': .50,
+    'rank_weights': {'branch': 1., 'lateral': .35, 'same_channel': .85,
+                     'extra_distance_penalty': .35},
+}
+
+
+def point_samples(line, step=RULE['ray_samples_m']):
+    """Sample horizontal segment midpoints at a bounded spacing."""
+    d = np.r_[0., np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    n = max(1, int(np.ceil(d[-1]/step)))
+    t = d[-1]*(np.arange(n)+.5)/n
+    return np.column_stack([np.interp(t,d,axis) for axis in line.T]), d[-1]/n
+
+
+def compact(line):
+    """Remove duplicate and straight-through points without changing geometry."""
+    keep = np.r_[True, np.linalg.norm(np.diff(line,axis=0),axis=1)>1e-8]
+    line = line[keep]
+    if len(line)<3:
+        return line
+    a,b = np.diff(line,axis=0)[:-1], np.diff(line,axis=0)[1:]
+    turn = (np.abs(a[:,0]*b[:,1]-a[:,1]*b[:,0])>1e-10) | ((a*b).sum(axis=1)<=0.)
+    return line[np.r_[True,turn,True]]
+
+
+def geometry_options(line, p, mat, good, index, centers):
+    """Temporary bounded detour probes, never edges or routes for final scoring."""
+    delta, ends = index.query(line[[0,-1]])
+    if (delta>RULE['max_endpoint_snap_m']).any() or ends[0]==ends[1]:
+        return [], 'endpoint_probe_unavailable'
+    s,t = map(int,good[ends])
+    d = np.r_[0., np.cumsum(np.linalg.norm(np.diff(line,axis=0),axis=1))]
+    if d[-1]<1.5:
+        return [], 'short_geometry'
+    out,seen=[],set()
+    cut = mat.copy()
+    for f in RULE['cut_fractions']:
+        center = np.array([np.interp(f*d[-1],d,v) for v in line.T])
+        for radius in RULE['cut_radii_m']:
+            nodes = good[index.query_ball_point(center,radius)]
+            if not len(nodes) or s in nodes or t in nodes:
+                continue
+            for j in nodes:
+                cut.data[cut.indptr[j]:cut.indptr[j+1]] = np.inf
+            distance,pred = dijkstra(cut,indices=s,return_predecessors=True,
+                                     limit=float(d[-1]+RULE['max_detour_m']))
+            for j in nodes:
+                sl = slice(cut.indptr[j],cut.indptr[j+1])
+                cut.data[sl] = mat.data[sl]
+            if not np.isfinite(distance[t]):
+                continue
+            path = trace(pred,s,t)
+            key = tuple(path)
+            if key in seen:
+                continue
+            seen.add(key)
+            q = compact(np.vstack((line[0],p[path,::2],line[-1])))
+            run,gap = offset(line,q)
+            if run<RULE['min_distinct_span_m'] or not simple(q):
+                continue
+            length = float(np.linalg.norm(np.diff(q,axis=0),axis=1).sum())
+            out.append(dict(length=length,span=run,max_gap=gap,
+                            islands=enclosed(line,q,centers),points=q.tolist()))
+    out.sort(key=lambda v:(not v['islands'],v['length'],-v['span']))
+    return out[:4], 'geometry_witness' if out else 'no_detour_found_by_probe'
+
+
+def branch_score(near, alt, near_step, alt_step):
+    """Rank APs with more direct obstruction on the near route than on a detour."""
+    decisions = np.zeros(near.shape[1])
+    detour_extra = max(0.,len(alt)*alt_step-len(near)*near_step)
+    for h in (1,2,3):
+        x = (near>=h).sum(axis=0)*near_step
+        y = (alt>=h).sum(axis=0)*alt_step
+        usable = 1.-(alt>=h).mean(axis=0)
+        decisions += np.clip(x-y-RULE['rank_weights']['extra_distance_penalty']*detour_extra,0.,3.)*usable
+    return decisions/3.
+
+
+def pick_sites(floor, row, ids, xyz, rank, lateral, branches, *, seed=SEED, proposals=2):
+    """Pick one uniform control and ranked proposals with spatial diversity."""
+    if len(ids)<=proposals:
+        raise ValueError(f'{floor}/{row}: insufficient legal candidate sites')
+    # Tie ranks reproducibly without consistently favoring near-center pool IDs.
+    ordered = sorted(range(len(ids)), key=lambda j: sha256(json.dumps(
+        [seed,floor,str(row),int(ids[j])+1],separators=(',',':')).encode()).digest())
+    random,remaining = ordered[0],ordered[1:]
+    chosen=[]
+    for _ in range(proposals):
+        j = max(remaining,key=lambda k:(float(rank[k]),float(lateral[k])))
+        chosen.append((j,'route_contrast' if branches[j]>0 else
+                       'lateral_contrast' if lateral[j]>0 else 'seeded_fallback'))
+        viable = [k for k in remaining if k!=j and np.linalg.norm(xyz[k,::2]-xyz[j,::2])
+                  >=MIN_SEPARATION_M]
+        if len(viable)>=proposals-len(chosen):
+            remaining = viable
+        else:
+            # Narrow floor; exclusion from the original remains mandatory.
+            remaining = [k for k in remaining if k!=j]
+    return chosen+[(random,'seeded_random')]
+
+
+def nominate_floor(job):
+    import drjit as dr
+    import mitsuba as mi
+    mi.set_variant('llvm_ad_mono_polarized')
+    dr.set_thread_count(2)
+    from run_objectnav_ap_radio import physical_mesh
+    from wifinav_branch_sites import traces
+    from wifinav_val_complete import BASE as val
+
+    k,rows,info,ref,seed,proposals = job
+    s,fid = k.split('.')
+    prior = old(k)
+    if not set(rows)<=set(prior['rows']):
+        raise ValueError(f'out-of-population source row on {k}')
+    g = load(checked(ROOT/info['geometry'],info['sha']))
+    world = physical_mesh(checked(ROOT/'data/scene_datasets'/g['source_ref'],ref['asset']))[0]
+    pool = load(checked(val/(s+'.pool.json'),ref['pool']))['floors'][fid]['candidates']
+    orig = ref['points'][0]
+    if orig['failed'] or orig['xyz']!=info['ap'] or orig['xyz']!=pool[orig['rank']-1]['xyz']:
+        raise ValueError(f'{k}: original layout or install check disagrees')
+    xyz = np.array([a['xyz'] for a in pool])
+    passed = np.ones(len(pool),bool)
+    for a in ref['rejected']:
+        j = a['rank']-1
+        if a['xyz']!=pool[j]['xyz'] or not a['failed'] or not passed[j]:
+            raise ValueError(f'{k}: install audit does not match the pool')
+        passed[j] = False
+    if int(passed.sum())!=ref['passing'] or len(pool)!=ref['total'] or not passed[orig['rank']-1]:
+        raise ValueError(f'{k}: inconsistent install audit')
+
+    distance = np.linalg.norm((xyz-orig['xyz'])[:,::2],axis=1)
+    min_distance = MIN_SEPARATION_M
+    ids = np.flatnonzero(passed & (distance>=min_distance))
+    if len(ids)<=proposals:
+        min_distance = RULE['min_original_distance_on_small_floors_m']
+        ids = np.flatnonzero(passed & (distance>=min_distance))
+    if len(ids)<=proposals:
+        raise ValueError(f'{k}: insufficient legal sites for a distinct task layout')
+    sites = xyz[ids]
+    ground = np.load(checked(BASE/'grids'/(k+'.npy'),info['grid']))
+    tree = cKDTree(ground[:,::2])
+    with np.load(checked(PRE/'base01'/(k+'.npz'),prior['graph'])) as z:
+        p,e = z['p'],z['edges']
+    good = np.flatnonzero(np.isfinite(p).all(axis=1))
+    index = cKDTree(p[good,::2])
+    mat = matrix(e,np.linalg.norm(p[e[:,0]]-p[e[:,1]],axis=1),len(p))
+    fm = floor_map(ground[:,::2]); origin = np.array(fm['origin'])
+    ij = np.rint((ground[:,::2]-origin)/.02).astype(int)[:,::-1]
+    mask = np.zeros(fm['shape'],bool)
+    mask[tuple(ij.T)] = True
+    centers = obstacles(mask,origin)
+
+    result = {}
+    for i in rows:
+        line = np.asarray(prior['rows'][i]['base']['points'],float)
+        alternatives,geometry = geometry_options(line,p,mat,good,index,centers)
+        xz0,valid,lateral_step = probes(line,tree)
+        xz,steps = zip(*(point_samples(np.asarray(r['points'])) for r in alternatives)) if alternatives else ((),())
+        xy = np.concatenate((xz0.reshape(-1,2),*xz),axis=0)
+        rx = np.column_stack((xy[:,0],np.full(len(xy),info['y']),xy[:,1]))
+        hits = traces(world,sites,rx)
+        base_probe = hits[:xz0.size//2].reshape(-1,5,len(sites))
+        lateral = contrast(base_probe,valid,lateral_step)
+        best = np.zeros(len(sites))
+        start = xz0.size//2
+        for coords,step,alt in zip(xz,steps,alternatives):
+            score = branch_score(base_probe[:,0],hits[start:start+len(coords)],
+                                 lateral_step,step)
+            # An obstacle witness in the approximate graph is a stronger signal.
+            score *= 1. if alt['islands'] else RULE['rank_weights']['same_channel']
+            best = np.maximum(best,score)
+            start += len(coords)
+        if start!=len(hits):
+            raise ValueError(f'{k}/{i}: ray result length changed')
+        ranked = best+RULE['rank_weights']['lateral']*lateral
+        chosen = pick_sites(k,i,ids,sites,ranked,lateral,best,seed=seed,proposals=proposals)
+        result[i] = dict(geometry=geometry,alternatives=alternatives,
+            sites=[dict(orig,mode='original',proxy=0.)]+[
+                dict(rank=int(ids[j])+1,xyz=pool[ids[j]]['xyz'],failed=[],mode=mode,
+                     proxy=float(ranked[j]),branch=float(best[j]),lateral=float(lateral[j]),
+                     distance=float(distance[ids[j]])) for j,mode in chosen])
+        print(k,i,geometry,[a['rank'] for a in result[i]['sites']],flush=True)
+    return k,dict(graph=prior['graph'],pool=ref['pool'],asset=ref['asset'],
+                  mountable=int(passed.sum()),candidate_count=len(ids),
+                  minimum_original_distance_m=min_distance,rows=result)
+
+
+def nominate(out, floors, *, seed=SEED, workers=4, proposals=2, protocol=None):
+    """Build one frozen candidate table from only the requested episode inventory."""
+    if workers<1 or proposals<1 or not floors or not seed:
+        raise ValueError('expected floors, seed and positive worker/proposal counts')
+    grid,_ = sources()
+    sites = load(checked(PRE/'sites01/sites.json',SITES))['floors']
+    jobs=[]
+    for k, values in sorted(floors.items()):
+        rows = sorted((str(i) for i in values),key=int)
+        if k not in sites or not rows or len(set(rows))!=len(rows):
+            raise ValueError(f'invalid or duplicate floor rows on {k}')
+        jobs.append((k,rows,grid[k],sites[k],seed,proposals))
+    out.mkdir(parents=True)
+    if workers==1:
+        results = dict(map(nominate_floor,jobs))
+    else:
+        with ProcessPoolExecutor(max_workers=workers,mp_context=mp.get_context('spawn')) as pool:
+            results = dict(pool.map(nominate_floor,jobs))
+    report = out/'nominations.json'
+    write(report,dict(commit=commit(),code=digest(Path(__file__)),protocol=protocol,rule=RULE,
+                     seed=seed,original=ORIGINAL,sites=SITES,proposals=proposals,floors=results))
+    print('nominations',digest(report),sum(len(r['rows']) for r in results.values()),flush=True)
+    return report
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action',choices=['nominate'])
+    parser.add_argument('output',type=Path)
+    parser.add_argument('protocol',type=Path)
+    parser.add_argument('--seed',default=SEED)
+    parser.add_argument('--workers',type=int,default=4)
+    parser.add_argument('--proposals',type=int,default=2)
+    args = parser.parse_args()
+    nominate(args.output,load(args.protocol)['floors'],seed=args.seed,workers=args.workers,
+             proposals=args.proposals,protocol=digest(args.protocol))
