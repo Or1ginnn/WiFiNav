@@ -11,6 +11,7 @@ from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 
 from wifinav_ap5 import contrast, probes
+from wifinav_task_ap_assignment import location, reserve_random
 from wifinav_detour import enclosed, obstacles, trace
 from wifinav_grid2 import checked, commit, digest, load, write
 from wifinav_link import floor_map, matrix, simple
@@ -105,14 +106,15 @@ def branch_score(near, alt, near_step, alt_step):
     return decisions/3.
 
 
-def pick_sites(floor, row, ids, xyz, rank, lateral, branches, *, seed=SEED, proposals=2):
+def pick_sites(floor, row, ids, xyz, rank, lateral, branches, *, seed=SEED, proposals=2, reserved=None):
     """Pick one uniform control and ranked proposals with spatial diversity."""
-    if len(ids)<=proposals:
+    if len({location(x) for x in xyz}) <= proposals:
         raise ValueError(f'{floor}/{row}: insufficient legal candidate sites')
     # Tie ranks reproducibly without consistently favoring near-center pool IDs.
     ordered = sorted(range(len(ids)), key=lambda j: sha256(json.dumps(
         [seed,floor,str(row),int(ids[j])+1],separators=(',',':')).encode()).digest())
-    random,remaining = ordered[0],ordered[1:]
+    random = ordered[0] if reserved is None else reserved
+    remaining = [j for j in ordered if location(xyz[j]) != location(xyz[random])]
     chosen=[]
     for _ in range(proposals):
         j = max(remaining,key=lambda k:(float(rank[k]),float(lateral[k])))
@@ -124,7 +126,7 @@ def pick_sites(floor, row, ids, xyz, rank, lateral, branches, *, seed=SEED, prop
             remaining = viable
         else:
             # Narrow floor; exclusion from the original remains mandatory.
-            remaining = [k for k in remaining if k!=j]
+            remaining = [k for k in remaining if location(xyz[k]) != location(xyz[j])]
     return chosen+[(random,'seeded_random')]
 
 
@@ -161,12 +163,14 @@ def nominate_floor(job):
     distance = np.linalg.norm((xyz-orig['xyz'])[:,::2],axis=1)
     min_distance = MIN_SEPARATION_M
     ids = np.flatnonzero(passed & (distance>=min_distance))
-    if len(ids)<=proposals:
+    if len({location(xyz[j]) for j in ids}) < max(len(rows), proposals + 1):
         min_distance = RULE['min_original_distance_on_small_floors_m']
         ids = np.flatnonzero(passed & (distance>=min_distance))
-    if len(ids)<=proposals:
+    if len({location(xyz[j]) for j in ids}) < max(len(rows), proposals + 1):
         raise ValueError(f'{k}: insufficient legal sites for a distinct task layout')
+    ids = np.asarray(sorted({location(xyz[j]): j for j in reversed(ids)}.values()), dtype=int)
     sites = xyz[ids]
+    reserved = reserve_random(k, rows, ids, sites, seed)
     ground = np.load(checked(BASE/'grids'/(k+'.npy'),info['grid']))
     tree = cKDTree(ground[:,::2])
     with np.load(checked(PRE/'base01'/(k+'.npz'),prior['graph'])) as z:
@@ -203,7 +207,7 @@ def nominate_floor(job):
         if start!=len(hits):
             raise ValueError(f'{k}/{i}: ray result length changed')
         ranked = best+RULE['rank_weights']['lateral']*lateral
-        chosen = pick_sites(k,i,ids,sites,ranked,lateral,best,seed=seed,proposals=proposals)
+        chosen = pick_sites(k,i,ids,sites,ranked,lateral,best,seed=seed,proposals=proposals,reserved=reserved[i])
         result[i] = dict(geometry=geometry,alternatives=alternatives,
             sites=[dict(orig,mode='original',proxy=0.)]+[
                 dict(rank=int(ids[j])+1,xyz=pool[ids[j]]['xyz'],failed=[],mode=mode,
@@ -235,7 +239,8 @@ def nominate(out, floors, *, seed=SEED, workers=4, proposals=2, protocol=None):
             results = dict(pool.map(nominate_floor,jobs))
     report = out/'nominations.json'
     write(report,dict(commit=commit(),code=digest(Path(__file__)),protocol=protocol,rule=RULE,
-                     seed=seed,original=ORIGINAL,sites=SITES,proposals=proposals,floors=results))
+                     seed=seed,original=ORIGINAL,sites=SITES,proposals=proposals,floors=results,
+                     assignment='strict_unique_mm'))
     print('nominations',digest(report),sum(len(r['rows']) for r in results.values()),flush=True)
     return report
 

@@ -10,9 +10,9 @@ from time import monotonic
 import os
 
 import numpy as np
-from scipy.optimize import linear_sum_assignment
 
 import wifinav_swap25 as radio
+from wifinav_task_ap_assignment import assign_unique, location
 from wifinav_grid2 import archive, checked, commit, digest, load, compute, ranges, validate, write
 from wifinav_position import BASE, evaluator, scene, sources, tasks
 from wifinav_site_report import pack
@@ -63,6 +63,7 @@ def protocol(root, size, proposals):
     root.mkdir(parents=True)
     write(root/'protocol.json', dict(commit=commit(), code=digest(CODE), base=ORIGINAL, seed=SEED,
         proposals=proposals, floors=floors, bounded_pool=bounded_pool, inspection_gate=GATE,
+        assignment="strict_unique_mm",
         model_revision=None, nav_step=.02, screen_step=.05, final_step=.02,
         goal='clear physical route separation with actual communication gain',
         source='HM3D ObjectNav v2 public val; original scene/source row/stop/SPL'))
@@ -76,6 +77,7 @@ def nominations(root):
     assert n['original'] == p['base'] == ORIGINAL
     assert n['commit'] == p['commit'] == commit() and p['code'] == digest(CODE)
     assert n['protocol'] == digest(root/'protocol.json') and n['proposals'] == p['proposals']
+    assert n['assignment'] == p['assignment'] == 'strict_unique_mm'
     assert {k: set(f['rows']) for k, f in n['floors'].items()} == {k: set(ids) for k, ids in p['floors'].items()}
     return n, digest(nfile)
 
@@ -114,8 +116,8 @@ def prepare(root, stage):
             assert len({x['rank'] for x in sites}) == len(sites)
             if choice is not None:
                 chosen = choice['tasks'][k][i]['rank']
-                sites = [orig, *(x for x in sites[1:] if x['rank'] == chosen)]
-                assert len(sites) == 2, (k, i, chosen)
+                sites = [orig, *(x for x in sites[1:] if x['rank'] == chosen or arm_of(x) == 'random')]
+                assert len(sites) in (2, 3) and any(x['rank'] == chosen for x in sites[1:]), (k, i, chosen)
             for s in sites:
                 key = f"{k}.{s['rank']}"
                 j = by_site.setdefault(key, dict(key=key, floor=k, prior=orig, site=s, n=len(rx),
@@ -328,30 +330,6 @@ def rank(row,oldrow):
             min(5.,max(0.,saved))-.25*extra, -peak)
 
 
-def assign(options):
-    """One site per task; maximize distinct installs among equally safe assignments."""
-    ids = sorted(options,key=int)
-    sites = sorted({a['site']['rank'] for v in options.values() for a in v[1:]})
-    lookup = {s:j for j,s in enumerate(sites)}
-    n = len(ids)
-    w = np.full((n,len(sites)+n),1e10)
-    pick = {}
-    for q,i in enumerate(ids):
-        a,*choices = options[i]
-        order = sorted(choices,key=lambda r:rank(r,a),reverse=True)
-        for j,r in enumerate(order):
-            safety = 100*(n+1) if known(a) and not known(r) else 0
-            w[q,lookup[r['site']['rank']]] = safety+j
-        best=order[0]
-        # A duplicate's private fallback models reusing that best site, without pretending
-        # that two rows are a single layout. Count duplicates in the resulting records.
-        w[q,len(sites)+q] = (100*(n+1) if known(a) and not known(best) else 0)+n+1
-        pick[q,len(sites)+q] = best
-        pick.update({(q,lookup[r['site']['rank']]):r for r in order})
-    left,right=linear_sum_assignment(w)
-    return {ids[q]:pick[q,j] for q,j in zip(left,right)}
-
-
 def make_table(n, recs):
     table={}
     for k,f in n['floors'].items():
@@ -372,12 +350,11 @@ def select(root):
         raise FileExistsError(root/'selection.json')
     selected={}
     for k,options in table.items():
-        picked=assign(options)
-        used=Counter(r['site']['rank'] for r in picked.values())
         assert all(len(v)==n['proposals']+2 for v in options.values())
+        picked=assign_unique(k,options,known=known,meaningful=meaningful,rank=rank)
         selected[k]={i:dict(rank=r['site']['rank'],xyz=r['site']['xyz'],arm=r['arm'],
             kind=r['kind'],reason=('meaningful' if meaningful(r) else 'fallback' if known(r) else 'unresolved'),
-            unique=used[r['site']['rank']]==1) for i,r in picked.items()}
+            unique=True) for i,r in picked.items()}
     p=root/'selection.json'
     write(p,dict(commit=commit(),nominations=nsha,screen=digest(root/'screen/manifest.json'),tasks=selected))
     print('selection',digest(p),sum(map(len,selected.values())),flush=True)
@@ -428,6 +405,7 @@ def export(root,stage):
             rec=recs[f'{k}.{s}']
             bins.append(map_layer(rec['source'],rec['signal'],STAGES[stage]))
         fs[k]=dict(maps=bins)
+        used = set()
         for i,v in options.items():
             decision=chosen[k][i]
             sel,= (j for j,r in enumerate(v) if r['site']['rank']==decision['rank'])
@@ -435,7 +413,9 @@ def export(root,stage):
             by_arm['selected'].append(x)
             by_arm['original'].append(v[0])
             lost+=known(v[0]) and not known(x)
-            dupes+=not decision['unique']
+            point = location(x['site']['xyz'])
+            dupes += point in used
+            used.add(point)
             for r in v[1:]:
                 if r['arm']=='random':
                     by_arm['random'].append(r)
@@ -448,12 +428,13 @@ def export(root,stage):
         stage=stage, floors=len(fs), lost=lost, reused_task_layouts=dupes, commit=commit(),
         scope='engineering sample' if len(project_rows)<1000 else 'full validation benchmark redesign',
         manifest=digest(root/stage/'manifest.json'),nominations=nsha, selection=digest(root/'selection.json'))
+    assert all(len(by_arm[arm]) == len(project_rows) for arm in ('selected','original','random'))
     # Compact manifests can be audited without the local visualization assets.
     total=summary['n']
     orig,new=summary['counts']['original'],summary['counts']['selected']
     gain=new['material']-orig['material']
     summary['gate']=dict(confirmed_2cm=stage=='final',passed=stage=='final' and total>=20 and lost<=GATE['max_new_unsafe']
-        and gain>=max(GATE['min_separated_gain'],GATE['min_fraction_gain']*total), material_gain=gain)
+        and not dupes and gain>=max(GATE['min_separated_gain'],GATE['min_fraction_gain']*total), material_gain=gain)
     p=root/stage/'export'
     p.mkdir()
     write(p/'view.json',dict(summary=summary,floors=fs,tasks=project_rows))

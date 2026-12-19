@@ -4,7 +4,7 @@
 
 ## 2026-12-19 逐任务 AP 测试集重做
 
-tools/wifinav_task_ap_candidates.py 为固定任务提名可安装点与随机对照，tools/wifinav_task_ap.py 负责仿真、重算、冻结与导出。[方案和运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
+tools/wifinav_task_ap_candidates.py 为固定任务提名可安装点与随机对照，tools/wifinav_task_ap.py 负责仿真、重算、冻结与导出；tools/wifinav_task_ap_random.py 生成全量不放回随机对照坐标。[方案和运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
 
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 

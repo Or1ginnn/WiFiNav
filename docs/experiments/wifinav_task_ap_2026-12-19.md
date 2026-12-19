@@ -24,4 +24,16 @@
 - 4 条预检：服务器 runtime/diagnostics/wifinav_task_ap_20261219_smoke01。protocol.json 为 89cb34384195631dcedebaee73cbe8d27444f4c7917f11c60ffdf9fad2e94fe7，筛选计划为 6557f7381596236fc1a7e50651150dab269277bfacdf862f4f5b751b259656e3，12 个楼层位置组合 / 45,663 点次 / 63 块。首轮缺少 CUDA 变体环境变量导致 Mitsuba 材质加载错误，0 块写入；原错误日志保留。run02.sh 显式固定 CUDA 变体并复用同一冻结计划。
 - 20 条小批：runtime/diagnostics/wifinav_task_ap_20261219_pilot01，9 个场景、16 个楼层。protocol.json 为 dc9bfc576a7504a13fb7def6eb5621ff89e8d12ab74c67bb9a298d7b9c098b4e，候选清单为 e878f25e6c29225090bd1d0b5dc7441167f3e32fcc10a8a8c6a1385c900b89d7，筛选计划为 12a8fbd49ea4256a20f7dba4c724e1b14f2fc8d1362ca4fcfb71d528e4dac46f。55 个去重后楼层位置组合 / 282,948 点次 / 357 块。探针在 3 条上发现备选通路、17 条未找到；该比例不能解释为总体改道上限或选址结果。小批冻结候选后等待预检放行。
 
-预检 5 cm 全部 63 块写入并校验，通过 12 组配对求解。旧位、随机、逐任务选中都没有明显改道的例子，分别有 2、0、1 条局部调整。三组的最短路线均达标。4 个新位置已单独冻结，2 cm 共 92,589 点次 / 97 块，仍在 GPU 0 重算。5 cm 审阅页为本机 runtime/reports/wifinav_task_ap_20261219_smoke01/screen/index.html。5 cm 求解清单 b6e71b58de326f726c2904d4c4e1e3121485bb68743030c5d30b89ec12da51c4，选择清单 80040614b86e81f6401418d319a25d2340c1301caeb0045bd4b9bf4ec8f1325b。
+预检 5 cm 全部 63 块写入并校验，通过 12 组配对求解。旧位、随机、逐任务选中都没有明显改道的例子，分别有 2、0、1 条局部调整。三组的最短路线均达标。4 个新位置已单独冻结，2 cm 共 92,589 点次 / 97 块，GPU 0 已算完。5 cm 审阅页为本机 runtime/reports/wifinav_task_ap_20261219_smoke01/screen/index.html。5 cm 求解清单 b6e71b58de326f726c2904d4c4e1e3121485bb68743030c5d30b89ec12da51c4，选择清单 80040614b86e81f6401418d319a25d2340c1301caeb0045bd4b9bf4ec8f1325b。
+
+
+## 2 cm 预检与全量点位容量盘点
+
+- 4 条工程预检 2 cm 的 97 块全部完成，无失败块。原位与逐任务新位分别有 2、1 条局部微调，均无明显分离；两组 4 条最短路均达标。复核清单为 81b2b47098a0a293afbed08a9388f539004169c2c16020b60cdc0f75b5fa69d4。本机报告 runtime/reports/wifinav_task_ap_20261219_smoke01/final/index.html。首轮 2 cm 只含恰好选中的随机候选（1/4），完整随机对照只用 5 cm 结果解读。
+- 20 条小批通过工程放行检查后在 GPU 0 启动，继续用 c3ba21f，不改原目录和验收线。小批是否改善通信参考路线仍待 2 cm 确认。
+- 服务器 runtime/diagnostics/wifinav_task_ap_20261219_full01/protocol.json 冻结原 1,000 条源任务，哈希 49df7e9cc2e9acd859d603fe0e864bf35098358d7b32b6a4c37daaaf805bdaba。capacity.json 哈希 6f0e4f52fa276b908cfc9eb5792d71fa31c45669a99cdeba5053a64a1761ebb7。去掉既有安装审计拒绝位置、要求距原 AP 至少 1.3 m、对坐标按毫米取整后的容量：75 层均有至少和任务一样多的位置，最小余量 3 个。容量不能保证每个新位通信达标。每题只重算一处完整 2 cm 场就要 115,975,047 个接收点次，未含初筛与额外对照。
+
+## 后续批协议补齐
+
+- 先给每题分配一个合法随机点，同层不放回，固定种子可复现。以原任务和安装审计为输入，运行 tools/wifinav_task_ap_random.py FULL_PROTOCOL OUTPUT 可先生成全量随机对照坐标。清单记录坐标和追溯信息，尚无通信或导航结果。
+- 选址比较只匹配各题不同的已核验坐标，保护原来有达标证据的任务，再比较有实质收益的条数。初筛无合法完整匹配时需补算该楼层候选。2 cm 同时复算每题的随机点与选中点，原位沿用经校验存档。首轮批次仍按原协议完成，不能混用清单。

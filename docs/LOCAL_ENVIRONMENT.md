@@ -4,7 +4,7 @@
 
 ## 2026-12-19 逐任务 AP 重做
 
-服务器批次 runtime/diagnostics/wifinav_task_ap_20261219_smoke01 与 wifinav_task_ap_20261219_pilot01。使用现有 Habitat 0.3.0、Sionna RT 2.2.0 py311 和项目 GPU 锁。无线进程显式设置 WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized、沿用系统 libstdc++ 和现有 LLVM 19。首轮 GPU 0 已确认空闲，其他卡未使用。详见[逐任务 AP 运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
+服务器批次 runtime/diagnostics/wifinav_task_ap_20261219_smoke01 与 wifinav_task_ap_20261219_pilot01。使用现有 Habitat 0.3.0、Sionna RT 2.2.0 py311 和项目 GPU 锁。无线进程显式设置 WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized、沿用系统 libstdc++ 和现有 LLVM 19。首轮在 GPU 0 运行。4 条预检结束；20 条小批固定在 c3ba21f，结束前不快进服务器主工作区。全量容量清单在 runtime/diagnostics/wifinav_task_ap_20261219_full01。详见[逐任务 AP 运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
 
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
