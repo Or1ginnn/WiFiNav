@@ -162,3 +162,6 @@ local02 按 1f2f21a 完成 125/125 个无线块（37 复用、88 新算）和 19
 
 
 第 14 题独立位置补验已冻结，服务器 radio_conflict01，提交 1e0f74b，完整 5 cm 计划 d93c9403dddaa3e742ba44ae87e57a0644280be8829f8b8d484749af960e1ac1，入口 SHA-256 cd5644ff2afe3d8b6c4b56884d8b3c41830bee9aebc7c21592d95859f20e6dde。等待 radio_rank02 完整写出审阅结果及 GPU 2 项目锁后，才计算 AP 4。该补验单列，不冒充原来每题一组的实测，也不把 AP 5 同时分配给两题。
+
+
+9/15 组完整场求解的运行中快照：本轮 4 组候选在各自任务内命中，同层竞争后可增加 3 个不同位置；与已保留三处合并 6/20。新入选第 15 题 mL8ThkuaVTM.L2 源行 14，AP 27，最大偏离 31.3 cm、严重弱区累计少走约 0.89 m（本层与其他层同编号不等于同坐标）。快照清单 f8bf245428b2ffa6f2bed20091b90b2eec68785758741df4d401c2d766bdeaf3，本机 runtime/reports/wifinav_task_ap_20261219_radio_rank02_preview02/index.html。替代点入口更新为 radio_conflict01/run02.sh（b4d64bc808839fd63fbb00eb5894f3e247ecab7b8fde84939b80d29d1a562117），仍用原冻结清单。独立合并入口 wait_and_combine02.sh（96005bb4db9a8ad1df06f0aaae9efe96ee446cf2974b5a16a6319ba9446704ab）等待两批结果完成，出全体 20 题唯一匹配清单。2 cm 审计仅在该清单产出后由 fine_hits01/run_combined.sh（111617ecc87162c86d1dcfe467863dcf1f309f2d6910cdcf01c5b96df802950c）冻结和启动。两份等待脚本已运行，GPU 2 仍在完整 5 cm 阶段。
