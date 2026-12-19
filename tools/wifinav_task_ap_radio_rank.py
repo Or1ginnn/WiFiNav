@@ -372,9 +372,10 @@ def repair_conflict(out, table):
     print('distinct AP plan',digest(screen/'plan.json'),j['key'],key,flush=True)
 
 
-def export(out, *, append_to=None):
+def export(out, *, append_to=None, preview=None):
     if append_to is None:
-        p=frozen(out)
+        p=(frozen(out) if preview is None else
+           load(checked(out/'protocol.json','7d0e04a9917a711b6ad056b5c9f1dafa4a80e30ff148f140abdaeb6f00256f12')))
         base=out
     else:
         base=append_to
@@ -382,7 +383,21 @@ def export(out, *, append_to=None):
     base_plan=load(base/'screen/plan.json')
     nominees=load(checked(base/'nominate/nominations.json',base_plan['nominations']))
     rows=records(); paired={}
-    if append_to is None:
+    if preview is not None:
+        assert append_to is None and preview.parent==out
+        pin='9c13ce20e46314f5065dfa8ead4b09e6d789d5716c38b83a79583e6dabb1f9c5'
+        plan=load(checked(out/'screen/plan.json',pin))
+        assert plan['commit']==p['commit'] and plan['driver']==digest(trial.CODE)
+        jobs={j['key']:j for j in plan['jobs']}
+        check={}
+        for path in sorted((out/'screen/solved').glob('*.json')):
+            key=path.stem
+            r=load(path)
+            assert key in jobs and r['plan']==pin and r['job']==jobs[key]
+            assert set(r['rows'])==set(jobs[key]['rows'])
+            check[key]=r
+        assert check
+    elif append_to is None:
         check=trial.records(out,'screen')
     else:
         mp=load(out/'screen/manifest.json')
@@ -414,11 +429,14 @@ def export(out, *, append_to=None):
     floors=by_floor(rows)
     selected={k:assign(f) for k,f in floors.items()}
     summary=status(floors,selected)
-    summary.update(stage='screen',step=.05,commit=commit(),manifest=digest(out/'screen/manifest.json'),
+    summary.update(stage='screen',step=.05,commit=commit(),manifest=pin if preview is not None else digest(out/'screen/manifest.json'),
                    prior_manifests=p['prior'],floors=len(floors),paired=list(paired.values()),
                    radio_pairs=sum(map(bool,nominees['choices'].values())),
                    radio_hits=sum(r.get('radio',{}).get('hit',False) for r in paired.values()),
                    radio_hit_material=sum(r.get('radio',{}).get('hit',False) and r['radio']['material'] for r in paired.values()))
+    if preview is not None:
+        summary.update(partial=True,radio_completed=sum(len(r['rows']) for r in check.values()),
+            audited={k:digest(out/'screen/solved'/(k+'.json')) for k in check})
     if append_to is not None:
         summary.update(alternate_manifest=digest(out/'screen/manifest.json'),manifest=digest(base/'screen/manifest.json'),
             alternate_hits=sum(r.get('alternate',{}).get('hit',False) for r in paired.values()))
@@ -443,7 +461,7 @@ def export(out, *, append_to=None):
                 selection_reason='retry_hit' if choice and choice['metrics']['hit'] else 'retry_fallback' if choice else 'unresolved'))
         maps[k]=dict(maps=layer)
     summary['counts']={k:dict(trial.counts(v),gap20=sum(r['metrics']['hit'] for r in v)) for k,v in arms.items()}
-    review=out/('combined' if append_to is not None else 'review'); review.mkdir()
+    review=preview or out/('combined' if append_to is not None else 'review'); review.mkdir()
     write(review/'summary.json',summary)
     write(review/'view.json',dict(summary=summary,tasks=items,floors=maps))
     write(review/'manifest.json',dict(summary=digest(review/'summary.json'),view=digest(review/'view.json')))
@@ -454,9 +472,10 @@ def main():
     actions=dict(prepare=prepare,calibration=lambda d:sim(d,'calibration'),
                  screen_sparse=lambda d:sim(d,'screen_sparse'),dense=dense,replay=replay,export=export)
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=[*actions,'repair_conflict','combined'])
+    parser.add_argument('action',choices=[*actions,'repair_conflict','combined','preview'])
     parser.add_argument('root',type=Path)
     parser.add_argument('--from-batch',type=Path)
+    parser.add_argument('--preview-name')
     a=parser.parse_args()
     out=a.root.resolve()
     require(PARENT==out.parent and __debug__,'run within project diagnostics with assertions enabled')
@@ -466,6 +485,9 @@ def main():
     elif a.action=='combined':
         require(a.from_batch is not None,'combined review also requires the corrected screen')
         export(out,append_to=a.from_batch.resolve())
+    elif a.action=='preview':
+        require(bool(a.preview_name) and Path(a.preview_name).name==a.preview_name,'use a fresh preview name')
+        export(out,preview=out/a.preview_name)
     else:
         actions[a.action](out)
 
