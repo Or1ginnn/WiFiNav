@@ -31,6 +31,8 @@ RULE = {
     'rank_weights': {'branch': 1., 'lateral': .35, 'same_channel': .85,
                      'extra_distance_penalty': .35},
 }
+LOCAL_RULE = dict(min_offset_m=.20, sample_margin_m=.005, min_length_m=.60,
+                  cut_radii_m=(.22,.35,.50), cut_fractions=(.2,.35,.5,.65,.8), max_extra_m=3.)
 
 
 def point_samples(line, step=RULE['ray_samples_m']):
@@ -52,27 +54,29 @@ def compact(line):
     return line[np.r_[True,turn,True]]
 
 
-def geometry_options(line, p, mat, good, index, centers):
+def geometry_options(line, p, mat, good, index, centers, *, local=False, accept=None):
     """Temporary bounded detour probes, never edges or routes for final scoring."""
     delta, ends = index.query(line[[0,-1]])
     if (delta>RULE['max_endpoint_snap_m']).any() or ends[0]==ends[1]:
         return [], 'endpoint_probe_unavailable'
     s,t = map(int,good[ends])
     d = np.r_[0., np.cumsum(np.linalg.norm(np.diff(line,axis=0),axis=1))]
-    if d[-1]<1.5:
+    if d[-1]<(LOCAL_RULE['min_length_m'] if local else 1.5):
         return [], 'short_geometry'
     out,seen=[],set()
     cut = mat.copy()
-    for f in RULE['cut_fractions']:
+    settings = LOCAL_RULE if local else RULE
+    max_extra = settings['max_extra_m'] if local else RULE['max_detour_m']
+    for f in settings['cut_fractions']:
         center = np.array([np.interp(f*d[-1],d,v) for v in line.T])
-        for radius in RULE['cut_radii_m']:
+        for radius in settings['cut_radii_m']:
             nodes = good[index.query_ball_point(center,radius)]
             if not len(nodes) or s in nodes or t in nodes:
                 continue
             for j in nodes:
                 cut.data[cut.indptr[j]:cut.indptr[j+1]] = np.inf
             distance,pred = dijkstra(cut,indices=s,return_predecessors=True,
-                                     limit=float(d[-1]+RULE['max_detour_m']))
+                                     limit=float(d[-1]+max_extra))
             for j in nodes:
                 sl = slice(cut.indptr[j],cut.indptr[j+1])
                 cut.data[sl] = mat.data[sl]
@@ -85,13 +89,26 @@ def geometry_options(line, p, mat, good, index, centers):
             seen.add(key)
             q = compact(np.vstack((line[0],p[path,::2],line[-1])))
             run,gap = offset(line,q)
-            if run<RULE['min_distinct_span_m'] or not simple(q):
+            qualifies = (gap>=LOCAL_RULE['min_offset_m']+LOCAL_RULE['sample_margin_m'] if local
+                         else run>=RULE['min_distinct_span_m'])
+            if not qualifies or not simple(q):
+                continue
+            if accept and not accept(q):
                 continue
             length = float(np.linalg.norm(np.diff(q,axis=0),axis=1).sum())
             out.append(dict(length=length,span=run,max_gap=gap,
                             islands=enclosed(line,q,centers),points=q.tolist()))
-    out.sort(key=lambda v:(not v['islands'],v['length'],-v['span']))
-    return out[:4], 'geometry_witness' if out else 'no_detour_found_by_probe'
+    if local:
+        # Keep inexpensive deviations at different points of the route. Differences
+        # much larger than the new threshold need not rank ahead of a local bypass.
+        out.sort(key=lambda v:(v['length'],-v['max_gap']))
+        unique = {}
+        for v in out:
+            unique.setdefault(tuple(map(tuple, v['points'])), v)
+        out = list(unique.values())
+    else:
+        out.sort(key=lambda v:(not v['islands'],v['length'],-v['span']))
+    return out[:6 if local else 4], 'geometry_witness' if out else 'no_detour_found_by_probe'
 
 
 def branch_score(near, alt, near_step, alt_step):
@@ -139,7 +156,7 @@ def nominate_floor(job):
     from wifinav_branch_sites import traces
     from wifinav_val_complete import BASE as val
 
-    k,rows,info,ref,seed,proposals = job
+    k,rows,info,ref,seed,proposals,local = job
     s,fid = k.split('.')
     prior = old(k)
     if not set(rows)<=set(prior['rows']):
@@ -187,7 +204,11 @@ def nominate_floor(job):
     result = {}
     for i in rows:
         line = np.asarray(prior['rows'][i]['base']['points'],float)
-        alternatives,geometry = geometry_options(line,p,mat,good,index,centers)
+        if local is None:
+            alternatives,geometry = geometry_options(line,p,mat,good,index,centers)
+        else:
+            item = local[i]
+            alternatives,geometry = item['alternatives'],item['geometry']
         xz0,valid,lateral_step = probes(line,tree)
         xz,steps = zip(*(point_samples(np.asarray(r['points'])) for r in alternatives)) if alternatives else ((),())
         xy = np.concatenate((xz0.reshape(-1,2),*xz),axis=0)
@@ -219,18 +240,69 @@ def nominate_floor(job):
                   minimum_original_distance_m=min_distance,rows=result)
 
 
-def nominate(out, floors, *, seed=SEED, workers=4, proposals=2, protocol=None):
+def map_probes(k, rows, info):
+    from wifinav_task_ap_sparse import exact_reference, probe_lines
+    from wifinav_position import scene
+
+    prior = old(k)
+    g,finder,mesh = scene(info)
+    assert mesh==prior['mesh']
+    fid = k.split('.')[1]
+    y,tol = g['floors'][fid]['y'],g['config']['floor_tolerance_m']
+    native = {str(t['source_row']):np.asarray(t['native']) for t in g['tasks'] if t['floor']==fid}
+    with np.load(checked(PRE/'base01'/(k+'.npz'),prior['graph'])) as z:
+        p,e = z['p'],z['edges']
+    good = np.flatnonzero(np.isfinite(p).all(axis=1))
+    index = cKDTree(p[good,::2])
+    mat = matrix(e,np.linalg.norm(p[e[:,0]]-p[e[:,1]],axis=1),len(p))
+    # Obstacle islands are only used by the historical large-detour heuristic.
+    centers = np.empty((0,2))
+    result = {}
+    for i in rows:
+        base = exact_reference(finder,y,tol,p,e,native[i],prior['rows'][i]['base'])
+        def accept(q):
+            return bool(probe_lines(finder,y,tol,base,[{'points':q}]))
+        alts,state = geometry_options(base[:,::2],p,mat,good,index,centers,local=True,accept=accept)
+        result[i] = dict(geometry=state,alternatives=alts)
+        print(k,i,state,len(alts),flush=True)
+    return k,dict(graph=prior['graph'],mesh=mesh,rows=result)
+
+
+def freeze_probes(output, protocol, workers):
+    p = load(protocol)
+    grid,_ = sources()
+    if output.exists():
+        raise FileExistsError(output)
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(map_probes,k,rows,grid[k]) for k,rows in p['floors'].items()]
+        results = dict(f.result() for f in futures)
+    write(output,dict(commit=commit(),driver=digest(Path(__file__)),protocol=digest(protocol),
+                      local_probe=LOCAL_RULE,floors=results))
+    print('probe evidence',digest(output),flush=True)
+
+
+def nominate(out, floors, *, seed=SEED, workers=4, proposals=2, protocol=None, local=None):
     """Build one frozen candidate table from only the requested episode inventory."""
     if workers<1 or proposals<1 or not floors or not seed:
         raise ValueError('expected floors, seed and positive worker/proposal counts')
     grid,_ = sources()
     sites = load(checked(PRE/'sites01/sites.json',SITES))['floors']
     jobs=[]
+    if local is not None:
+        local_hash = digest(local)
+        proof = load(local)
+        if (proof['protocol'],proof['commit'],proof['driver']) != (protocol,commit(),digest(Path(__file__))):
+            raise ValueError('map probes come from a different protocol or code version')
+        if set(proof['floors'])!=set(floors):
+            raise ValueError('map probes use a different floor set')
     for k, values in sorted(floors.items()):
         rows = sorted((str(i) for i in values),key=int)
         if k not in sites or not rows or len(set(rows))!=len(rows):
             raise ValueError(f'invalid or duplicate floor rows on {k}')
-        jobs.append((k,rows,grid[k],sites[k],seed,proposals))
+        evidence = proof['floors'][k] if local is not None else None
+        if evidence is not None and (set(evidence['rows'])!=set(rows) or evidence['graph']!=old(k)['graph']):
+            raise ValueError(f'{k}: probe task set or navigation graph changed')
+        jobs.append((k,rows,grid[k],sites[k],seed,proposals,evidence['rows'] if evidence else None))
     out.mkdir(parents=True)
     if workers==1:
         results = dict(map(nominate_floor,jobs))
@@ -240,19 +312,23 @@ def nominate(out, floors, *, seed=SEED, workers=4, proposals=2, protocol=None):
     report = out/'nominations.json'
     write(report,dict(commit=commit(),code=digest(Path(__file__)),protocol=protocol,rule=RULE,
                      seed=seed,original=ORIGINAL,sites=SITES,proposals=proposals,floors=results,
-                     assignment='strict_unique_mm'))
+                     assignment='strict_unique_mm', **({'local_probe':LOCAL_RULE,'probe_sha256':local_hash} if local is not None else {})))
     print('nominations',digest(report),sum(len(r['rows']) for r in results.values()),flush=True)
     return report
 
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=['nominate'])
+    parser.add_argument('action',choices=['nominate','local-geometry'])
     parser.add_argument('output',type=Path)
     parser.add_argument('protocol',type=Path)
     parser.add_argument('--seed',default=SEED)
     parser.add_argument('--workers',type=int,default=4)
     parser.add_argument('--proposals',type=int,default=2)
+    parser.add_argument('--local-probe',type=Path,help='map evidence from the local-geometry command')
     args = parser.parse_args()
-    nominate(args.output,load(args.protocol)['floors'],seed=args.seed,workers=args.workers,
-             proposals=args.proposals,protocol=digest(args.protocol))
+    if args.action=='local-geometry':
+        freeze_probes(args.output,args.protocol,args.workers)
+    else:
+        nominate(args.output,load(args.protocol)['floors'],seed=args.seed,workers=args.workers,
+                 proposals=args.proposals,protocol=digest(args.protocol),local=args.local_probe)
