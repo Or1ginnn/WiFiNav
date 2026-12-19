@@ -80,13 +80,15 @@ def graph(finder,xyz,y,tol):
     return p,traversable(finder,p,e)
 
 
-def evaluator(finder,y,tol,p,e,xyz,db,u,so):
+def evaluator(finder,y,tol,p,e,xyz,db,u,so,*,floor_xyz=None):
     from wifinav_v2_routes import legal
     engine = Engine(so,False)
     tree = cKDTree(xyz[:,::2])
-    grid=floor_map(tree.data)
+    # A sparse pilot signal field must not change the navigation obstacles.
+    ground=tree.data if floor_xyz is None else floor_xyz[:,::2]
+    grid=floor_map(ground)
     origin=np.array(grid['origin'])
-    ij=np.rint((tree.data-origin)/.02).astype(int)[:,::-1]
+    ij=np.rint((ground-origin)/.02).astype(int)[:,::-1]
     mask=np.zeros(grid['shape'],bool)
     mask[tuple(ij.T)]=True
     centers=obstacles(mask,origin)
