@@ -10,6 +10,8 @@ tools/wifinav_task_ap_candidates.py 的 local-geometry 和 nominate --local-prob
 
 tools/wifinav_task_ap_sparse.py 用原图恢复三维最短路，对备选路线检查通行，并在冻结的完整 RSSI 场上复核少量采样点能否用于候选筛选。 tools/wifinav_task_ap_radio_rank.py 在 5 cm 原接收格上验证沿线抽算、按实际 RSSI 给 AP 排序，每题至多一处进入完整场和正式求解。
 
+tools/wifinav_task_ap_last_screen.py 从固定候选池冻结末轮每题一个新点，核验可复用收据，并合并原 20 题的逐题报告。tools/wifinav_task_ap_fine.py 单独冻结入选点的 2 cm 信号复核和配对报告。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 tools/wifinav_ap5.py、wifinav_ap5_solve.py 和 wifinav_ap5_report.py 依次做候选提名与渲染、配对求解、离线报告。本机 runtime/reports/wifinav_ap5_20261219/index.html。[记录](experiments/wifinav_ap5_2026-12-19.md)。

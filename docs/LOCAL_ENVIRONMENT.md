@@ -12,6 +12,8 @@
 
 radio_rank02 完整 5 cm 及 radio_conflict01 单点补验均已退出。GPU 2 在 23:55:48（北京时间）使用相同环境、项目锁及隔离版本 4ae871d 启动 fine_hits01 的 7 个入选点 2 cm 复核，GPU 0 的 pilot01 保持运行。两个批次各有独立日志和清单。服务器主 checkout 在算完前继续保持 c3ba21f，后续代码用单独 ref 同步。
 
+last01 使用同一 Habitat、Sionna 和冻结主求解器，在服务器独立工作区加载 9abaf8a。无线计算只等 GPU 0 空闲与 runtime/queue/four_gpu.lock，日志 runtime/diagnostics/wifinav_task_ap_20261219_last01/run.log。两个已运行批次未修改。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 服务器 ~/WiFiNav/runtime/diagnostics/wifinav_ap5_20261219/ 的 run01、solve02、view01 已完成。GPU 0、1、2 的本批工作已退出。保留 solve01 汇总错误现场，无环境变更。[记录](experiments/wifinav_ap5_2026-12-19.md)。
