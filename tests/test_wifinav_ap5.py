@@ -43,3 +43,17 @@ class Placement(unittest.TestCase):
         self.assertEqual((r['n'],r['changed'],r['saved']),(3,1,0))
         with self.assertRaises(ValueError):
             stats([dict(change,alt=dict(a,points=[0,3,1]))])
+
+
+class Report(unittest.TestCase):
+    def test_bits_and_orientation(self):
+        from wifinav_ap5_report import layers
+        from base64 import b64decode
+        x = dict(xyz=np.array([[.1,0.,0.],[0.,0.,.05],[0.,0.,0.]]),
+                 clean=np.array([-75.01,-45.,-75.]),uncertain=np.array([False,True,False]))
+        d = layers([x])[0]
+        self.assertEqual(d['shape'],[2,3])
+        self.assertEqual(d['step'],.05)
+        self.assertEqual(b64decode(d['mask']),bytes([0b10110000]))
+        self.assertEqual(b64decode(d['weak']),bytes([0b01000000]))
+        self.assertEqual(b64decode(d['uncertain']),bytes([0b00100000]))
