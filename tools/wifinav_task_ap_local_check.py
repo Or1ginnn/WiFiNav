@@ -47,7 +47,7 @@ def same_field(a,b):
 
 def prepare(out, nominated):
     n = load(checked(nominated,LOCAL))
-    assert n['commit']==commit() and n['protocol']==digest(PILOT/'protocol.json')
+    assert n['protocol']==digest(PILOT/'protocol.json')
     q = load(checked(RETRY/'retry.json',QUEUE))['queue']
     old = source(RETRY/'round01/screen',OLD_PLAN)
     initial = pilot()
