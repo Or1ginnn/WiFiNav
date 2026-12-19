@@ -60,7 +60,7 @@ def prepare(out):
     print(digest(out/'plan.json'),sum(len(list(ranges(t['n']))) for t in batch))
 
 
-def run(out,pin):
+def run(out,pin,*,resolve=inputs):
     import mitsuba as mi
     mi.set_variant('cuda_ad_mono_polarized')
     from wifinav_through import recover,tiny
@@ -78,7 +78,7 @@ def run(out,pin):
         remaining=[(a,b) for a,b in ranges(job['n']) if not (folder/str(a)).exists()]
         if not remaining:
             continue
-        g,fid,xyz=inputs(job,grid)
+        g,fid,xyz=resolve(job,grid)
         with TemporaryDirectory(dir=out) as tmp, grouping('pair'):
             world,structure=make_scene(g,Path(tmp))
             for a,b in remaining:
