@@ -4,15 +4,15 @@
 
 ## 2026-12-19 逐任务 AP 重做
 
-服务器批次 runtime/diagnostics/wifinav_task_ap_20261219_smoke01 与 wifinav_task_ap_20261219_pilot01。使用现有 Habitat 0.3.0、Sionna RT 2.2.0 py311 和项目 GPU 锁。无线进程显式设置 WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized、沿用系统 libstdc++ 和现有 LLVM 19。首轮在 GPU 0 运行。4 条预检结束；20 条小批固定在 c3ba21f，结束前不快进服务器主工作区。全量容量清单在 runtime/diagnostics/wifinav_task_ap_20261219_full01。详见[逐任务 AP 运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
+服务器批次 runtime/diagnostics/wifinav_task_ap_20261219_smoke01 与 wifinav_task_ap_20261219_pilot01。使用现有 Habitat 0.3.0、Sionna RT 2.2.0 py311 和项目 GPU 锁。无线进程显式设置 WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized、沿用系统 libstdc++ 和现有 LLVM 19。4 条预检及 GPU 0 的首轮 20 条工程对照已完成，冻结提交 c3ba21f。全量容量清单在 runtime/diagnostics/wifinav_task_ap_20261219_full01。详见[逐任务 AP 运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
 
 独立诊断 geom01 用 37c5530 的隔离工作区保持同一份数据输入，服务器主工作区继续跑冻结小批。Habitat Python 不支持 -P；隔离入口用 runpy.run_path 并固定 GIT_DIR。GPU 2 同坐标校准 radio01 已结束；其后在同一空闲卡和独立项目锁 runtime/queue/wifinav_ap_gpu2.lock 下启动 geom01 的 5 cm 初筛。两批使用不同物理卡，GPU 0 作业和项目锁不变。状态以 tmux 会话和分块收据为准。 21:59（北京时间）按用户要求暂停 geom01，在同一 GPU 2 及项目锁启动 retry01。GPU 0 首轮照常运行。补试用隔离重试实现 21282f3 与启动脚本 f884cda，固定调用主工作区 c3ba21f 的规划器及仿真入口。
 
 22:50 停止 retry01 第三轮，保留 77 个完整块；同卡完成 local02 的 125 个块和 19 次路线求解。23:15 复用同一 GPU 2 项目锁启动 radio_rank01（79ab7b8 隔离 checkout），通过 5 cm 抽点校准后继续新点筛选。服务器 GitHub 代理端口拒绝、直连超时，使用校验过的 bundle；主工作区仍固定在 c3ba21f，供 GPU 0 原批使用。
 
-radio_rank02 完整 5 cm 及 radio_conflict01 单点补验均已退出。GPU 2 在 23:55:48（北京时间）使用相同环境、项目锁及隔离版本 4ae871d 启动 fine_hits01 的 7 个入选点 2 cm 复核，GPU 0 的 pilot01 保持运行。两个批次各有独立日志和清单。服务器主 checkout 在算完前继续保持 c3ba21f，后续代码用单独 ref 同步。
+radio_rank02 完整 5 cm 及 radio_conflict01 单点补验均已退出。GPU 2 在 23:55:48（北京时间）使用相同环境、项目锁及隔离版本 4ae871d 启动 fine_hits01 的 7 个入选点 2 cm 复核。GPU 0 的 pilot01 此后完成并退出。服务器主 checkout 在算完前继续保持 c3ba21f，后续代码用单独 ref 同步。
 
-last01 使用同一 Habitat、Sionna 和冻结主求解器，在服务器独立工作区加载 9abaf8a。无线计算只等 GPU 0 空闲与 runtime/queue/four_gpu.lock，日志 runtime/diagnostics/wifinav_task_ap_20261219_last01/run.log。两个已运行批次未修改。
+last01 使用同一 Habitat、Sionna 和冻结主求解器，在服务器独立工作区加载 9abaf8a。北京时间 2026-12-20 00:42:34，pilot01 结束后获取 runtime/queue/four_gpu.lock 并开始在 GPU 0 实算。日志 runtime/diagnostics/wifinav_task_ap_20261219_last01/run.log。GPU 2 同时运行独立的 fine_hits01，未修改两批脚本或依赖。
 
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
