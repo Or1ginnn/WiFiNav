@@ -48,7 +48,7 @@ def check_pair(a,b):
                     raise ValueError('endpoint changed')
 
 
-def field(root,out,job):
+def field(root,out,job,pin):
     k=job['key']
     grid,fields=sources()
     _,fid,xyz=inputs(job,grid)
@@ -62,7 +62,7 @@ def field(root,out,job):
         block=root/k/str(a)
         f=block/'done.json'
         meta=load(f)
-        assert (meta['plan'],meta['key'],meta['start'],meta['end'])==(PLAN,k,a,b)
+        assert (meta['plan'],meta['key'],meta['start'],meta['end'])==(pin,k,a,b)
         with np.load(checked(block/'rx.npz',meta['sha'])) as z:
             data=dict(z)
         assert validate(data,b-a)==meta['counts']
@@ -74,16 +74,16 @@ def field(root,out,job):
     db,u=map(np.concatenate,(db,u))
     assert len(xyz)==len(db)==len(u) and np.isfinite(db).all()
     h=archive(out/(k+'.npz'),xyz=xyz,clean=db,uncertain=u)
-    write(out/(k+'.field.json'),dict(key=k,plan=PLAN,job=job,sha=h,blocks=receipts,
+    write(out/(k+'.field.json'),dict(key=k,plan=pin,job=job,sha=h,blocks=receipts,
           n=len(xyz),recovered=recovered,uncertain=int(u.sum())))
     print('field',k,len(xyz),int(u.sum()),flush=True)
 
 
 def solve(args):
-    out,job,shard,parts=args
+    out,job,shard,parts,pin=args
     k=job['key']
     meta=load(out/(k+'.field.json'))
-    assert meta['plan']==PLAN and meta['job']==job
+    assert meta['plan']==pin and meta['job']==job
     with np.load(checked(out/(k+'.npz'),meta['sha'])) as z:
         xyz,db,u=z['xyz'],z['clean'],z['uncertain']
     original=old(k)
@@ -106,7 +106,7 @@ def solve(args):
     return path.name,digest(path)
 
 
-def merge(out,job,parts):
+def merge(out,job,parts,pin):
     k=job['key']
     fieldpath=out/(k+'.field.json')
     meta=load(fieldpath)
@@ -120,15 +120,25 @@ def merge(out,job,parts):
         receipts[path.name]=digest(path)
     check_pair(old(k)['rows'],rows)
     path=out/(k+'.json')
-    write(path,dict(plan=PLAN,field=digest(fieldpath),shards=receipts,rows=rows))
+    write(path,dict(plan=pin,field=digest(fieldpath),shards=receipts,rows=rows))
     print('verified',k,len(rows),flush=True)
     return digest(path)
 
 
-def run(root,out):
-    batch=frozen(root)
+def run(root,out,extension=None):
+    if extension is None:
+        pin,batch=PLAN,frozen(root)
+    else:
+        from wifinav_swap_follow import proposals, PILOT
+        pin=extension
+        plan=load(checked(root/'plan.json',pin))
+        assert plan['pilot']==PILOT and plan['spec']==SPEC and plan['original']==ORIGINAL
+        items=proposals(root.parent/'screen01',root.parent/'review01',plan['review'])
+        batch=sorted(items,key=lambda x:(-x['n'],x['key']))
+        assert batch and plan['jobs']==batch
+        assert not {v['key'] for v in batch}.intersection(j['key'] for j in jobs())
     out.mkdir()
-    write(out/'protocol.json',dict(plan=PLAN,original=ORIGINAL,spec=SPEC,segments=SEGMENTS,
+    write(out/'protocol.json',dict(plan=pin,original=ORIGINAL,spec=SPEC,segments=SEGMENTS,
           commit=commit(),code=digest(Path(__file__))))
     pending={v['key']:v for v in batch}
     active,files={},{}
@@ -143,22 +153,22 @@ def run(root,out):
                         print('blocked',k,flush=True)
                         del pending[k]
                     continue
-                field(root,out,v)
+                field(root,out,v,pin)
                 parts=min(8,len(v['rows']))
-                active[k]=(v,[pool.submit(solve,(out,v,i,parts)) for i in range(parts)])
+                active[k]=(v,[pool.submit(solve,(out,v,i,parts,pin)) for i in range(parts)])
                 del pending[k]
             for k,(v,fs) in list(active.items()):
                 if all(f.done() for f in fs):
                     for f in fs:
                         f.result()
-                    files[k]=merge(out,v,len(fs))
+                    files[k]=merge(out,v,len(fs),pin)
                     del active[k]
             if pending or active:
                 time.sleep(15)
-    assert len(files)==25
+    assert len(files)==len(batch)
     write(out/'manifest.json',dict(protocol=digest(out/'protocol.json'),files=files))
     print('complete',digest(out/'manifest.json'))
 
 
 if __name__=='__main__':
-    run(*map(Path,sys.argv[1:]))
+    run(Path(sys.argv[1]),Path(sys.argv[2]),*sys.argv[3:])
