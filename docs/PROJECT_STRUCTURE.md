@@ -8,7 +8,7 @@ tools/wifinav_task_ap_candidates.py 为固定任务提名可安装点与随机�
 
 tools/wifinav_task_ap_candidates.py 的 local-geometry 和 nominate --local-probe 分别在 Habitat 和 Sionna 环境中生成合法局部备选和逐题 AP 提名。旧版不传该选项，保留原排名。
 
-tools/wifinav_task_ap_sparse.py 用原图恢复三维最短路，对备选路线检查通行，并在冻结的完整 RSSI 场上复核少量采样点能否用于候选筛选。
+tools/wifinav_task_ap_sparse.py 用原图恢复三维最短路，对备选路线检查通行，并在冻结的完整 RSSI 场上复核少量采样点能否用于候选筛选。 tools/wifinav_task_ap_radio_rank.py 在 5 cm 原接收格上验证沿线抽算、按实际 RSSI 给 AP 排序，每题至多一处进入完整场和正式求解。
 
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
