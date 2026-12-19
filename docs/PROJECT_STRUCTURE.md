@@ -6,6 +6,8 @@
 
 tools/wifinav_task_ap_candidates.py 为固定任务提名可安装点与随机对照，tools/wifinav_task_ap.py 负责仿真、重算、冻结与导出；tools/wifinav_task_ap_random.py 生成全量不放回随机对照坐标。[方案和运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
 
+tools/wifinav_task_ap_sparse.py 用原图恢复三维最短路，对备选路线检查通行，并在冻结的完整 RSSI 场上复核少量采样点能否用于候选筛选。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 tools/wifinav_ap5.py、wifinav_ap5_solve.py 和 wifinav_ap5_report.py 依次做候选提名与渲染、配对求解、离线报告。本机 runtime/reports/wifinav_ap5_20261219/index.html。[记录](experiments/wifinav_ap5_2026-12-19.md)。
