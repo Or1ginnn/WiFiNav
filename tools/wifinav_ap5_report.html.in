@@ -47,10 +47,11 @@ function summary(){
  let a=R.original,b=R.selected,p=R.pairs;
  $('cards').innerHTML=[['改线占比',pct(a.changed/a.n)+' → '+pct(b.changed/b.n)],...[
  ['改线题数','changed'],['少走 ≥ 0.5 m 弱区','saved'],['改线才达标','rescue'],['固定停点超限','over'],['最优待核','unknown']].map(([n,c])=>[n,a[c]+' → '+b[c]])].map(([n,v])=>'<div><small>'+n+'</small><b>'+v+'</b></div>').join('');
- $('info').textContent='目标约 67 / 134。共换了 '+p.swaps+' 层 AP，选定布局有 '+b.local+' 条局部调整，'+(b.separated+b.channel)+' 条明显偏离（含 '+b.channel+' 条换通道）。原路仍最优 '+b.same+' 条。待核及超限均计入分母。';
+ $('info').textContent='目标约 67 / 134。共换了 '+p.swaps+' 层 AP，选定布局有 '+b.local+' 条局部调整，'+(b.separated+b.channel)+' 条明显偏离（含 '+b.channel+' 条换通道）。原路仍最优 '+b.same+' 条。最大偏离不足 5 cm 的有 '+b.under5+' 条。待核及超限均计入分母。';
  $('gaps').textContent='只看改线的 '+b.changed+' 题，蓝线到黄线的最大偏离不足 5 cm 有 '+b.under5+' 题，5 至不足 20 cm 有 '+(b.under20-b.under5)+' 题，至少 20 cm 有 '+(b.changed-b.under20)+' 题。按约 1 cm 间隔采样估算，仅供审阅，不参与选址。';
  $('paired').textContent='原位和选定布局都能确认最优路线的 '+p.both+' 条任务中，新增改线 '+p.new+' 条，失去改线 '+p.lost+' 条。蓝线累计严重弱区从 '+fmt(p.opt_weak[0])+' m 变为 '+fmt(p.opt_weak[1])+' m，黄线从 '+fmt(p.base_weak[0])+' m 变为 '+fmt(p.base_weak[1])+' m。整层采样覆盖 '+p.coverage.map(pct).join(' → ')+'。';
- $('lost').textContent='另有 '+p.newly_verified+' 条原来超限或待核，现在确认改线。'+p.now_missing+' 条方向相反。若取消超限和待核保护，仅限这三处候选，逐层最多能得到 '+p.upper+' 条改线。';
+ const fresh=list.filter(t=>t.a.kind==='same'&&gain(t.b));
+ $('lost').textContent='原来重合、现在分开的 '+fresh.length+' 题中，'+fresh.filter(t=>t.b.max_gap<.05).length+' 题最大偏离不足 5 cm，'+fresh.filter(t=>saved(t.b)).length+' 题少走至少半米弱区。另有 '+p.newly_verified+' 条原来超限或待核，现在确认改线。'+p.now_missing+' 条方向相反。若取消超限和待核保护，仅限这三处候选，逐层最多能得到 '+p.upper+' 条改线。';
  $('compareTitle').textContent='汇总不受上方任务筛选影响';
  $('baseline').innerHTML=table(['方案','改线','局部调整','明显偏离含换通道','少走 ≥ 半米','改线才达标','最短路达标','超限','待核'],['original','previous','shadow','selected'].map((i,j)=>{let x=R[i];return [sources[j]||'逐层择优',x.changed,x.local,x.separated+x.channel,x.saved,x.rescue,x.near,x.over,x.unknown]}));
  $('baseline').querySelector('tbody tr:last-child').className='chosen';
@@ -61,7 +62,7 @@ function summary(){
 }
 function refresh(){
  rows=list.filter(t=>(!$('floor').value||$('floor').value===t.k)&&filters[+$('filter').value][1](t));
- $('task').innerHTML=rows.map((t,i)=>'<option value="'+i+'">'+(i+1)+' · '+t.k+' · '+name(t)+' · '+names[t.b.kind]+'</option>').join('');
+ $('task').innerHTML=rows.map((t,i)=>'<option value="'+i+'">'+String(list.indexOf(t)+1).padStart(3,'0')+' · '+t.k+' · '+name(t)+' · '+names[t.b.kind]+'</option>').join('');
  go(0)
 }
 function go(n,preview){
