@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-19 逐任务 AP 重做
+
+服务器批次 runtime/diagnostics/wifinav_task_ap_20261219_smoke01 与 wifinav_task_ap_20261219_pilot01。使用现有 Habitat 0.3.0、Sionna RT 2.2.0 py311 和项目 GPU 锁。无线进程显式设置 WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized、沿用系统 libstdc++ 和现有 LLVM 19。首轮 GPU 0 已确认空闲，其他卡未使用。详见[逐任务 AP 运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
+
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
 服务器 ~/WiFiNav/runtime/diagnostics/wifinav_ap5_20261219/ 的 run01、solve02、view01 已完成。GPU 0、1、2 的本批工作已退出。保留 solve01 汇总错误现场，无环境变更。[记录](experiments/wifinav_ap5_2026-12-19.md)。

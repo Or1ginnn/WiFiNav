@@ -15,5 +15,13 @@
 
 - 用 Habitat Python 运行 tools/wifinav_task_ap.py protocol BATCH --size 4（或 20／1000）。
 - 用 Sionna Python 运行 tools/wifinav_task_ap_candidates.py nominate BATCH/nominate BATCH/protocol.json --proposals 1。修改预算时同时修改 protocol 参数。
-- 依次运行 tools/wifinav_task_ap.py prepare / render / solve / select / export，命令之后给出 BATCH。prepare、solve 用 Habitat Python，render 用 Sionna CUDA Python。第一阶段默认 screen。
+- 依次运行 tools/wifinav_task_ap.py prepare / render / solve / select / export，命令之后给出 BATCH。prepare、solve 用 Habitat Python，render 用 Sionna CUDA Python。CUDA 进程在导入前设置 WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized。第一阶段默认 screen。
 - 冻结后以 --stage final 运行 prepare、render、solve、export。4 条仅检查工程，不会触发放量；查看 final/export/summary.json 的 gate。
+
+## 首批现场记录
+
+- 执行代码 c3ba21fe8c878bf10b5a84804d14f07b8ffa4c20。服务器用一次性清空代理变量的 Git 命令直连拉取并快进，未更改本机或服务器代理配置。
+- 4 条预检：服务器 runtime/diagnostics/wifinav_task_ap_20261219_smoke01。protocol.json 为 89cb34384195631dcedebaee73cbe8d27444f4c7917f11c60ffdf9fad2e94fe7，筛选计划为 6557f7381596236fc1a7e50651150dab269277bfacdf862f4f5b751b259656e3，12 个楼层位置组合 / 45,663 点次 / 63 块。首轮缺少 CUDA 变体环境变量导致 Mitsuba 材质加载错误，0 块写入；原错误日志保留。run02.sh 显式固定 CUDA 变体并复用同一冻结计划。
+- 20 条小批：runtime/diagnostics/wifinav_task_ap_20261219_pilot01，9 个场景、16 个楼层。protocol.json 为 dc9bfc576a7504a13fb7def6eb5621ff89e8d12ab74c67bb9a298d7b9c098b4e，候选清单为 e878f25e6c29225090bd1d0b5dc7441167f3e32fcc10a8a8c6a1385c900b89d7，筛选计划为 12a8fbd49ea4256a20f7dba4c724e1b14f2fc8d1362ca4fcfb71d528e4dac46f。55 个去重后楼层位置组合 / 282,948 点次 / 357 块。探针在 3 条上发现备选通路、17 条未找到；该比例不能解释为总体改道上限或选址结果。小批冻结候选后等待预检放行。
+
+预检 5 cm 全部 63 块写入并校验，通过 12 组配对求解。旧位、随机、逐任务选中都没有明显改道的例子，分别有 2、0、1 条局部调整。三组的最短路线均达标。4 个新位置已单独冻结，2 cm 共 92,589 点次 / 97 块，仍在 GPU 0 重算。5 cm 审阅页为本机 runtime/reports/wifinav_task_ap_20261219_smoke01/screen/index.html。5 cm 求解清单 b6e71b58de326f726c2904d4c4e1e3121485bb68743030c5d30b89ec12da51c4，选择清单 80040614b86e81f6401418d319a25d2340c1301caeb0045bd4b9bf4ec8f1325b。
