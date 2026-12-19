@@ -14,20 +14,22 @@ export WIFINAV_RAY_VARIANT=cuda_ad_mono_polarized
 export DRJIT_LIBLLVM_PATH=/opt/anaconda3/pkgs/libllvm19-19.1.2-ha7bfdaf_0/lib/libLLVM-19.so
 export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6
 cpu() {
-  local driver=$1
+  local script=$1
   shift
-  CUDA_VISIBLE_DEVICES='' "$H" -u -B -c 'import runpy,sys; script=sys.argv.pop(1); sys.argv[0]=script; runpy.run_path(script,run_name="__main__")' "$W/tools/$driver.py" "$@"
+  CUDA_VISIBLE_DEVICES='' "$H" -u -B -c 'import runpy,sys; script=sys.argv.pop(1); sys.argv[0]=script; runpy.run_path(script,run_name="__main__")' "$script" "$@"
 }
+# The isolated retry module imports the project checkout solver via PYTHONPATH.
+# Invoke that same solver file directly for rendering and solving; its SHA is in every round plan.
 if ! test -f "$D/retry.json"; then
-  cpu wifinav_task_ap_retry start "$D" --extra "$D/extra"
+  cpu "$W/tools/wifinav_task_ap_retry.py" start "$D" --extra "$D/extra"
 fi
 for ((round=first_round; ; round++)); do
   B=$(printf '%s/round%02d' "$D" "$round")
   if ! test -f "$B/screen/plan.json"; then
-    cpu wifinav_task_ap_retry plan "$D" --round "$round" || {
+    cpu "$W/tools/wifinav_task_ap_retry.py" plan "$D" --round "$round" || {
       rc=$?
       if test "$rc" -ne 4; then exit "$rc"; fi
-      cpu wifinav_task_ap_retry export "$D" --output "$D/export"
+      cpu "$W/tools/wifinav_task_ap_retry.py" export "$D" --output "$D/export"
       exit 0
     }
   fi
@@ -38,11 +40,11 @@ for ((round=first_round; ; round++)); do
       used=$(nvidia-smi -i "$card" --query-gpu=memory.used --format=csv,noheader,nounits)
       apps=$(nvidia-smi -i "$card" --query-compute-apps=pid --format=csv,noheader)
       if test "$used" -ge 64 || test -n "$apps"; then echo "GPU $card occupied"; exit 82; fi
-      CUDA_VISIBLE_DEVICES="$card" "$R" -P -u -B "$W/tools/wifinav_task_ap.py" render "$B" >>"$B/render.log" 2>&1
+      CUDA_VISIBLE_DEVICES="$card" "$R" -P -u -B tools/wifinav_task_ap.py render "$B" >>"$B/render.log" 2>&1
     )
-    cpu wifinav_task_ap solve "$B" --workers 4 >>"$B/solve.log" 2>&1
+    cpu tools/wifinav_task_ap.py solve "$B" --workers 4 >>"$B/solve.log" 2>&1
   fi
   if ! test -d "$B/review"; then
-    cpu wifinav_task_ap_retry export "$D" --output "$B/review"
+    cpu "$W/tools/wifinav_task_ap_retry.py" export "$D" --output "$B/review"
   fi
 done
