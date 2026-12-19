@@ -18,7 +18,7 @@
 <section><div class="top"><h2>本层为什么这么选？</h2><span class="sub">同层所有任务共用一个 AP · 点击切换右图</span></div><div class="scroll" id="siteRows"></div></section>
 <section><div class="top"><h2>三个位置和最终选择</h2><span class="sub" id="compareTitle"></span></div><div class="scroll" id="baseline"></div></section>
 <section id="floors"><div class="top"><h2>逐层比较</h2><span class="sub">点选楼层查看全部对应任务</span></div><div class="scroll" id="floortable"></div></section>
-<details open><summary>改线和改善覆盖是两件事</summary><p id="paired"></p><p id="lost"></p></details>
+<details open><summary>改线和改善覆盖是两件事</summary><p id="gaps"></p><p id="paired"></p><p id="lost"></p></details>
 <details><summary>怎么选位置？</summary>
 <p>每层同时测试原位、上批表现较好的候选、根据最短路及其两侧遮挡差异推荐的位置。仅移动 AP，每个位置重新仿真整层信号，让同一求解器独立选路。所有地图都固定起点和合规停车点。右图手动预览不影响汇总。</p>
 <p>原路线超限而新线达标，或新线通信代价严格下降，且轨迹有变化，才计为改线。微小调整也计入，明显偏离要求连续至少 1 m 与最短路相隔至少 0.5 m。改线总数包含明显偏离和换通道。少走半米指同一张图蓝线相对黄线减少的严重弱网距离。</p>
@@ -37,7 +37,7 @@ const cats={chair:'椅子',bed:'床',sofa:'沙发',toilet:'马桶',tv_monitor:'�
 const list=keys.flatMap(k=>Object.entries(F[k].rows).map(([i,options])=>({k,i,options,a:options[0],b:options[F[k].choice]})));
 const yes=v=>v.base.verdict==='pass'||!!v.alt,rescue=v=>v.base.verdict==='fail'&&!!v.alt;
 const gain=v=>!!v.alt&&v.kind!=='same',saved=v=>gain(v)&&v.base.exposed-v.alt.exposed>=.5;
-const filters=[['全部任务',()=>true],['换了 AP 的楼层',t=>F[t.k].choice],['全部改线',t=>gain(t.b)],['原来重合，现在分开',t=>t.a.kind==='same'&&gain(t.b)],['原来分开，现在重合',t=>gain(t.a)&&t.b.kind==='same'],['至少少走半米弱区',t=>saved(t.b)],['只有改线才达标',t=>rescue(t.b)],['局部调整',t=>t.b.kind==='local'],['明显偏离或换通道',t=>['channel','separated'].includes(t.b.kind)],['最短路仍最优',t=>t.b.kind==='same'],['最优待核',t=>t.b.kind==='unknown'],['固定停点超限',t=>t.b.kind==='over']];
+const filters=[['全部任务',()=>true],['换了 AP 的楼层',t=>F[t.k].choice],['全部改线',t=>gain(t.b)],['原来重合，现在分开',t=>t.a.kind==='same'&&gain(t.b)],['原来分开，现在重合',t=>gain(t.a)&&t.b.kind==='same'],['至少少走半米弱区',t=>saved(t.b)],['只有改线才达标',t=>rescue(t.b)],['最大偏离不足 5 cm',t=>gain(t.b)&&t.b.max_gap<.05],['最大偏离至少 20 cm',t=>gain(t.b)&&t.b.max_gap>=.2],['局部调整',t=>t.b.kind==='local'],['明显偏离或换通道',t=>['channel','separated'].includes(t.b.kind)],['最短路仍最优',t=>t.b.kind==='same'],['最优待核',t=>t.b.kind==='unknown'],['固定停点超限',t=>t.b.kind==='over']];
 const fmt=v=>v==null?'—':v.toFixed(2),ap=p=>'AP '+p.rank,tag=v=>v.obvious?'严格换通道':v.material?'实质改道':names[v.kind],name=t=>'找'+cats[t.a.cat]+' · 行 '+t.i,delta=n=>n>0?'+'+n:String(n);
 let rows=[],pos=0,zoom=false,images=[],transform,cacheKey='',site=0;
 const sources=['原位','上批候选','两侧遮挡'];
@@ -48,6 +48,7 @@ function summary(){
  $('cards').innerHTML=[['改线占比',pct(a.changed/a.n)+' → '+pct(b.changed/b.n)],...[
  ['改线题数','changed'],['少走 ≥ 0.5 m 弱区','saved'],['改线才达标','rescue'],['固定停点超限','over'],['最优待核','unknown']].map(([n,c])=>[n,a[c]+' → '+b[c]])].map(([n,v])=>'<div><small>'+n+'</small><b>'+v+'</b></div>').join('');
  $('info').textContent='目标约 67 / 134。共换了 '+p.swaps+' 层 AP，选定布局有 '+b.local+' 条局部调整，'+(b.separated+b.channel)+' 条明显偏离（含 '+b.channel+' 条换通道）。原路仍最优 '+b.same+' 条。待核及超限均计入分母。';
+ $('gaps').textContent='只看改线的 '+b.changed+' 题，蓝线到黄线的最大偏离不足 5 cm 有 '+b.under5+' 题，5 至不足 20 cm 有 '+(b.under20-b.under5)+' 题，至少 20 cm 有 '+(b.changed-b.under20)+' 题。按约 1 cm 间隔采样估算，仅供审阅，不参与选址。';
  $('paired').textContent='原位和选定布局都能确认最优路线的 '+p.both+' 条任务中，新增改线 '+p.new+' 条，失去改线 '+p.lost+' 条。蓝线累计严重弱区从 '+fmt(p.opt_weak[0])+' m 变为 '+fmt(p.opt_weak[1])+' m，黄线从 '+fmt(p.base_weak[0])+' m 变为 '+fmt(p.base_weak[1])+' m。整层采样覆盖 '+p.coverage.map(pct).join(' → ')+'。';
  $('lost').textContent='另有 '+p.newly_verified+' 条原来超限或待核，现在确认改线。'+p.now_missing+' 条方向相反。若取消超限和待核保护，仅限这三处候选，逐层最多能得到 '+p.upper+' 条改线。';
  $('compareTitle').textContent='汇总不受上方任务筛选影响';
@@ -75,7 +76,7 @@ function go(n,preview){
  function why(s,j){return j===f.choice?'✓ 选中':!j?'原位':s.over>o.over?'无解增加':s.unknown>o.unknown?'待核增加':s.changed<=o.changed?'改线未增加':'综合排序靠后'}
  $('siteRows').innerHTML=table(['候选来源','AP','距原位 / m','覆盖率','改线 / 全层','少走 ≥ 半米','改线才达标','超限','待核','结论'],d.map((v,j)=>[sources[j],ap(f.sites[j]),fmt(f.sites[j].distance),pct(f.coverage[j]),v.changed+' / '+v.n,v.saved,v.rescue,v.over,v.unknown,why(v,j)]));
  $('siteRows').querySelectorAll('tbody tr')[site].className='current';
- $('title').textContent='任务 '+String(list.indexOf(rows[n])+1).padStart(3,'0')+'　·　'+k+'　·　'+name(rows[n]);$('note').textContent='几何最短路 '+fmt(a.base.length)+' m　·　'+tag(a)+' → '+tag(b)+(gain(b)?'　·　右图最大偏离约 '+fmt(b.max_gap)+' m':'');
+ $('title').textContent='任务 '+String(list.indexOf(rows[n])+1).padStart(3,'0')+'　·　'+k+'　·　'+name(rows[n]);$('note').textContent='几何最短路 '+fmt(a.base.length)+' m　·　'+tag(a)+' → '+tag(b)+(gain(b)?'　·　右图最大偏离约 '+(100*b.max_gap).toFixed(1)+' cm':'');
  $('canvases').innerHTML=[a,b].map((r,l)=>{
  let p=f.sites[l?site:0],v=r.base.verdict==='pass'?'最短路已达标':rescue(r)?'改道后达标':r.kind==='over'?'图上无达标解':'达标待核';
  return '<article class="'+(l?'after':'before')+'"><div class="top"><div><h2>'+(l?(site===f.choice?'选址结果':'手动预览'):'原位 A')+'　'+ap(p)+'</h2><small>地面坐标　'+p.xyz.map(fmt).join('，')+'</small></div><b class="tag '+(yes(r)?'good':'bad')+'">'+v+'</b></div><canvas id="map'+l+'"></canvas><div id="read'+l+'" class="readout">移动指针或轻触地图，同步比较同一点的信号。</div><div class="scroll">'+table(['路线','路长','累计弱段','最长弱段','成本'],[r.base,r.alt].map((u,j)=>[j?'通信最优':'几何最短',...['length','exposed','high','cost'].map(h=>fmt(u?.[h]))]),'metric')+'</div><div class="smallNote">长度单位为米　·　'+names[r.kind]+(r.reason?'（'+reason[r.reason]+'）':'')+'</div></article>'

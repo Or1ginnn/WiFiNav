@@ -34,7 +34,9 @@ def totals(floors):
     report = {}
     for j,key in enumerate(['original','previous','shadow','selected']):
         rows = [v[j if j<3 else f['choice']] for f in floors.values() for v in f['rows'].values()]
-        report[key] = dict(stats(rows),reasons=dict(Counter(t['reason'] for t in rows if t['kind']=='unknown')))
+        gaps = [r['max_gap'] for r in rows if r['kind'] in CHANGED]
+        report[key] = dict(stats(rows),under5=sum(x<.05 for x in gaps),
+                           under20=sum(x<.20 for x in gaps),reasons=dict(Counter(t['reason'] for t in rows if t['kind']=='unknown')))
     pairs = [(v[0],v[f['choice']]) for f in floors.values() for v in f['rows'].values()]
     both = [(a,b) for a,b in pairs if a['alt'] and b['alt']]
     def changed(x):
