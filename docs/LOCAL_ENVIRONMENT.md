@@ -12,7 +12,7 @@
 
 radio_rank02 完整 5 cm 及 radio_conflict01 单点补验均已退出。GPU 2 在 23:55:48（北京时间）使用相同环境、项目锁及隔离版本 4ae871d 启动 fine_hits01 的 7 个入选点 2 cm 复核。GPU 0 的 pilot01 此后完成并退出。服务器主 checkout 在算完前继续保持 c3ba21f，后续代码用单独 ref 同步。
 
-last01 使用同一 Habitat、Sionna 和冻结主求解器，在服务器独立工作区加载 9abaf8a。北京时间 2026-12-20 00:42:34，pilot01 结束后获取 runtime/queue/four_gpu.lock 并开始在 GPU 0 实算。日志 runtime/diagnostics/wifinav_task_ap_20261219_last01/run.log。last01 于 01:03:18 结束，GPU 0 释放。GPU 2 同时运行独立的 fine_hits01，未修改两批脚本或依赖。
+last01 使用同一 Habitat、Sionna 和冻结主求解器，在服务器独立工作区加载 9abaf8a。北京时间 2026-12-20 00:42:34，pilot01 结束后获取 runtime/queue/four_gpu.lock 并开始在 GPU 0 实算。日志 runtime/diagnostics/wifinav_task_ap_20261219_last01/run.log。last01 于 01:03:18 结束，GPU 0 释放；01:07:25 同卡项目锁接续 fine_extra01，冻结隔离版本 a3177fe，只验证第 16 题新 AP 的 2 cm 场。GPU 2 同时运行独立的 fine_hits01，未修改两批脚本或依赖。
 
 ## 2026-12-19 固定最短路的 5 cm 选址试验
 
