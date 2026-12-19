@@ -232,3 +232,10 @@ last01 于北京时间 01:03:18 结束，GPU 0 释放。63/63 块、0 失败，9
 ### 新增第 16 题的独立 2 cm 入口
 
 服务器 runtime/diagnostics/wifinav_task_ap_20261219_fine_extra01，隔离代码 a3177fe，使用现有求解器与传播参数。由 last01 的已校验 5 cm 审阅件调用 wifinav_task_ap_fine.py prepare --only-task mL8ThkuaVTM.L2:26，只冻结 AP 51 的新 2 cm 场及同楼层旧 AP 对照。新场共 33,837 个接收点、35 块。计划 6e2dd48aa24831c6d34068180bd4580094e6fdb5d75492a224b048fb5cc1a582，提名 7d51b9be613a384151048dff9d49df5329ee6f626ecfe93a7ab475710d5740a2，run.sh 为 37c105137392ef4ef2d336c556fb6aa11d17e392ee006f1a1d8cd6b3b762687d。北京时间 01:07:25 已在 GPU 0 按项目锁实际启动，run.log 和分块收据可核对。未改动 GPU 2 的 fine_hits01，两个批次互不覆盖且不重复渲染七个旧入选点。
+
+
+### 2 cm 补充验收：第 03 与 16 题
+
+第 03 题 AP 15 在 fine_hits01/preview03 验过 34 个完整块，使用主批计划与同一求解器。新 AP 两条路线均达标，地图偏离 26.9 → 21.3 cm（5 → 2 cm），通信参考较同 AP 几何最短路累计少走 0.9200 m 严重弱区。旧位置 AP 10 在 2 cm 仅偏离 3.5 cm；第 03 题是新布局的新增实质改善。快照清单 d5c089c4b9e07a5616d2bea4abaa50cd56b75ca4713cd08882637f441a68c4f4。
+
+第 16 题 fine_extra01 于 01:16:36 结束，35/35 块、0 失败、1 个新点和 1 个旧点核验。求解清单 1f23b02325a7efbe61d3a0fb7d51538f0a721584f3e3bc34f77e2c204a73649e，报告清单 21696c5c651cc5caf4f576b41038af787877cf9e06a218fa412bfed6684c3f8f，本机 runtime/reports/wifinav_task_ap_20261219_fine_extra01/index.html。AP 51 下固定几何最短线 4.069 m、最长严重弱段 1.554 m，仍在 2 m 以内且路上无不稳定读数。替代路线的最优性受不稳定读数影响，求解器输出 unknown / radio，不能确认正式通信参考，因此 5 cm 初筛命中未在 2 cm 得到确认。并未失去此题有达标路线的证据，也不能断言所有替代路线无收益。第 01、15 题仍待完成。
