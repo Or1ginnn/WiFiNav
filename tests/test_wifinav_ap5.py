@@ -22,3 +22,23 @@ class Screening(unittest.TestCase):
         self.assertAlmostEqual(len(a)*c,1.)
         self.assertTrue(np.all(a[:,0,1]==0))
         self.assertTrue(np.all(b.sum(axis=1)==1))
+
+
+class Placement(unittest.TestCase):
+    def test_guards_and_tie(self):
+        from wifinav_ap5_solve import select
+        a = dict(n=16,changed=5,unknown=1,over=0,weak=3,extra=1,rescue=0,saved=2)
+        self.assertEqual(select([a,dict(a,changed=7,unknown=2),dict(a,changed=8,over=1)]),0)
+        self.assertEqual(select([a,dict(a,saved=5)]),0)
+        self.assertEqual(select([a,dict(a,changed=7),dict(a,changed=7,saved=3)]),2)
+        with self.assertRaises(ValueError):
+            select([a,dict(a,n=15)])
+
+    def test_missing_and_equal_do_not_count(self):
+        from wifinav_ap5_solve import stats
+        a = dict(cost=9.,length=5.,verdict='pass',exposed=1.,points=[0,1])
+        change = dict(kind='local',base=a,alt=dict(a,cost=8.,points=[0,2,1]))
+        r = stats([dict(kind='unknown',base=a,alt=None),dict(kind='same',base=a,alt=a),change])
+        self.assertEqual((r['n'],r['changed'],r['saved']),(3,1,0))
+        with self.assertRaises(ValueError):
+            stats([dict(change,alt=dict(a,points=[0,3,1]))])
