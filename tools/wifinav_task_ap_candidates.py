@@ -31,8 +31,8 @@ RULE = {
     'rank_weights': {'branch': 1., 'lateral': .35, 'same_channel': .85,
                      'extra_distance_penalty': .35},
 }
-LOCAL_RULE = dict(min_offset_m=.20, sample_margin_m=.005, min_length_m=.60,
-                  cut_radii_m=(.22,.35,.50), cut_fractions=(.2,.35,.5,.65,.8), max_extra_m=3.)
+LOCAL_RULE = dict(min_offset_m=.20, sample_margin_m=.01, min_length_m=.60,
+                  cut_radii_m=(.22, .35, .50), cut_fractions=(.2, .35, .5, .65, .8), max_extra_m=3.)
 
 
 def point_samples(line, step=RULE['ray_samples_m']):
@@ -97,7 +97,7 @@ def geometry_options(line, p, mat, good, index, centers, *, local=False, accept=
                 continue
             length = float(np.linalg.norm(np.diff(q,axis=0),axis=1).sum())
             out.append(dict(length=length,span=run,max_gap=gap,
-                            islands=enclosed(line,q,centers),points=q.tolist()))
+                            islands=[] if local else enclosed(line,q,centers),points=q.tolist()))
     if local:
         # Keep inexpensive deviations at different points of the route. Differences
         # much larger than the new threshold need not rank ahead of a local bypass.
@@ -190,16 +190,17 @@ def nominate_floor(job):
     reserved = reserve_random(k, rows, ids, sites, seed)
     ground = np.load(checked(BASE/'grids'/(k+'.npy'),info['grid']))
     tree = cKDTree(ground[:,::2])
-    with np.load(checked(PRE/'base01'/(k+'.npz'),prior['graph'])) as z:
-        p,e = z['p'],z['edges']
-    good = np.flatnonzero(np.isfinite(p).all(axis=1))
-    index = cKDTree(p[good,::2])
-    mat = matrix(e,np.linalg.norm(p[e[:,0]]-p[e[:,1]],axis=1),len(p))
-    fm = floor_map(ground[:,::2]); origin = np.array(fm['origin'])
-    ij = np.rint((ground[:,::2]-origin)/.02).astype(int)[:,::-1]
-    mask = np.zeros(fm['shape'],bool)
-    mask[tuple(ij.T)] = True
-    centers = obstacles(mask,origin)
+    if local is None:
+        with np.load(checked(PRE/'base01'/(k+'.npz'),prior['graph'])) as z:
+            p,e = z['p'],z['edges']
+        good = np.flatnonzero(np.isfinite(p).all(axis=1))
+        index = cKDTree(p[good,::2])
+        mat = matrix(e,np.linalg.norm(p[e[:,0]]-p[e[:,1]],axis=1),len(p))
+        fm = floor_map(ground[:,::2]); origin = np.array(fm['origin'])
+        ij = np.rint((ground[:,::2]-origin)/.02).astype(int)[:,::-1]
+        mask = np.zeros(fm['shape'],bool)
+        mask[tuple(ij.T)] = True
+        centers = obstacles(mask,origin)
 
     result = {}
     for i in rows:
@@ -246,7 +247,8 @@ def map_probes(k, rows, info):
 
     prior = old(k)
     g,finder,mesh = scene(info)
-    assert mesh==prior['mesh']
+    if mesh!=prior['mesh']:
+        raise ValueError(f'{k}: navigation mesh changed')
     fid = k.split('.')[1]
     y,tol = g['floors'][fid]['y'],g['config']['floor_tolerance_m']
     native = {str(t['source_row']):np.asarray(t['native']) for t in g['tasks'] if t['floor']==fid}
@@ -255,14 +257,12 @@ def map_probes(k, rows, info):
     good = np.flatnonzero(np.isfinite(p).all(axis=1))
     index = cKDTree(p[good,::2])
     mat = matrix(e,np.linalg.norm(p[e[:,0]]-p[e[:,1]],axis=1),len(p))
-    # Obstacle islands are only used by the historical large-detour heuristic.
-    centers = np.empty((0,2))
     result = {}
     for i in rows:
         base = exact_reference(finder,y,tol,p,e,native[i],prior['rows'][i]['base'])
         def accept(q):
             return bool(probe_lines(finder,y,tol,base,[{'points':q}]))
-        alts,state = geometry_options(base[:,::2],p,mat,good,index,centers,local=True,accept=accept)
+        alts,state = geometry_options(base[:,::2],p,mat,good,index,None,local=True,accept=accept)
         result[i] = dict(geometry=state,alternatives=alts)
         print(k,i,state,len(alts),flush=True)
     return k,dict(graph=prior['graph'],mesh=mesh,rows=result)
