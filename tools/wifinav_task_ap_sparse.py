@@ -33,7 +33,7 @@ def exact_reference(finder, y, tol, nodes, edges, native, frozen):
     return base
 
 
-def probe_lines(finder, y, tol, base, alternatives):
+def probe_lines(finder, y, tol, base, alternatives, *, max_gap=False):
     """Probes lack stored heights; reconstruct and verify them, or exclude them."""
     near = base[:,::2]
     other = []
@@ -50,8 +50,8 @@ def probe_lines(finder, y, tol, base, alternatives):
         p[[0,-1]] = base[[0,-1]]
         if not all(legal(finder, a, b, y, tol) for a,b in zip(p,p[1:])):
             continue
-        span, _ = offset(near, xz)
-        other.append((p, span))
+        span, gap = offset(near, xz)
+        other.append((p, gap if max_gap else span))
     return other
 
 

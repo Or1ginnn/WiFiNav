@@ -16,6 +16,7 @@ from wifinav_task_ap_retry import PILOT, PILOT_SOLVED, assign, status, metrics
 from wifinav_task_ap_assignment import location
 from wifinav_task_ap_sparse import exact_reference, probe_lines, evidence
 from wifinav_spatial import pieces
+from wifinav_trade import offset
 from wifinav_grid2 import archive, checked, commit, digest, load, require, validate, write
 from wifinav_position import BASE, scene, sources
 from wifinav_swap_compare import PRE, old
@@ -30,9 +31,13 @@ RUNS = (
     (PARENT/(STEM+'local02')/'screen', '2b4fd9381ca9e15b5654a146cd33d117f2288df0ccdc859f5219b6f754ac89f8'),
 )
 LOCAL01 = PARENT/(STEM+'local01')
+REPLAY = PARENT/(STEM+'radio_rank01')
+REPLAY_PROTOCOL = '9259fc7d55ecc1ada43a93d8ca69ff1a6253db6dae81c9b62b069da9e3f571cc'
+REPLAY_CAL = 'ffd403e585c200967113bf10428cefffed0c4ae36045667afe9115f3456b857c'
+REPLAY_SPARSE = '23218f769a210df524e4ca327bf8017d40481b4d958d7dcd6577e1fccb18df9a'
 PROBES = '2922946009f123f0793b37b4c7dea15cf4a9bc13405bc4d5597a6b1f4c00b7a1'
 NEAR_DB = .01  # one percent of a dB; retain cells this close to the severe threshold
-RULE = dict(max_abs_error_db=NEAR_DB, exact_shortest_cells=True, max_dense_new_per_task=1,
+RULE = dict(max_abs_error_db=NEAR_DB, exact_shortest_cells=True, probe_measure='max_offset_m', max_dense_new_per_task=1,
             excluded='every shortest-route cell confirmed above the severe threshold',
             ranking='verified probe gain, shortest has weak evidence, near/far weak contrast, position order')
 SCRIPT = Path(__file__)
@@ -72,7 +77,7 @@ def pack_routes(k, ids, info, gridfile, probes):
     routes={}
     for i in ids:
         base=exact_reference(finder,y,tol,nodes,edges,native[i],prior['rows'][i]['base'])
-        alt=probe_lines(finder,y,tol,base,probes['rows'][i]['alternatives'])
+        alt=probe_lines(finder,y,tol,base,probes['rows'][i]['alternatives'],max_gap=True)
         routes[i]=[dict(parts=[v.tolist() for v in pieces(line,tree)],gap=gap)
                    for line,gap in [(base,0.),*alt]]
     return routes
@@ -262,17 +267,48 @@ def sim(out, phase):
     print(phase,'manifest',digest(dest/'manifest.json'),{k:v for k,v in m.items() if k!='files'},flush=True)
 
 
+def replay(out):
+    """Correct the probe statistic and re-rank frozen cells without new rays."""
+    p=load(checked(REPLAY/'protocol.json',REPLAY_PROTOCOL))
+    c=load(checked(REPLAY/'calibration/manifest.json',REPLAY_CAL))
+    m=load(checked(REPLAY/'screen_sparse/manifest.json',REPLAY_SPARSE))
+    assert c['passed'] and c['protocol']==m['protocol']==REPLAY_PROTOCOL
+    assert set(m['files'])==set(p['jobs']) and p['radio_driver']==digest(trial.CODE)
+    changed=0
+    for floor in p['routes'].values():
+        for paths in floor.values():
+            base=np.asarray(paths[0]['parts'][0])
+            for alt in paths[1:]:
+                _,gap=offset(base,np.asarray(alt['parts'][0]))
+                changed+=abs(alt['gap']-gap)>1e-7
+                alt['gap']=gap
+    out.mkdir(exist_ok=True)
+    require(not (out/'protocol.json').exists(),'replay destination already frozen')
+    p.update(commit=commit(),script=digest(SCRIPT),rule=RULE,
+             replay=dict(protocol=REPLAY_PROTOCOL,calibration=REPLAY_CAL,sparse=REPLAY_SPARSE,changed_gaps=changed))
+    write(out/'protocol.json',p)
+    dense(out)
+
+
 def dense(out):
     p=frozen(out)
-    dest=out/'screen_sparse'
-    c=load(out/'calibration/manifest.json')
-    m=load(dest/'manifest.json')
     pin=digest(out/'protocol.json')
-    assert c['protocol']==m['protocol']==pin and c['passed'] and set(m['files'])==set(p['jobs'])
+    replay=p.get('replay')
+    if replay:
+        dest=REPLAY/'screen_sparse'
+        c=load(checked(REPLAY/'calibration/manifest.json',replay['calibration']))
+        m=load(checked(dest/'manifest.json',replay['sparse']))
+        radio_pin=replay['protocol']
+    else:
+        dest=out/'screen_sparse'
+        c=load(out/'calibration/manifest.json')
+        m=load(dest/'manifest.json')
+        radio_pin=pin
+    assert c['protocol']==m['protocol']==radio_pin and c['passed'] and set(m['files'])==set(p['jobs'])
     options=defaultdict(list)
     for name,j in p['jobs'].items():
         rec=load(checked(dest/(name+'.json'),m['files'][name]))
-        assert rec['protocol']==pin and rec['job']==j
+        assert rec['protocol']==radio_pin and rec['job']==j
         with np.load(checked(dest/(name+'.npz'),rec['array'])) as z:
             for i in j['rows']:
                 scores=reading(p['routes'][j['floor']][i],np.asarray(rec['ids']),z['clean'],z['uncertain'])
@@ -288,7 +324,7 @@ def dense(out):
             j['rows'].append(key.split(':')[1])
     n=out/'nominate'
     n.mkdir()
-    write(n/'nominations.json',dict(protocol=pin,calibration=digest(out/'calibration/manifest.json'),
+    write(n/'nominations.json',dict(protocol=pin,calibration=replay['calibration'] if replay else digest(out/'calibration/manifest.json'),
         sparse=digest(dest/'manifest.json'),choices=chosen,options=dict(options)))
     screen=out/'screen'
     screen.mkdir()
@@ -356,7 +392,7 @@ def export(out):
 
 def main():
     actions=dict(prepare=prepare,calibration=lambda d:sim(d,'calibration'),
-                 screen_sparse=lambda d:sim(d,'screen_sparse'),dense=dense,export=export)
+                 screen_sparse=lambda d:sim(d,'screen_sparse'),dense=dense,replay=replay,export=export)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action',choices=actions)
     parser.add_argument('root',type=Path)
