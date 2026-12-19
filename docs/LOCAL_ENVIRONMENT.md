@@ -2,6 +2,10 @@
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
 
+## 2026-12-19 AP 换位验收
+
+服务器 runtime/diagnostics/wifinav_swap25_20261218/ 已验收，新批次隔离在 runtime/diagnostics/wifinav_expand_20261219/。沿用 Sionna RT 2.2.0、Habitat 0.3.0 和 runtime/queue/four_gpu.lock，仅本机组装 runtime/reports/wifinav_swap25_20261219/index.html。[验收记录](experiments/wifinav_expand_2026-12-19.md)。
+
 ## 2026-12-18 验证集 AP 全层复核
 
 服务器 `runtime/diagnostics/wifinav_position_20261218/` 复用 Habitat 0.3.0 生成通行图，Sionna RT 2.2.0 环境独立读取网格做遮挡检查。原位与候选分开，HTML 仅在本机 `runtime/reports/wifinav_position_20261218/index.html`。[验收记录](experiments/wifinav_position_2026-12-18.md)。
