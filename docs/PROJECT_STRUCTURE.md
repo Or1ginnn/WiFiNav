@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-21 AP47 验证集
+
+[AP47 新场景检查与千题运行](experiments/wifinav_ap47_val1000_2026-12-21.md)。`tools/wifinav_ap47_policy.py` 固定同分、回退和放量判据，`tools/wifinav_ap47.py` 负责分批构图、计分与验收，`tools/wifinav_ap47.sh` 负责三卡调度，`tests/test_wifinav_ap47.py` 校验关键规则。
+
 ## 2026-12-19 逐任务 AP 测试集重做
 
 [100 题验收](experiments/wifinav_ap_100_2026-12-20.md)。`tools/wifinav_ap_100.py` 固定新增五层，`wifinav_ap_100_run.py` 负责评分与核验，`wifinav_ap_100_queue.py` 负责并发，`wifinav_ap_100.sh` 和 `wifinav_ap_100_handoff.py` 仅用于本次任务调度与原队列交接。单测见 `tests/test_wifinav_ap_100.py`。已验收 pilot01 临时分块归档与恢复用 `tools/wifinav_ap_pilot_archive.py`。 `wifinav_ap_100_prefill.py` 只提前补算已入围的整图，`wifinav_ap_100_check.py` 核验 22 + 78 题、分位置上限做配对对照并导出 CSV，`wifinav_ap_100_view.py` 从精算场重建逐题图。附加检查见 `tests/test_wifinav_ap_100_check.py`。 `wifinav_ap_100_ceiling.py` 在验收后仅用已入选位置的精算图估算改分配的空间。 `tools/wifinav_ap_100_ties.py` 只读回放初筛同分时的不同选择，测试见 `tests/test_wifinav_ap_100_ties.py`。

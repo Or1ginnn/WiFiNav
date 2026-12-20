@@ -1,5 +1,9 @@
 # 本机环境与服务器接入记录
 
+**2026-12-21 00:47:40 AP47 已启动。** 用户决定停止旧逐题选址对照，改由三张项目卡优先执行新方法。第 1402、1403、1404 条收据分别对应旧卡 0、1、2 的 mv2H AP 376、h1ze AP 165、Nfvx AP 199，各 1,024 点。核对旧池、PID、卡号、点数和分块哈希后停止旧进程及其派发。原 `ap100_batch` 的 `transition.exit` 为 143，属于这次主动停止，百题 `run.exit` 仍为 0。保留 `stop-old-{0,1,2}.json` 及旧结果，不重启旧对照。
+
+新会话 `ap47_val`，目录 `runtime/diagnostics/wifinav_ap47_val1000_20261221_run01`，主树 96bdaab，策略 d33e734，调度 638f6f8。GPU 0、1、2 全部实际落盘，未使用 GPU 3。00:52:25 已复读先导 49 块、44,582 点，校验通过。先导和后续各批按同一清单冻结，禁止并发重启。查看[验收条件、命令和定时安排](experiments/wifinav_ap47_val1000_2026-12-21.md)。
+
 **2026-12-21 百题已验收并恢复原任务。** [结果、限制与离线核对](experiments/wifinav_ap_100_2026-12-20.md)。百题目录的 `run.exit` 为 0。00:10:21 输出 45/100 的精算结果。00:10:22 在原独立批次的原始 pool 下接回 GPU 0 的 mv2HUxq3B53.L1、GPU 2 的 Dd4bFSTQ8gi.L1，GPU 1 开始 h1zeeAwLh9Z.L1。旧 `screen/blocks.sqlite` 的第 1100 项为 mv2H AP 335、第 1093 项为 Dd4b AP 74，均核对卡号、哈希、接收点范围与交接前无重复。00:18:21 复读时两处已分别新增 10,240、12,231 点。Dd4b 于 00:17:54 完成初筛，卡 2 已转到 Nfvxx8J5NCo.L1。原独立任务还在跑，HY1N 和 svBb 此前报错的两层仍需关注。以 `ap100_batch` 的 `transition.log`、旧批次各卡日志和新收据为准。12 月 20 日的百题启动脚本已完成交接，不要重复运行。`review/` 和 `analysis/` 为本批结果的 CPU 复核目录，不参与后续 GPU 分配。
 
 **12 月 20 日 22:25:54 百题冻结。** [协议与哈希](experiments/wifinav_ap_100_2026-12-20.md)。`ap100_batch` 的原位与沿线、侧向、整图已校验，`prefill0.exit`、`prefill2.exit` 都为 0。`post/` 是 7bf67a5 导出的提前补点和可视化程序。三卡转入 10 张 2 cm 图。查看 `run.log`、`card{0,1,2}.log`、`fine/blocks.sqlite`，全部完成后以 `transition.log` 及旧目录新分块核实队列交还。
