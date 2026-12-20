@@ -4,6 +4,8 @@
 
 ## 2026-12-19 逐任务 AP 测试集重做
 
+新增 [逐任务扩池计划](experiments/wifinav_ap_plan_2026-12-20.md)及[诊断](experiments/wifinav_ap_diagnosis_2026-12-20.md)。tools/wifinav_ap_extend.py 和 tools/wifinav_ap_extend.sh 用单独清单复核四个 5 cm 未命中点。
+
 tools/wifinav_task_ap_candidates.py 为固定任务提名可安装点与随机对照，tools/wifinav_task_ap.py 负责仿真、重算、冻结与导出；tools/wifinav_task_ap_random.py 生成全量不放回随机对照坐标。[方案和运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
 
 tools/wifinav_task_ap_candidates.py 的 local-geometry 和 nominate --local-probe 分别在 Habitat 和 Sionna 环境中生成合法局部备选和逐题 AP 提名。旧版不传该选项，保留原排名。
