@@ -32,10 +32,12 @@ def pairs(src):
         a,b=t['options']
         assert a['base']['points']==b['base']['points']
         opts=[dict(o,field=v['floors'][t['floor']]['maps'][o['map']]) for o in (a,b)]
-        yield item,opts,c['selected_5cm']
+        yield dict(item,kind=b['kind']),opts,c['selected_5cm']
 
 
-def result(m):
+def result(m,kind=None):
+    if kind=='over':
+        return '固定停点无达标解'
     if not m['confirmed']:
         return '最优路未确认'
     if m['hit'] and m['material']:
@@ -43,7 +45,9 @@ def result(m):
     return '偏离不足 20 cm' if m['gap_m']<.2 else '通信改善不足'
 
 
-def brief(m):
+def brief(m,kind=None):
+    if kind=='over':
+        return '固定停点无达标解'
     if not m['confirmed']:
         return '最优路未确认'
     return f"偏离 {100*m['gap_m']:.1f} cm，弱区减少 {m['saved_m']:.2f} m"
@@ -120,7 +124,10 @@ def panel(o,m,tag,window):
     status={'pass':'达标','fail':'超限','unknown':'待核'}
     verdict=lambda x:status.get(x['verdict'],'待核') if x else '待核'
     extra=f"通信最优路多走 {b['length']-a['length']:.2f} m。" if b else '此点保留待核或无解记录。'
-    return f"""<article><h2>{tag} AP {n}<span>{result(m)}</span></h2>
+    if o.get('kind')=='over':
+        summary='无达标解，仅显示最短路'
+        extra='当前固定停点没有满足通信约束的路线。'
+    return f"""<article><h2>{tag} AP {n}<span>{result(m,o.get('kind'))}</span></h2>
     <section class="zoom">{chart(True)}</section><section class="floor">{chart(False)}</section>
     <div class="big"><b>{summary}</b></div>
     <table><tr><th>计量项</th><th>几何最短路</th><th>通信最优路</th></tr>
@@ -215,7 +222,7 @@ def overview(folder,rows,items,names):
         return bool(m['hit'] and m.get('material'))
     def metric(m):
         return f"{m['gap_m']*100:.1f} cm / {m['saved_m']:.2f} m" if m['confirmed'] else '最优路待核'
-    outcome=load(folder/'result.json') if (folder/'result.json').exists() else None
+    outcome=load(folder/'result.json','cfb527da5f26e502b087a8499ae5f32e70119978ed1e9d61b08188034db8282b') if (folder/'result.json').exists() else None
     running=outcome is None
     if running and (folder/'wave2.json').exists():
         outcome=load(folder/'wave2.json','2d08e8a3e13a592827352347fa4d31c77bca3c619e638690dc838f96f459b6cf')
@@ -238,6 +245,9 @@ def overview(folder,rows,items,names):
             label='已选 · ' if final else ''
             ap=r['ap']
             tag='达到目标' if ok else '待核' if not r['new']['confirmed'] else '未达目标'
+            if r.get('kind')=='over':
+                links.append(f'<a class="miss" href="{file}">AP {ap}　固定停点无达标解</a>')
+                continue
             links.append(f'<a class="{"ok" if ok else "miss"}" href="{file}">{label}AP {ap}　{metric(r["new"])} · {tag}</a>')
         pick=ranking['picks'].get(str(n))
         pair=' / '.join(k.rsplit('.',1)[-1] for k in pick['hybrid']) if pick else '保留'
@@ -255,6 +265,8 @@ def overview(folder,rows,items,names):
         assert confirmed==set(outcome['strict2'])
         stage='首轮完整分配，正在补试。' if running else '本轮分配已完成。'
         note=f"{stage}匹配 {len(outcome['known2'])}/20 题，严格命中 {len(confirmed)}/20。"
+        if not running:
+            note+='扩池前逐题选址确认 7 题。'
         if not outcome['unmatched']:
             note+='<a href="assignment.csv">下载 20 题 AP 坐标和路线指标</a>'
     else:
@@ -323,8 +335,10 @@ def render(folder,cohort=False):
                     for j,(r,_,_) in enumerate(items))
         if cohort:
             nav='<a href="index.html">全部 20 题</a>'+nav
-        header=f"第 {rec['number']:02d} 题　{result(rec['new'])}"
+        header=f"第 {rec['number']:02d} 题　{result(rec['new'],rec.get('kind'))}"
         detail=f"新位置在 5 cm 初筛中{brief(coarse)}。同一位置在 2 cm 复核中{brief(rec['new'])}。"
+        if rec.get('kind')=='over':
+            detail='这个 AP 在 2 cm 完整通行图上没有到固定停车点的达标路线，保留结果用于对照。'
         content=''.join(panel(o,m,label,window) for o,m,label in zip(opts,[rec['old'],rec['new']],['原布局','新布局']))
         page=PAGE.replace('@nav',nav).replace('@id',html.escape(rec['id'])).replace('@heading',header)
         page=page.replace('@detail',detail).replace('@body',content)
