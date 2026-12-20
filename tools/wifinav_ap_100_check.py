@@ -22,6 +22,16 @@ def read(path,pin):
     return json.loads(raw)
 
 
+def second_site(row):
+    """Read back the two-site allocation only when its exact 2 cm field is available."""
+    ap = row['two_screen']['ap']
+    if ap == row['original']['ap']:
+        return row['original'], row['original']
+    if ap == row['expanded']['ap']:
+        return row['expanded'], row['safe']
+    raise ValueError('A different assignment needs its own 2 cm solve')
+
+
 def audit(folder, lock, final_sha=None):
     old = folder.parent/'wifinav_ap_floor48_20261220'
     pilot = read(old/'report.json',PILOT)
@@ -83,6 +93,14 @@ def audit(folder, lock, final_sha=None):
             n = k+':'+i
             groups[n] = dict(group='pilot',initial=table[seed][i],screen=table[s][i],original=pilot['rows'][n]['original'])
     assert len(groups)==100
+    # Replay the nested 5 cm allocations without reading any 2 cm outcome to choose a site.
+    for table in (first,score):
+        for k,choices in table['choices'].items():
+            assert len(choices)==3 and len(choices[1]['sites'])<=2
+            for i,s in choices[1]['picks'].items():
+                r = groups[k+':'+i]
+                r['two_screen'] = table['rows'][k][s][i]
+                assert str(r['two_screen']['ap'])==s
     if final_sha:
         report = read(folder/'report.json',final_sha)
         assert report['plan']==PLAN and report['fine']==lock and report['screen']==f['screen']
@@ -99,6 +117,7 @@ def audit(folder, lock, final_sha=None):
             fb = orig['known'] and not exp['known']
             assert ref['fallback']==fb and ref['safe']==(orig if fb else exp)
             row.update(ref)
+            row['two_raw'],row['two_safe'] = second_site(row)
             lengths = [row[a]['base_length'] for a in ('initial','screen','original','expanded','safe')]
             assert max(lengths)-min(lengths)<1e-7
             for t in ('initial','screen','original','expanded','safe'):
@@ -109,8 +128,8 @@ def audit(folder, lock, final_sha=None):
         assert sorted(n for n,r in groups.items() if r['fallback'])==report['fallback']
     def counts(batch):
         summaries = {}
-        for arm in ['initial','screen','original']+(['expanded','safe'] if final_sha else []):
-            ref = 'initial' if arm in ('initial','screen') else 'original'
+        for arm in ['initial','two_screen','screen','original']+(['two_raw','two_safe','expanded','safe'] if final_sha else []):
+            ref = 'initial' if arm in ('initial','two_screen','screen') else 'original'
             old_hits = {n for n,r in batch.items() if r[ref]['strict']}
             hits = {n for n,r in batch.items() if r[arm]['strict']}
             gap = [batch[n][arm]['gap'] for n in hits]
@@ -149,8 +168,14 @@ if __name__=='__main__':
     (dest/(prefix+'.json')).write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
     with (dest/(prefix+'.csv')).open('w',encoding='utf-8-sig',newline='') as fp:
         writer = csv.writer(fp)
-        writer.writerow(['组别','楼层','源行','原位AP','原位2cm命中','5cm锁定AP','5cm命中','2cm冻结命中',
-                         '回退','最终AP','2cm命中','已知达标','确认最优','最大偏离_m','弱区减少_m','绕路_m','最短路判定'])
+        columns = ['组别','楼层','源行','原位AP','原位2cm命中','5cm锁定AP','5cm命中']
+        if result['final']:
+            columns += ['2cm冻结命中','回退','最终AP','2cm命中','已知达标','确认最优',
+                        '最大偏离_m','弱区减少_m','绕路_m','最短路判定']
+        columns += ['最多两处_锁定AP','最多两处_5cm命中']
+        if result['final']:
+            columns += ['最多两处_2cm冻结命中','最多两处_最终AP','最多两处_2cm命中']
+        writer.writerow(columns)
         for n,r in sorted(result['paired'].items(),key=lambda x:(x[0].split(':')[0],int(x[0].split(':')[1]))):
             cells=['原22' if r['group']=='pilot' else '新增78',*n.split(':'),r['original']['ap'],r['original']['strict'],
                    r['screen']['ap'],r['screen']['strict']]
@@ -158,6 +183,10 @@ if __name__=='__main__':
                 s=r['safe']
                 cells += [r['expanded']['strict'],r['fallback'],s['ap'],s['strict'],s['known'],s['confirmed'],
                           s['gap'],s['saved'],s['extra_m'],s['base']]
+            cells += [r['two_screen']['ap'],r['two_screen']['strict']]
+            if result['final']:
+                cells += [r['two_raw']['strict'],r['two_safe']['ap'],r['two_safe']['strict']]
+            assert len(cells)==len(columns)
             writer.writerow(cells)
     for label,t in result['counts'].items():
         print(label,{a:(v['count'],v['n'],v['known'],v['confirmed']) for a,v in t.items() if isinstance(v,dict)})

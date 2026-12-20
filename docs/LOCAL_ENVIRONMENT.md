@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**12 月 20 日 22:25:54 百题冻结。** [协议与哈希](experiments/wifinav_ap_100_2026-12-20.md)。`ap100_batch` 的原位与沿线、侧向、整图已校验，`prefill0.exit`、`prefill2.exit` 都为 0。`post/` 是 7bf67a5 导出的提前补点和可视化程序。三卡转入 10 张 2 cm 图。查看 `run.log`、`card{0,1,2}.log`、`fine/blocks.sqlite`，全部完成后以 `transition.log` 及旧目录新分块核实队列交还。
+
 **2026-12-20 100 题验收。** [实验协议和清单](experiments/wifinav_ap_100_2026-12-20.md)。同一台服务器，主树 96bdaab，独立目录 `runtime/diagnostics/wifinav_ap_floor100_20261220_run01`。GPU 1 在旧留出组的 svBb 楼层出现 CUDA_ERROR_ILLEGAL_ADDRESS 并退出之后，经空卡检查和 CUDA 自检启动原位计算。会话 ap100_anchors、ap100_batch。原独立组卡 2、0 的收据 1071、1072 分别保存并校验后按授权交接，记录见 boundary2.json、boundary0.json。最初两个进程在读取缓存路径时报错，已修正并从 ap100_line0、ap100_line2 接入，最终阶段以 run.log、run.exit、report.json 为准。transition.log 对应原未完任务恢复。不得重复启动已有调度器。
 
 **20:25 归档与清理。** 分区可用空间仍约 3.9 TB，但可用 inode 一度只余 60。按用户要求清理本项目不用的临时文件。仅对已验收的 `runtime/diagnostics/wifinav_task_ap_20261219_pilot01` 下 screen 和 final 进行操作，保留已求解场、原始数据和记录。两个 blocks.zip 已逐文件核对，移除 2,004 个完全相同的散文件和 1,002 个对应空目录，可用 inode 回升至 3,062。screen 的 357 个块归档 SHA-256 为 `e022ac611f95e47c4c4d12fa5f071b09c475fbb6e4f25c57245ca0bd04904608`，final 的 645 个块为 `a11ca1f778453f4aa1483bfe18f8a444585e560d89e765b04c26a50593e369da`。在项目根目录用 `python3 -B runtime/diagnostics/wifinav_ap_floor100_20261220_run01/code/wifinav_ap_pilot_archive.py check` 核验，若要重读松散分块可在有足够 inode 时将 check 改成 restore。
