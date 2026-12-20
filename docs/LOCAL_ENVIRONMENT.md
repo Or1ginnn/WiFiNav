@@ -2,7 +2,7 @@
 
 **空闲卡调度。** 11:42 核实四张 RTX 4090 中 0/1/2 正在跑本批次，3 仍有其他用户计算进程。后续 `tools/wifinav_ap_flow.sh` 按实时状态和项目锁调度，只有计算进程退出并且显存低于 64 MiB 时才领取新任务。
 
-**12:37 存储预检。** 根分区空闲 inode 约 1,547。`tools/wifinav_ap_compact.py` 限于 expand02 下已生成最终收据的复核目录，把该次运行生成的 `done.json` 和 `rx.npz` 收入 `final/blocks.zip`，按已验收的求解收据及数组 SHA-256 逐项校验。`check` 复核归档，`restore` 以独占创建方式还原松散文件。运行中的任务、正式场和历史批次不参与。
+**12:37 存储预检。** 根分区空闲 inode 约 1,547。`tools/wifinav_ap_compact.py` 限于 expand02 下已生成最终收据的复核目录，把该次运行生成的 `done.json` 和 `rx.npz` 收入 `final/blocks.zip`，按已验收的求解收据及数组 SHA-256 逐项校验。`check` 复核归档，`restore` 以独占创建方式还原松散文件。运行中的任务、正式场和历史批次不参与。 12:37 起 f61fe3c 已将本轮已核准的 15 组分块归档，首组完成恢复再归档测试。归档检查结果在 `expand02/compactcode/checks.txt`，正式数组和求解结果不变。
 
 **2026-12-20 逐任务扩池续。** expand01 预检停止，实际运行目录为 `runtime/diagnostics/wifinav_task_ap_20261220_expand02`，GPU 0 和 2 会话 ap20_fine0、ap20_fine2，入口 `bash $D/code/wifinav_ap_extend.sh 0` 或 `2`。新增稀疏计算使用同一环境和 GPU 1 项目锁，信号块写入 SQLite，降低 inode 消耗。
 

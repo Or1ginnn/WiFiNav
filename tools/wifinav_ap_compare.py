@@ -172,6 +172,41 @@ def pilot(folder):
     return old['rows'],items
 
 
+def export_selection(folder,outcome,items):
+    import csv
+    used=set()
+    rows=[]
+    for n in range(1,21):
+        selected=outcome['known2'][str(n)]
+        r,options,_=next(v for v in items if v[0]['number']==n and v[0]['ap']==selected['ap'])
+        old,new=options
+        site=new['site']
+        xyz=site['xyz']
+        floor,row=r['id'].split(':')
+        key=floor,tuple(round(x*1000) for x in xyz)
+        assert key not in used and site['distance']>=1.3 and not site['failed']
+        used.add(key)
+        assert new['base']['points']==old['base']['points']
+        a,b=new['base'],new['alt']
+        assert selected['known'] and b and b['verdict']=='pass'
+        m=selected['metrics']
+        gap=new.get('max_gap',0.)
+        gain=a['exposed']-b['exposed']
+        strict=gap>=.2 and (a['verdict']=='fail' or (not a['uncertain'] and not b['uncertain'] and gain>=.5))
+        assert strict==(n in outcome['strict2']) and m==r['new'] and m['confirmed']
+        assert abs(m['gap_m']-gap)<1e-7 and abs(m['saved_m']-gain)<1e-7
+        rows.append([n,floor,row,old['site']['rank'],site['rank'],*xyz,a['verdict'],b['verdict'],
+                     round(gap*100,4),round(a['length'],5),round(b['length'],5),round(b['length']-a['length'],5),
+                     round(a['exposed'],5),round(b['exposed'],5),round(gain,5),int(strict),new['kind'],
+                     selected['receipt']])
+    with (folder/'assignment.csv').open('w',encoding='utf-8-sig',newline='') as f:
+        w=csv.writer(f)
+        w.writerow(['题号','楼层','源行','原 AP','选定 AP','X(m)','Y(m)','Z(m)','最短路通信','最优路通信',
+                    '最大偏离(cm)','最短路(m)','最优路(m)','额外路长(m)','最短路弱区(m)','最优路弱区(m)',
+                    '弱区减少(m)','严格命中','类别','复核收据 SHA256'])
+        w.writerows(rows)
+
+
 def overview(folder,rows,items,names):
     from collections import defaultdict
     ranking=load(folder/'sparse/rank2.json','f22259133a90bf8d53f1f320953dd1cd130fc52c6130c0962751ab18be93c3cc')
@@ -181,6 +216,9 @@ def overview(folder,rows,items,names):
     def metric(m):
         return f"{m['gap_m']*100:.1f} cm / {m['saved_m']:.2f} m" if m['confirmed'] else '最优路待核'
     outcome=load(folder/'result.json') if (folder/'result.json').exists() else None
+    running=outcome is None
+    if running and (folder/'wave2.json').exists():
+        outcome=load(folder/'wave2.json','2d08e8a3e13a592827352347fa4d31c77bca3c619e638690dc838f96f459b6cf')
     for i,(r,opts,coarse) in enumerate(items):
         groups[r['number']].append((r,names[i]))
     body=[]
@@ -212,8 +250,13 @@ def overview(folder,rows,items,names):
     before=sum(target(t['metrics']) for t in rows)
     assert before==3
     if outcome:
+        if not outcome['unmatched']:
+            export_selection(folder,outcome,items)
         assert confirmed==set(outcome['strict2'])
-        note=f"匹配 {len(outcome['known2'])}/20 题，严格命中 {len(confirmed)}/20。"
+        stage='首轮完整分配，正在补试。' if running else '本轮分配已完成。'
+        note=f"{stage}匹配 {len(outcome['known2'])}/20 题，严格命中 {len(confirmed)}/20。"
+        if not outcome['unmatched']:
+            note+='<a href="assignment.csv">下载 20 题 AP 坐标和路线指标</a>'
     else:
         note=f"已有 {len([v for v in groups.values() if v])}/20 题复核过至少一个候选，其中 {len(confirmed)} 题有命中记录。最终同层分配仍在核验。"
     page=PAGE.split('</style>')[0].replace('WiFiNav · 同题两处 AP 对照','WiFiNav · 20 题选址复核')
