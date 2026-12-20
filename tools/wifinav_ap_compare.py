@@ -16,20 +16,23 @@ def load(path, pin=None):
     return json.loads(raw)
 
 
-def pair(src):
+def pairs(src):
     rec=load(src/'verified.json')
     d=src/'review'
     manifest=load(d/'manifest.json',rec['review'])
     v=load(d/'view.json',manifest['view'])
     assert v['summary']==load(d/'summary.json',manifest['summary'])
-    t,=v['tasks']
-    c,=v['summary']['cases']
-    assert t['id']==rec['id']==c['id'] and c['selected_2cm']==rec['new'] and c['original_2cm']==rec['old']
-    assert v['summary']['step']==.02 and t['options'][1]['site']['rank']==rec['ap']
-    a,b=t['options']
-    assert a['base']['points']==b['base']['points']
-    opts=[dict(o,field=v['floors'][t['floor']]['maps'][o['map']]) for o in (a,b)]
-    return rec,opts,c['selected_5cm']
+    records=rec.get('items',[rec])
+    assert len(records)==len(v['tasks'])==len(v['summary']['cases'])
+    for item in records:
+        t,=(x for x in v['tasks'] if x['id']==item['id'])
+        c,=(x for x in v['summary']['cases'] if x['id']==item['id'])
+        assert t['id']==item['id']==c['id'] and c['selected_2cm']==item['new'] and c['original_2cm']==item['old']
+        assert v['summary']['step']==.02 and t['options'][1]['site']['rank']==item['ap']
+        a,b=t['options']
+        assert a['base']['points']==b['base']['points']
+        opts=[dict(o,field=v['floors'][t['floor']]['maps'][o['map']]) for o in (a,b)]
+        yield item,opts,c['selected_5cm']
 
 
 def result(m):
@@ -261,7 +264,7 @@ def previews(folder):
 
 
 def render(folder,cohort=False):
-    items=[pair(src.parent) for src in sorted(folder.glob('*/verified.json'))]
+    items=[case for src in sorted(folder.glob('*/verified.json')) for case in pairs(src.parent)]
     if cohort:
         rows,previous=pilot(folder)
         items=sorted(previous+items,key=lambda v:v[0]['number'])
