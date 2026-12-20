@@ -61,6 +61,9 @@ def previous(root,data):
         for d in root.glob(name):
             if (d/'verified.json').exists():
                 checks[d]=load(d/'verified.json')['review']
+    shared=root/'shared52'
+    if (shared/'verified.json').is_file():
+        checks[shared]=load(shared/'verified.json')['review']
     for d,pin in checks.items():
         folder=d/'review'
         m=load(checked(folder/'manifest.json',pin))
@@ -136,7 +139,10 @@ def report(root,rd):
                          for n,v in sorted(prior.items())])
         return
     assert all((root/f'recheck{n:02d}/verified.json').is_file() for n in RECHECK)
+    shared=(root/'shared52/final/plan.json').is_file()
     if rd>1:
+        if shared:
+            assert (root/'shared52/verified.json').is_file(), 'shared AP 52 still running'
         wave=load(root/f'wave{rd-1}.json')
         assert all((root/f'pick{rd-1}_{n:02d}/verified.json').is_file() for n in wave['queue'])
     opts=full5(root,data)
@@ -174,6 +180,12 @@ def report(root,rd):
     waiting=[]
     for n,options in opts.items():
         got=matched.get(n)
+        if shared and n in (4,5):
+            # 05 already used its other slot on AP 24. 04 can check AP 35 as well.
+            if n==4 and rd==1:
+                fallback,=(o for o in options if o['site']['rank']==35)
+                waiting.append((4,[fallback]))
+            continue
         if n in protected or (got and len(hits)>=10 and metrics(got)['confirmed']):
             continue
         if sum(o['folder'].startswith(('pick','recheck')) for o in prior[n])>=2:
