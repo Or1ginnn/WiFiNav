@@ -19,4 +19,30 @@
 
 ### 实施记录
 
-服务器 `runtime/diagnostics/wifinav_task_ap_20261220_holdout01`，基础版本 96bdaab。模型 revision 不适用。运行代码从独立分支提交导出并核对摘要，不覆盖服务器主工作树。入口 `bash "$D/code/wifinav_ap_holdout.sh" plan` 生成抽样及候选池，去掉 plan 运行或按相同协议续跑。结果待验收。
+服务器 `runtime/diagnostics/wifinav_task_ap_20261220_holdout01`，基础版本 96bdaab。模型 revision 不适用。运行代码从独立分支提交导出并核对摘要，不覆盖服务器主工作树。入口 `bash "$D/code/wifinav_ap_holdout.sh" plan` 生成抽样及候选池，去掉 plan 运行或按相同协议续跑。本次代码为 1ed52ee84ac3928ba6b71daaa50fb7af548597ca。
+
+- 14:00:45 启动 `tmux` 会话 `ap20_holdout`。固定输入 `screen/pool.json` 的 SHA-256 为 `a10c3cf631ee26857478856015ee5111c25a1db7d368e7c417b5fc315f780c0f`。960 个提名配对共 753 个沿线物理位置，加入每题两个随机对照后共有 782 个物理位置。7 个单元测试通过。单独执行 `tests/test_wifinav_ap_holdout_pipeline.py`，用合成批次验证初筛与最终结果相反时保留冻结位置，数据被改动时拒绝读取。合成测试不计作实验结果。
+- 使用上一批 04、05、20 的已有字段，复核 `solve_field` 对 5 cm 的 MHPLjHsuG27.L1 位置 35、52 共 4 对，以及 2 cm 的同层位置 35、52 和 y9hTuugGdiq.L3 位置 56 共 4 对。逐条对照最短路、最优路、类型与指标，完全一致。14:05:25 新批沿线 124/753 个物理位置写入 20,814 个接收点。尚无本批 5 cm 或 2 cm 命中率。
+- 运行量粗估依据为上一轮扩池 612 条整图日志中每个接收点平均约 0.026 秒。20 题单份 2 cm 网格合计 3,121,922 点，单份 5 cm 合计 508,266 点。在三卡持续空闲、沿线和侧向两组的最终 AP 全部共用或全部不同两种情况下，整图约需一天。实际取决于场景、去重、遮挡补算和队列占用，不保证具体结束时间。
+
+### 同题原 AP 对照
+
+锁定本批清单后读取 `base01` 已验收结果，并逐题和旧版 `old_groups.csv` 独立核对。9 个严格命中中有 6 个最短路原本已达标。下表中的“达标证据”包含最短路已达标但最优路仍未确认的情况。
+
+| 组别 | 题数 | 原 AP 严格命中 | 已有达标证据 | 已确认达标最优路 |
+|---|---:|---:|---:|---:|
+| 各层较短的一半 | 10 | 2 | 9 | 7 |
+| 各层较长的一半 | 10 | 7 | 9 | 9 |
+| 合计 | 20 | 9 | 18 | 16 |
+
+原布局在此批的命中率已为 45%。按抽样前固定的判据，至少 11/20 才有机会进入更大批次。不得因旧版基线较高而重抽题或忽略损失。
+
+### 核验入口
+
+本机目录 `runtime/reports/wifinav_ap_holdout_20261220` 保存 `cohort.csv`、`screen/pool.json`、`replay.json` 以及 `baseline.json`。原 AP 基线摘要 SHA-256 为 `c4c4c3523b89cc2c7d1ebffd79dffeed4912a379ef772f1685b76e7ac7ea852e`。服务器端可将只读核验脚本通过标准输入传给项目根目录下的 Python，无需把新脚本写到正在运行的批次中。
+
+```sh
+python3 -B tools/wifinav_ap_holdout_check.py runtime/reports/wifinav_ap_holdout_20261220 --export
+```
+
+服务器按 `screen/*.rank.json`、`screen/*.solved.json`、`final/pool.json` 与 `final/selection.sha256`、`final/*.solved.json`、`result.json` 的顺序留证。结束时复查 `run.exit`、结果摘要及冻结位置。拉回 `final/pool.json` 与 `result.json` 后原核验命令可生成逐题 `paired.csv`。
