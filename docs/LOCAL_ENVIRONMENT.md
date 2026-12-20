@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**空闲卡调度。** 11:42 核实四张 RTX 4090 中 0/1/2 正在跑本批次，3 仍有其他用户计算进程。后续 `tools/wifinav_ap_flow.sh` 按实时状态和项目锁调度，只有计算进程退出并且显存低于 64 MiB 时才领取新任务。
+
 **2026-12-20 逐任务扩池续。** expand01 预检停止，实际运行目录为 `runtime/diagnostics/wifinav_task_ap_20261220_expand02`，GPU 0 和 2 会话 ap20_fine0、ap20_fine2，入口 `bash $D/code/wifinav_ap_extend.sh 0` 或 `2`。新增稀疏计算使用同一环境和 GPU 1 项目锁，信号块写入 SQLite，降低 inode 消耗。
 
 **2026-12-20 逐任务扩池。** 11:25 核实服务器主仓库为干净的 96bdaab。GPU 0、1、2 空闲，GPU 3 有其他占用。根分区约剩 3,893 个 inode，按任务分开核验，部署仅放入 runtime/diagnostics/wifinav_task_ap_20261220_expand01，不改全局环境。
