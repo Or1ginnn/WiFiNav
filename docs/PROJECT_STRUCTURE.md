@@ -4,6 +4,8 @@
 
 ## 2026-12-19 逐任务 AP 测试集重做
 
+[楼层 48 备选位置试验](experiments/wifinav_ap_floor48_2026-12-20.md)。`tools/wifinav_ap_floor48.py` 固定原路、候选和缓存对照，`wifinav_ap_floor48_run.py` 补算并冻结，`wifinav_ap_floor48_score.py` 做互补提名和回退统计，`wifinav_ap_floor48_check.py` 在本机重放核对，单测见 `tests/test_wifinav_ap_floor48.py`。
+
 [同层最多三处 AP 的共享回放](experiments/wifinav_ap_shared3_2026-12-20.md)使用 `tools/wifinav_ap_shared3.py` 在 5 cm 锁定每题位置，`tools/wifinav_ap_shared3_report.py` 核对 2 cm 收据并单列事后回退，测试见 `tests/test_wifinav_ap_shared3.py`。
 
 [同卡测速和选址复核](experiments/wifinav_ap_speed_2026-12-20.md)包含单 AP 确定性候选压缩、三层分块重复计时及跨场景初筛实例。`tools/wifinav_ap_speed.py` 只在隔离进程内测速，`tools/wifinav_ap_speed_check.py` 校验已固定的输入、顺序和一致性，按总秒数计算倍率。
