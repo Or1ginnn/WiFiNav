@@ -2,7 +2,7 @@
 # Run one isolated extension worker. Release the GPU before CPU verification.
 set -euo pipefail
 cd ~/WiFiNav
-D=runtime/diagnostics/wifinav_task_ap_20261220_expand01
+D=runtime/diagnostics/wifinav_task_ap_20261220_expand02
 C=$D/code/wifinav_ap_extend.py
 H=/opt/anaconda3/envs/habitat0.3.0/bin/python
 R=runtime/envs/sionna_rt_2_2_0_py311/bin/python

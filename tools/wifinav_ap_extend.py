@@ -4,6 +4,8 @@ import argparse
 import json
 
 PILOT_VERSION = '96bdaabc616b735e20d8140484020d1796d3c559'
+OLD_DRIVER = '2b02416f962c32e066e50528d358d868a0575dcfc8e33a5a266a59550b8e22c8'
+DRIVER = 'dafe5f40d118bd861d2aeb3e27d5796bcd7aa00637d0b499be405a01f953fb32'
 PILOT_VIEW = '3465e23f5813cf5e2ec2e3c2520976b0c87a2f88e33d5765468b782f1b23daaa'
 RECHECK = {5: ('MHPLjHsuG27.L1:20', 24), 8: ('XB4GS9ShBRE.L2:23', 49),
            11: ('bCPU9suPUw9.L1:26', 29), 12: ('bCPU9suPUw9.L3:14', 35)}
@@ -43,6 +45,9 @@ def prepare(out, task, old, chosen, source, pin, reason):
     require(old['base']['points']==chosen['base']['points'], 'geometric reference changed')
     records=load(checked(PILOT/'screen/manifest.json',PILOT_SOLVED))
     template=load(checked(PILOT/'screen/plan.json',records['plan']))
+    require(commit()==PILOT_VERSION and template['driver']==OLD_DRIVER and digest(trial.CODE)==DRIVER,
+            'expected the archived screening driver and the audited current driver')
+    template.update(screen_driver=OLD_DRIVER,driver=DRIVER)
     src,=(j for j in template['jobs'] if j['floor']==k and j['prior']['rank']==j['site']['rank'])
     require(src['prior']['xyz']==old['site']['xyz'] and i in src['rows'],'unexpected reference')
     info=sources()[0][k]
