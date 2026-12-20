@@ -4,6 +4,8 @@
 
 ## 2026-12-19 逐任务 AP 测试集重做
 
+[同卡测速和选址复核](experiments/wifinav_ap_speed_2026-12-20.md)包含单 AP 确定性候选压缩、三层分块重复计时及跨场景初筛实例。`tools/wifinav_ap_speed.py` 只在隔离进程内测速，`tools/wifinav_ap_speed_check.py` 校验已固定的输入、顺序和一致性，按总秒数计算倍率。
+
 [NVIDIA RadioMapSolver 两层试算](experiments/wifinav_ap_radiomap_2026-12-20.md)记录整图有效覆盖、与当前多径合成的 −75 dBm 判定差异及后续提速验证条件。
 
 [跨场景 20 题批量对照](experiments/wifinav_ap_holdout_2026-12-20.md)使用 `tools/wifinav_ap_holdout_replay.py` 核查旧结果与场景排除表，`tools/wifinav_ap_holdout.py` 抽样、排序、匹配和复核，`tools/wifinav_ap_holdout.sh` 调度 GPU。
