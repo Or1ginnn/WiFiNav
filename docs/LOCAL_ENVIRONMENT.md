@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-20 整层覆盖图诊断。** 14:26 查看三个本项目仿真进程，均加载 libcuda、libnvoptix、libnvidia-rtcore 和 libdrjit-core，驱动 595.112.07。当前 Sionna RT 2.2.0、Mitsuba 3.9.1、Dr.Jit 1.5.0。对照脚本仅使用 `llvm_ad_mono_polarized` 和 8 个 CPU 线程，记录见[两层回放](experiments/wifinav_ap_radiomap_2026-12-20.md)。未改共享软件和 GPU 队列。
+
 **2026-12-20 跨场景复核。** 13:53 服务器主工作树为干净的 96bdaab，GPU 0/1/2 空闲，3 有占用。根分区约 3.9 T 可用但仅余约 3,300 个 inode。新批次使用 `runtime/diagnostics/wifinav_task_ap_20261220_holdout01`，沿用 expand02 的环境及项目卡锁，两个阶段各用一个 SQLite 保存仿真分块。每次领取任务前检查 GPU 计算进程、显存和分区 inode。 14:00:45 会话 `ap20_holdout` 以 1ed52ee 代码启动，首批使用 GPU 0、1、2。运行记录在 `run.log`、`screen/gpu*.log` 与后续 `final/gpu*.log`。14:05:42 仓库仍干净，根分区可用 inode 约 4,089，首批 3 张卡持续计算。
 
 **空闲卡调度。** 11:42 核实四张 RTX 4090 中 0/1/2 正在跑本批次，3 仍有其他用户计算进程。本轮 `tools/wifinav_ap_flow.sh` 按实时状态和项目锁调度，只有计算进程退出并且显存低于 64 MiB 时才领取新任务。 13:43 由空出的 GPU 0 和 2 协助 GPU 1 分块计算最后一场，使用原 render 的目录互斥并保留最后五块给主进程。本机 `runtime/reports/wifinav_ap_expand_20261220/tailassist.py` 记录分块方式。13:45:36 所有队列退出，GPU 0/1/2 已释放，服务器主工作区仍为干净的 96bdaab，785 块已核实。
