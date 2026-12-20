@@ -100,7 +100,7 @@ def process(root,stage,verify):
     if verify or not queue:
         return execute(root,stage,pin,list(queue),None,verify=True)
     start()
-    cache = signals(root,plan,stage)
+    cache = signals(root,plan,'fine' if stage=='fine' else 'screen')
     def run(unit):
         if stage=='side':
             c = anchors(root)
