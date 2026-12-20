@@ -1,5 +1,9 @@
 # 本机环境与服务器接入记录
 
+**19:42 楼层试验完成。** [两层复核记录](experiments/wifinav_ap_floor48_2026-12-20.md)。服务器 `runtime/diagnostics/wifinav_ap_floor48_20261220_run01` 内 `run02.exit` 与 `assist.exit` 均为 0。卡 0 在 19:30:48 以 5027dc6 接入，临时 SQLite 写入保护在卡 1 完成 AP 14 后交回 AP 44。两次移交收据和 `freeze.sha256` 保留。19:42:27 起 `ap48_fine` 已按原清单续算跨场景验证，卡 0 接回 mv2H 并在原第 913 项后从第 928 项继续，AP 279 已核实 31,012 个唯一接收点。卡 1 在第 926 项起开始 svBb。卡 2 继续 Dd4b。服务器 Git 树仍干净。此会话后续退出状态对应独立验证收尾。
+
+**独立组待处理。** 19:29 检查时，原会话卡 0 在 HY1NcmCgn3n.L1 的 AP 433 保存 28,624 个点后退出，`holdout01/screen/gpu0.log` 中为 `ValueError: unresolved direct path`。同一时段卡 1 正在执行独立目录的两层 48 候选精算。原调度会在其余楼层处理并取得协调锁后复查遗漏项。后续须跟踪此任务是否仍报错，不能据 48 候选结束认定独立验证已完成。
+
 **19:19 楼层 2 cm 接续。** 旧 `run.exit` 为 1，原因是跨 NumPy 环境的两项浮点末位差异，详见[双环境重放](experiments/wifinav_ap_floor48_2026-12-20.md)。19:17:09 原队列在 1 号卡恢复，从第 867 项的 14,628 点增至第 913 项的 22,820 点。ca0a605 导出在 run02，5 cm 锁定摘要存于 freeze.sha256。19:19:24 由 fine-handoff.sh 在第 913 个收据保存后切换，19:19:27 起实际负责精算和原队列续算的会话为 `ap48_fine`。看 `fine-boundary.json`、`fine-transition.log`、`run02.log`、`run02.exit`、`report.json`，此前 `ap48_floor` 已交接。
 
 **2026-12-20 48 处搜索。** 服务器主工作树 96bdaab，`runtime/diagnostics/wifinav_ap_floor48_20261220_run01` 下 code 为 3f4bb17、run 为 cf38254。输入通过两套 Python 环境校验。18:26:50 会话 `ap48_floor` 启动。`handoff.sh` 预检因参数解包失败，未切换，实际使用 `handoff02.sh`。18:27:07 GPU 1 在原跨场景批次第 867 个收据保存后切换，mv2H 的 AP 279 已累计保存 14,628 点。18:27:12 开始本批，原 0、2 号卡继续运行，3 号卡未使用。`boundary.json` 和 `transition.log` 保存交接记录，`run.log`、`run.exit`、`report.json` 对应本次 48 处，`transition.exit` 对应原独立批次收尾。`ap20_speed_resume` 的非零退出属于此次获准的保存点切换。新会话负责在 48 处退出后按原清单续算，检查收据后确认实际恢复，勿重复启动调度器。分块存入 SQLite，分区剩余 inode 不足 600 时暂停新位置。[协议与核对](experiments/wifinav_ap_floor48_2026-12-20.md)。
