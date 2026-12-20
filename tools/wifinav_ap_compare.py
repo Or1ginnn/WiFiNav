@@ -1,14 +1,12 @@
 """Render true archived grid cells and polylines, using only Python's standard library."""
+import argparse
+import html
 import base64
 import json
 import hashlib
 import itertools
-import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
-
-import argparse
-import html
 
 
 def load(path, pin=None):
@@ -57,7 +55,8 @@ def panel(o,m,tag,window):
     n=o['site']['rank']
     a,b=o['base'],o['alt']
     g=o['field']
-    assert g['step']==.02
+    step=g['step']
+    assert step in (.02,.05)
     h,w=g['shape']
     mask=bits(g['mask'],h*w)
     assert sum(mask)==g['n']
@@ -68,7 +67,7 @@ def panel(o,m,tag,window):
     cells=[next(values) if m else 0 for m in mask]
     left,top=g['origin']
     def point(x,y):
-        return ((x-left)/.02+.5,(y-top)/.02+.5)
+        return ((x-left)/step+.5,(y-top)/step+.5)
     def xy(p):
         x,y=point(*p)
         return f'{x:.3f},{y:.3f}'
@@ -84,7 +83,7 @@ def panel(o,m,tag,window):
         assert i==w
     def chart(zoom):
         x0,y0=point(*window[:2])
-        size=window[2]/.02
+        size=window[2]/step
         box=f'{x0} {y0} {size} {size}' if zoom else f'-16 -16 {w+32} {h+32}'
         s=(size if zoom else max(w,h))*.007
         text=s*4.2
@@ -104,7 +103,7 @@ def panel(o,m,tag,window):
             x,y=point(*p)
             layer.append(f'<circle cx="{x}" cy="{y}" r="{text*.92}" fill="{c}" stroke="white" stroke-width="{s*.7}"/><text x="{x}" y="{y+text*.34}" fill="white" font-weight="700" text-anchor="middle" font-size="{text}">{name}</text>')
         if zoom:
-            layer.append(f'<g transform="translate({x0+size*.05} {y0+size*.92})"><rect width="62" height="{text*1.75}" x="-6" y="{-text*1.1}" fill="white"/><path d="M0 0v3h50v-3" fill="none" stroke="#122234" stroke-width="1.3"/><text x="25" y="-1" text-anchor="middle" font-size="{text}" fill="#122234">1 m</text></g>')
+            layer.append(f'<g transform="translate({x0+size*.05} {y0+size*.92})"><rect width="{1/step+12}" height="{text*1.75}" x="-6" y="{-text*1.1}" fill="white"/><path d="M0 0v3h{1/step}v-3" fill="none" stroke="#122234" stroke-width="1.3"/><text x="{.5/step}" y="-1" text-anchor="middle" font-size="{text}" fill="#122234">1 m</text></g>')
         layer.append('</svg>')
         svg=''.join(layer)
         ET.fromstring(svg)
@@ -152,8 +151,120 @@ nav a.active{background:#095ead;color:white}svg{background:#26384a;aspect-ratio:
 <footer>@id　·　同一 2 cm 通行图、起点和停车点。切换整层可查看 AP。深色区域没有接收格，灰紫色表示信号不稳定。最大偏离为通信最优路到几何最短路的单向最大水平距离。选址目标要求偏离至少 20 cm，且累计严重弱区减少至少 0.50 m 或从超限变为达标。仅使用离线仿真和路线求解。</footer></main></html>"""
 
 
-def render(folder):
+def pilot(folder):
+    base=folder.parent/'wifinav_task_ap_20261219_fine_final01'
+    manifest=load(base/'manifest.json','238b320b5a5c75cc561ab94598009ab10f68d03d26ff2f0db7da02312f42044f')
+    view=load(base/'view.json',manifest['view'])
+    assert view['summary']==load(base/'summary.json',manifest['summary'])
+    old=load(base/'sources/old_2cm_cohort.json',view['summary']['old_pin'])
+    assert len(old['rows'])==20
+    items=[]
+    for t in view['tasks']:
+        x=t['transfer']
+        a,b=t['options']
+        layers=view['floors'][t['floor']]['maps']
+        items.append((dict(number=t['number'],ap=b['site']['rank'],id=t['id'],
+                           old=x['old']['metrics'],new=x['new']['metrics']),
+                      [dict(o,field=layers[o['map']]) for o in (a,b)],x['screen']))
+    return old['rows'],items
+
+
+def overview(folder,rows,items,names):
+    from collections import defaultdict
+    ranking=load(folder/'sparse/rank2.json','f22259133a90bf8d53f1f320953dd1cd130fc52c6130c0962751ab18be93c3cc')
+    groups=defaultdict(list)
+    def target(m):
+        return bool(m['hit'] and m.get('material'))
+    def metric(m):
+        return f"{m['gap_m']*100:.1f} cm / {m['saved_m']:.2f} m" if m['confirmed'] else '最优路待核'
+    outcome=load(folder/'result.json') if (folder/'result.json').exists() else None
+    for i,(r,opts,coarse) in enumerate(items):
+        groups[r['number']].append((r,names[i]))
+    body=[]
+    confirmed=set()
+    for row in rows:
+        n=row['number']
+        links=[]
+        picked=outcome['known2'].get(str(n)) if outcome else None
+        for r,file in groups[n]:
+            assert r['old']==row['metrics'] and r['id']==row['id']
+            ok=target(r['new'])
+            final=bool(picked and picked['ap']==r['ap'])
+            if final:
+                assert r['new']==picked['metrics']
+            if ok and (not outcome or final):
+                confirmed.add(n)
+            label='已选 · ' if final else ''
+            ap=r['ap']
+            tag='达到目标' if ok else '待核' if not r['new']['confirmed'] else '未达目标'
+            links.append(f'<a class="{"ok" if ok else "miss"}" href="{file}">{label}AP {ap}　{metric(r["new"])} · {tag}</a>')
+        pick=ranking['picks'].get(str(n))
+        pair=' / '.join(k.rsplit('.',1)[-1] for k in pick['hybrid']) if pick else '保留'
+        for link in sorted(folder.glob(f'screen{n:02d}-ap*.html')):
+            rank=link.stem.split('-ap')[-1]
+            pair+=f'<a href="{link.name}">查看 AP {rank} 初筛图</a>'
+        if not links:
+            links=['尚无 2 cm 新布局结果']
+        body.append(f'<tr><td>{n:02d}</td><td>{metric(row["metrics"])}</td><td>{pair}</td><td>{"".join(links)}</td></tr>')
+    before=sum(target(t['metrics']) for t in rows)
+    assert before==3
+    if outcome:
+        assert confirmed==set(outcome['strict2'])
+        note=f"匹配 {len(outcome['known2'])}/20 题，严格命中 {len(confirmed)}/20。"
+    else:
+        note=f"已有 {len([v for v in groups.values() if v])}/20 题复核过至少一个候选，其中 {len(confirmed)} 题有命中记录。最终同层分配仍在核验。"
+    page=PAGE.split('</style>')[0].replace('WiFiNav · 同题两处 AP 对照','WiFiNav · 20 题选址复核')
+    page+='''a{display:block;text-decoration:underline;text-underline-offset:3px;padding:3px 0}
+    a.ok{color:#006441;font-weight:650}a.miss{color:#175c98}
+    th,td{padding:9px 12px;white-space:nowrap}td:last-child,th:last-child{text-align:left}
+    .sheet{overflow:auto;background:white;padding:4px 8px;border-radius:12px;margin:18px 0}
+    </style><main><small>WiFiNav　/　固定开发小批　/　2 cm 整图复核</small>
+    <h1>换 AP 后，路线分开了多少？</h1>'''
+    page+=f'<p>原布局有 {before}/20 题达到目标。{note}</p>'
+    page+='''<p>每个结果显示最大偏离和累计少走的严重弱区。点击 AP 查看同一道题在原布局与新布局下的两条路线。绿色链接表示该候选通过严格目标。</p>
+    <div class="sheet"><table><tr><th>题号</th><th>2 cm 原布局</th><th>本轮 5 cm 送审 AP</th><th>2 cm 已复核 AP · 偏离 / 弱区减少</th></tr>'''
+    page+=''.join(body)+'''</table></div><footer>同一题只计一次。最优路已确认达标、偏离至少 20 cm，且严重弱区累计减少至少 0.50 m 或由超限转为达标。最短路本身达标不扣分。保留上次送审位置和未决结果。候选命中不能直接外推到 1,000 题。</footer></main></html>'''
+    (folder/'index.html').write_text(page,encoding='utf-8')
+
+
+def previews(folder):
+    source=folder.parent/'wifinav_task_ap_20261219_last01'
+    for path in sorted(folder.glob('preview*_*.json')):
+        record=load(path)
+        assert record['pool']=='b17e3c062a7c59dd331e308c5703e07bc43454def1c88093bf3ff1f991de9bd3'
+        assert record['pilot']=='3465e23f5813cf5e2ec2e3c2520976b0c87a2f88e33d5765468b782f1b23daaa'
+        m=load(source/'manifest.json',record['pilot'])
+        view=load(source/'view.json',m['view'])
+        n=record['number']
+        t,=(v for v in view['tasks'] if v['number']==n)
+        data=load(folder/'dense'/(record['key']+'.json'),record['record'])
+        assert data['options'][str(n)]==record['option'] and data['field']==record['field']
+        assert data['plan']==record['plan']
+        load(folder/'dense/plan.json',record['plan'])
+        old=t['options'][0]
+        a=dict(old,field=view['floors'][t['floor']]['maps'][old['map']])
+        b=dict(record['option'],field=record['layer'])
+        assert a['base']['points']==b['base']['points'] and a['field']['step']==b['field']['step']==.05
+        assert all(a['field'][k]==b['field'][k] for k in ('origin','shape','mask','n'))
+        pts=[pt for o in (a,b) for line in (o['base'],o['alt']) if line for pt in line['points']]
+        x,y=zip(*pts)
+        size=max(max(x)-min(x),max(y)-min(y),1.)*1.32
+        window=((min(x)+max(x)-size)/2,(min(y)+max(y)-size)/2,size)
+        prior=t['options'][t['selected']]
+        content=panel(a,a['metrics'],'原布局',window)+panel(b,b['metrics'],'新布局',window)
+        detail=(f"上轮 AP {prior['site']['rank']} 的结果为{brief(prior['metrics'])}。"
+                f"扩池后 AP {b['site']['rank']} 的结果为{brief(b['metrics'])}。本页只展示 5 cm 初筛，最终命中以 2 cm 复核为准。")
+        page=PAGE.replace('2 cm 信号场','5 cm 初筛信号场').replace('@heading',f'第 {n:02d} 题　5 cm 初筛对照')
+        page=page.replace('@id',html.escape(t['id'])).replace('@nav','<a href="index.html">全部 20 题</a>')
+        name=f"screen{n:02d}-ap{b['site']['rank']}.html"
+        (folder/name).write_text(page.replace('@body',content).replace('@detail',detail),encoding='utf-8')
+
+
+def render(folder,cohort=False):
     items=[pair(src.parent) for src in sorted(folder.glob('*/verified.json'))]
+    if cohort:
+        rows,previous=pilot(folder)
+        items=sorted(previous+items,key=lambda v:v[0]['number'])
     assert items
     names=[f"q{r['number']:02d}-ap{r['ap']}.html" for r,_,_ in items]
     assert len(set(names))==len(names)
@@ -164,18 +275,25 @@ def render(folder):
         window=((min(x)+max(x)-size)/2,(min(y)+max(y)-size)/2,size)
         nav=''.join(f'<a class="{"active" if j==idx else ""}" href="{names[j]}">{r["number"]:02d} · AP {r["ap"]}</a>'
                     for j,(r,_,_) in enumerate(items))
+        if cohort:
+            nav='<a href="index.html">全部 20 题</a>'+nav
         header=f"第 {rec['number']:02d} 题　{result(rec['new'])}"
         detail=f"新位置在 5 cm 初筛中{brief(coarse)}。同一位置在 2 cm 复核中{brief(rec['new'])}。"
         content=''.join(panel(o,m,label,window) for o,m,label in zip(opts,[rec['old'],rec['new']],['原布局','新布局']))
         page=PAGE.replace('@nav',nav).replace('@id',html.escape(rec['id'])).replace('@heading',header)
         page=page.replace('@detail',detail).replace('@body',content)
         (folder/names[idx]).write_text(page,encoding='utf-8')
-        if not idx:
+        if not idx and not cohort:
             (folder/'index.html').write_text(page,encoding='utf-8')
         print(names[idx],header,detail)
+    if cohort:
+        previews(folder)
+        overview(folder,rows,items,names)
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('folder',type=Path)
-    render(parser.parse_args().folder)
+    parser.add_argument('--cohort',action='store_true')
+    args=parser.parse_args()
+    render(args.folder,args.cohort)
