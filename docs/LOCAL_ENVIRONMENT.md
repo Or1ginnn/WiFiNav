@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-20 楼层共享回放。** 服务器主工作树 96bdaab，`runtime/diagnostics/wifinav_ap_shared3_20261220_run01` 的 code/ 由 b422735 导出。复用 expand02 的环境、holdout01 的 Python 模块、既有 5 cm 和 2 cm 信号图。会话 ap3_floor，12 个 CPU 进程，执行 `cpu "$S/code/wifinav_ap_shared3.py" "$S" --workers 12`，S 指上述目录。run-code.exit 为 0，fine.json 摘要 `3404bb2998aef166e0738210fc0664b4a4e22d8a3f0308be44455d84a138dcfc`。[结果与本机复核](experiments/wifinav_ap_shared3_2026-12-20.md)。没有修改原归档、GPU 任务或依赖。
+
 **2026-12-20 保存点切换与恢复。** [三块同卡复测](experiments/wifinav_ap_speed_2026-12-20.md)使用原环境，基础版本 96bdaab，测速覆盖代码 5d534ea，服务器 `runtime/diagnostics/wifinav_ap_20261220_speed01` 内有 `code/`、`execute.sh`、`boundary.json`、`transition.log`、`ab.log`，`ab.exit` 为 0。16:15:06 前后在 `holdout01/screen/blocks.sqlite` 第 581 行提交并校验后，仅向项目 GPU 1 的 mv2HUxq3B53.L1 渲染进程发出 SIGINT。gpu1.log 中该次 KeyboardInterrupt 对应获准的切换。16:15:24–16:19:46 测速，之后仍用 1ed52ee 的原渲染程序和冻结池。第 585 行在同一物理卡上写入 AP 156 接下来的 1,024 个待算点，原始摘要和索引复核通过，累计 18,803 / 44,782。显卡 0、2 未中断，3 未使用。
 
 **会话交接。** `ap20_holdout` 收尾 HY1NcmCgn3n.L1 和 Dd4bFSTQ8gi.L1 两个既有任务。新会话 `ap20_speed_resume` 沿用原分发函数，在旧会话收尾时跳过这两层，负责恢复 mv2H 及其余楼层。待分发完成并取得原协调锁后核对未完成项，再由原冻结、精算、报表逻辑收尾。观察新目录 transition.log、transition.exit 和原目录 screen、final、报告文件。旧会话退出或其 run.exit 均不足以判断整批结束。运行中不要重复启动协调器。服务器 Git 主工作树保持干净。
