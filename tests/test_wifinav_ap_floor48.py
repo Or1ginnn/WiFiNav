@@ -29,5 +29,36 @@ class FloorSearch(unittest.TestCase):
         self.assertEqual(result['summary']['safe']['known'],3)
 
 
+    def test_late_parallel_commit(self):
+        import sqlite3
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from wifinav_ap_floor48_assist import guard
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/'blocks.sqlite'
+            a,b = sqlite3.connect(path),sqlite3.connect(path)
+            try:
+                a.execute('CREATE TABLE blocks (name, pool, receipt, sha, data BLOB)')
+                guard(b,'prev',2,'last','p')
+                def write(c,name):
+                    with c:
+                        c.execute('INSERT INTO blocks VALUES (?, ?, ?, ?, ?)',(name,'p','{"points":1}',None,None))
+                write(a,'prev')
+                write(b,'last')
+                write(a,'prev')
+                try:
+                    write(b,'last')
+                except sqlite3.IntegrityError as e:
+                    assert str(e)=='primary caught up'
+                else:
+                    raise AssertionError('late commit accepted')
+                write(a,'last')
+                assert a.execute('SELECT count(*) FROM blocks').fetchone()[0]==4
+                assert not a.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall()
+            finally:
+                a.close()
+                b.close()
+
+
 if __name__ == '__main__':
     unittest.main()
