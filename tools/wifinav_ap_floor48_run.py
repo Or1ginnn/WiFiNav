@@ -71,12 +71,28 @@ def rank(cache, c, k, floor):
     return dict(pool=PLAN,cache=CACHE,floor=k,uncovered=sorted(strips),scores=scores,new=new)
 
 
+def verify_rank(root, p, c):
+    # Use the writer's NumPy build for bit-exact DP replay, independently of Habitat.
+    cache = Overlay(root,p)
+    try:
+        for k,b in p['floors'].items():
+            assert load(root/'screen'/(k+'.rank.json')) == rank(cache,c,k,b)
+    finally:
+        cache.close()
+    print('rank replay exact',np.__version__,flush=True)
+
+
 def collect(root, p, c):
+    radio = 'runtime/envs/sionna_rt_2_2_0_py311/bin/python'
+    subprocess.run([radio,'-P','-B','-u',__file__,str(root),'verify-rank'],check=True,
+                   env=dict(os.environ,CUDA_VISIBLE_DEVICES=''))
     rows, choices, pins = {}, {}, {}
     cache = Overlay(root,p)
     for k,b in p['floors'].items():
         proof = load(root/'screen'/(k+'.rank.json'))
-        assert proof == rank(cache,c,k,b)
+        # Require identical candidate decisions under the Habitat build as well.
+        replay = rank(cache,c,k,b)
+        assert all(proof[a]==replay[a] for a in ('pool','cache','floor','uncovered','new'))
         rows[k] = dict(c['rows'][k])
         for key in proof['new']:
             s = key.rsplit('.',1)[1]
@@ -181,6 +197,8 @@ if __name__ == '__main__':
     cmd = sys.argv[2]
     if cmd=='run':
         run(root,p,c)
+    elif cmd=='verify-rank':
+        verify_rank(root,p,c)
     elif cmd=='freeze':
         collect(root,p,c)
     elif cmd=='report':
