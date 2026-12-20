@@ -7,6 +7,8 @@ from wifinav_ap_100 import check_root, ORIG, prior22
 from wifinav_ap_100_run import protocol, locked, digest, load, checked, PLAN, REPORT, shared
 from wifinav_ap_floor48_run import inputs as old_inputs, locked as old_locked
 from wifinav_ap_floor48_view import materialize, diagram
+from wifinav_ap_100_check import second_site
+from wifinav_task_ap_retry import metrics
 
 HEAD = """<!doctype html><html lang="zh"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -44,6 +46,19 @@ box.onchange=mode.onchange=filter;filter();
 </script></main></html>"""
 
 
+def outcome(raw):
+    m = metrics(raw)
+    if not m['confirmed']:
+        return {'radio':'信号不确定，最优路待核','budget':'求解预算耗尽','loop':'路线含环'}.get(
+            raw['reason'], '固定停点超限' if raw['kind']=='over' else '最优路未确认')
+    reasons = []
+    if not m['hit'] and m['gap_m']<.2:
+        reasons.append('偏离不足 20 cm')
+    if not m['material']:
+        reasons.append('通信改善未达到判据')
+    return '，'.join(reasons) or '有效'
+
+
 def build(root):
     p = protocol(root)
     f = locked(root,p)
@@ -65,8 +80,11 @@ def build(root):
                 a = screen['rows'][k][s][i]
                 assert r['expanded']['ap']==a['ap'] and r['safe']==(r['original'] if r['fallback'] else r['expanded'])
                 batches[n] = kind
-                paired[n] = dict(original=r['original'],screen=a,safe=r['safe'],raw=r['expanded'],fallback=r['fallback'])
-                rows[n] = dict(small=r['original'],expanded=r['safe'])
+                earlier = freeze['choices'][k][1]['picks'][i]
+                two = second_site(dict(r,two_screen=screen['rows'][k][earlier][i]))[1]
+                paired[n] = dict(original=r['original'],screen=a,safe=r['safe'],raw=r['expanded'],
+                                 fallback=r['fallback'],two=two)
+                rows[n] = dict(small=r['original'],expanded=r['expanded'])
         refs.update(materialize(path,plan,freeze,dict(pool=digest(path/'fine/pool.json'),fields=src['fields'],rows=rows)))
     assert len(paired)==100
     t = data['summary']['safe']
@@ -80,16 +98,16 @@ def build(root):
              ('新增与损失',f'+{len(t["gain"])} / −{len(t["loss"])}','相对原位逐题核对'),
              ('已有达标路线',str(t['known'])+' / 100',f'按预定规则回退 {len(data["fallback"])} 题')]
     html += '<article>'+''.join(f'<div>{a}<b>{b}</b><small>{c}</small></div>' for a,b,c in cards)+'</article>'
-    html += '<aside><table><thead><tr><th>范围</th><th>题数</th><th>原位 2 cm</th><th>初筛 5 cm</th><th>冻结 2 cm</th><th>回退后有效</th><th>有达标路线</th><th>锁定 AP</th></tr></thead><tbody>'
+    html += '<aside><table><thead><tr><th>范围</th><th>题数</th><th>原位</th><th>最多两处</th><th>初筛 5 cm</th><th>冻结 2 cm</th><th>回退后有效</th><th>有达标路线</th><th>锁定 AP</th></tr></thead><tbody>'
     for k in ['total','new','pilot',*sorted(sites)]:
         group = [r for n,r in paired.items() if k in ('total',batches[n],n.split(':')[0])]
         label = {'total':'全 100 题','new':'新增 78 题','pilot':'原 22 题'}.get(k,k)
         css = 'pooled' if k not in sites else ''
-        counts = [sum(r[j]['strict'] for r in group) for j in ['original','screen','raw','safe']]
+        counts = [sum(r[j]['strict'] for r in group) for j in ['original','two','screen','raw','safe']]
         known = sum(r['safe']['known'] for r in group)
         html += f'<tr class="{css}"><td>{escape(label)}</td><td>{len(group)}</td>'
         html += ''.join(f'<td>{v}</td>' for v in counts+[known])+f'<td>{" · ".join(sites.get(k,["—"]))}</td></tr>'
-    html += '</tbody></table><small>5 cm 决定分配。2 cm 复核若失去原有达标证据，才退回原位。表中各列均为题数。</small></aside>'
+    html += '</tbody></table><small>原位与最多两处均为 2 cm 结果。后四列题数采用最多三处的方案。5 cm 锁定每题分配，2 cm 复核若失去原有达标证据，才退回原位。两处对照采用同一回退规则。</small></aside>'
     html += """<h2>逐题对照</h2><p><b style="color:#22385f">┄ 几何最短路</b>　<b class="g">━ 通信最优路</b>　● 起点　<span class="l">■ 终点</span></p>
 <small>橙色低于 −75 dBm，紫色为不确定，白色是其他可通行点，灰底无采样。两图同尺度，按路线裁切，右侧显示回退后的最终布局。</small>
 <nav><select id="scope" aria-label="范围"><option value="">全部楼层</option><option value="new">新增 78 题</option><option value="pilot">原 22 题</option>"""
@@ -103,6 +121,7 @@ def build(root):
         k,i = n.split(':')
         return (0 if n in t['gain'] else 1 if n in t['loss'] else 2 if r['safe']['strict'] else 3,
                 batches[n],-(r['safe']['gap'] or 0.),k,int(i))
+    audit = {}
     for j,n in enumerate(sorted(paired,key=order)):
         state,kind,_,k,i = order(n)
         r = paired[n]
@@ -122,8 +141,22 @@ def build(root):
         html += f'<details data-group="{kind}" data-floor="{k}" data-tags="{" ".join(flags)}"'
         html += (' open' if j==0 else '')+f'><summary><b class="{cls}">{tag}</b>{k} · 源行 {i}'
         html += f'<small>原位 {r["original"]["ap"]}　锁定 {r["raw"]["ap"]}　最短路 {r["original"]["base_length"]:.2f} m{notes}</small></summary>'
-        panel = diagram(n,dict(small=r['original'],expanded=r['safe']),refs)
+        key = k+'.'+str(r['raw']['ap'])
+        row = refs[key,'expanded'][0][n]
+        label = outcome(row)
+        assert (label=='有效')==r['raw']['strict']
+        audit[n] = dict(locked_ap=r['raw']['ap'],kind=row['kind'],reason=row['reason'],
+                        label=label,screen_hit=r['screen']['strict'],fallback=r['fallback'])
+        initial = '有效' if r['screen']['strict'] else '未命中'
+        html += f'<p><small>锁定位置的 5 cm 初筛{initial}，2 cm 复核{escape(label)}。</small></p>'
+        display = refs
+        if r['fallback']:
+            a = k+'.'+str(r['original']['ap'])
+            assert r['safe']==r['original']
+            display = {(a,arm):refs[a,'small'] for arm in ['small','expanded']}
+        panel = diagram(n,dict(small=r['original'],expanded=r['safe']),display)
         html += panel.replace('上一版','原位').replace('48 候选','最终布局')+'</details>'
+    print('diagnosis',shared.save(root/'diagnosis.json',dict(report=digest(root/'report.json'),rows=audit)))
     with (root/'index.html').open('xb') as fp:
         fp.write((html+TAIL).encode())
     print('view',digest(root/'index.html'))
