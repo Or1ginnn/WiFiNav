@@ -1,5 +1,9 @@
 # 本机环境与服务器接入记录
 
+**2026-12-20 100 题验收。** [实验协议和清单](experiments/wifinav_ap_100_2026-12-20.md)。同一台服务器，主树 96bdaab，独立目录 `runtime/diagnostics/wifinav_ap_floor100_20261220_run01`。GPU 1 在旧留出组的 svBb 楼层出现 CUDA_ERROR_ILLEGAL_ADDRESS 并退出之后，经空卡检查和 CUDA 自检启动原位计算。会话 ap100_anchors、ap100_batch。原独立组卡 2、0 的收据 1071、1072 分别保存并校验后按授权交接，记录见 boundary2.json、boundary0.json。最初两个进程在读取缓存路径时报错，已修正并从 ap100_line0、ap100_line2 接入，最终阶段以 run.log、run.exit、report.json 为准。transition.log 对应原未完任务恢复。不得重复启动已有调度器。
+
+**20:25 归档与清理。** 分区可用空间仍约 3.9 TB，但可用 inode 一度只余 60。按用户要求清理本项目不用的临时文件。仅对已验收的 `runtime/diagnostics/wifinav_task_ap_20261219_pilot01` 下 screen 和 final 进行操作，保留已求解场、原始数据和记录。两个 blocks.zip 已逐文件核对，移除 2,004 个完全相同的散文件和 1,002 个对应空目录，可用 inode 回升至 3,062。screen 的 357 个块归档 SHA-256 为 `e022ac611f95e47c4c4d12fa5f071b09c475fbb6e4f25c57245ca0bd04904608`，final 的 645 个块为 `a11ca1f778453f4aa1483bfe18f8a444585e560d89e765b04c26a50593e369da`。在项目根目录用 `python3 -B runtime/diagnostics/wifinav_ap_floor100_20261220_run01/code/wifinav_ap_pilot_archive.py check` 核验，若要重读松散分块可在有足够 inode 时将 check 改成 restore。
+
 **19:42 楼层试验完成。** [两层复核记录](experiments/wifinav_ap_floor48_2026-12-20.md)。服务器 `runtime/diagnostics/wifinav_ap_floor48_20261220_run01` 内 `run02.exit` 与 `assist.exit` 均为 0。卡 0 在 19:30:48 以 5027dc6 接入，临时 SQLite 写入保护在卡 1 完成 AP 14 后交回 AP 44。两次移交收据和 `freeze.sha256` 保留。19:42:27 起 `ap48_fine` 已按原清单续算跨场景验证，卡 0 接回 mv2H 并在原第 913 项后从第 928 项继续，AP 279 已核实 31,012 个唯一接收点。卡 1 在第 926 项起开始 svBb。卡 2 继续 Dd4b。服务器 Git 树仍干净。此会话后续退出状态对应独立验证收尾。
 
 **独立组待处理。** 19:29 检查时，原会话卡 0 在 HY1NcmCgn3n.L1 的 AP 433 保存 28,624 个点后退出，`holdout01/screen/gpu0.log` 中为 `ValueError: unresolved direct path`。同一时段卡 1 正在执行独立目录的两层 48 候选精算。原调度会在其余楼层处理并取得协调锁后复查遗漏项。后续须跟踪此任务是否仍报错，不能据 48 候选结束认定独立验证已完成。

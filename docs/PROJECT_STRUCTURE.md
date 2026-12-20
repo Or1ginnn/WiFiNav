@@ -4,6 +4,8 @@
 
 ## 2026-12-19 逐任务 AP 测试集重做
 
+[100 题验收](experiments/wifinav_ap_100_2026-12-20.md)。`tools/wifinav_ap_100.py` 固定新增五层，`wifinav_ap_100_run.py` 负责评分与核验，`wifinav_ap_100_queue.py` 负责并发，`wifinav_ap_100.sh` 和 `wifinav_ap_100_handoff.py` 仅用于本次任务调度与原队列交接。单测见 `tests/test_wifinav_ap_100.py`。已验收 pilot01 临时分块归档与恢复用 `tools/wifinav_ap_pilot_archive.py`。
+
 [楼层 48 备选位置试验](experiments/wifinav_ap_floor48_2026-12-20.md)。`tools/wifinav_ap_floor48.py` 固定原路、候选和缓存对照，`wifinav_ap_floor48_run.py` 补算并冻结，`wifinav_ap_floor48_score.py` 做互补提名和回退统计，`wifinav_ap_floor48_check.py` 在本机重放核对，单测见 `tests/test_wifinav_ap_floor48.py`。 `tools/wifinav_ap_floor48_view.py` 使用复核后的 2 cm 信号场逐题生成双图对照。 `tools/wifinav_ap_floor48_assist.py` 按最后一张图辅助精算，`tools/wifinav_ap_floor48_diagnose.py` 复读存档分配并核对未决原因。
 
 [同层最多三处 AP 的共享回放](experiments/wifinav_ap_shared3_2026-12-20.md)使用 `tools/wifinav_ap_shared3.py` 在 5 cm 锁定每题位置，`tools/wifinav_ap_shared3_report.py` 核对 2 cm 收据并单列事后回退，测试见 `tests/test_wifinav_ap_shared3.py`。
