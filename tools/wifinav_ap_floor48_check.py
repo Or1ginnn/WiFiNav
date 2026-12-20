@@ -23,6 +23,10 @@ def audit(folder, final_sha=None):
     paired, target, selected = {}, {}, {}
     if final_sha:
         report = read(folder/'report.json',final_sha)
+        diagnostic = folder/'diagnosis.json'
+        replay = json.loads(diagnostic.read_text()) if diagnostic.exists() else None
+        if replay:
+            assert replay['report']==final_sha and replay['cached']==CACHE
         f = read(folder/'fine/pool.json',report['pool'])
         assert f['screen']==report['screen']
         screen = read(folder/'screen.json',f['screen'])
@@ -77,6 +81,14 @@ def audit(folder, final_sha=None):
                 assert str(a['expanded']['ap'])==s
                 if s in old_fine:
                     assert a['expanded']==old_fine[s][i]
+                if replay:
+                    cached = r['2cm_cache'] = replay['cached_2cm'][n]
+                    site = alloc['5cm_cache'][-1]['picks'][i]
+                    assert str(cached['ap'])==site
+                    if site in old_fine:
+                        assert cached==old_fine[site][i]
+                    elif site==s:
+                        assert cached==a['expanded']
                 r['2cm_full'],r['2cm_safe'] = a['expanded'],a['safe']
             lengths = [x['base_length'] for x in r.values()]
             assert max(lengths)-min(lengths)<1e-9
