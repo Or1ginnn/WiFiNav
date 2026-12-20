@@ -46,5 +46,21 @@ def execute(root, stage, pin, units, action, *, verify=False):
                     with conn:
                         conn.execute('INSERT INTO done VALUES (?,?,?)',(stage,key,pin))
                     print('done',stage,key,flush=True)
+            # Some peers can finish later, including peers relaunched during an
+            # earlier attempt. Do not cross the stage barrier while they own work.
+            if stage=='line':
+                from time import sleep
+                for _ in range(360):
+                    pending = set(units)-complete()
+                    if not pending:
+                        break
+                    busy = False
+                    for i,key in enumerate(units):
+                        if key in pending:
+                            with claim(lock,i) as free:
+                                busy |= not free
+                    if not busy:
+                        break
+                    sleep(5)
     finally:
         conn.close()
