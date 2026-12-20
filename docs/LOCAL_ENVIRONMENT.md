@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-20 逐任务扩池续。** expand01 预检停止，实际运行目录为 `runtime/diagnostics/wifinav_task_ap_20261220_expand02`，GPU 0 和 2 会话 ap20_fine0、ap20_fine2，入口 `bash $D/code/wifinav_ap_extend.sh 0` 或 `2`。新增稀疏计算使用同一环境和 GPU 1 项目锁，信号块写入 SQLite，降低 inode 消耗。
+
 **2026-12-20 逐任务扩池。** 11:25 核实服务器主仓库为干净的 96bdaab。GPU 0、1、2 空闲，GPU 3 有其他占用。根分区约剩 3,893 个 inode，按任务分开核验，部署仅放入 runtime/diagnostics/wifinav_task_ap_20261220_expand01，不改全局环境。
 
 > 仅记录项目运行和后续连接服务器所需的信息。最近整理：2026-11-04（服务器信息由用户提供，本机软件版本沿用先前记录）。服务器已SSH连接并盘点，未核实字段明确留空待补；请勿在此文件填写密码、私钥内容或令牌。
