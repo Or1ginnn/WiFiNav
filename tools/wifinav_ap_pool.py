@@ -39,7 +39,7 @@ def view20():
     return {t['number']:t for t in v['tasks']}
 
 
-def sites(t,ref,f,blocked):
+def sites(t,ref,f,blocked,*,legal=None):
     from wifinav_val_complete import BASE as val
     scene,fid=t['floor'].split('.')
     assert ref['pool']==f['pool'] and f['minimum_original_distance_m']==1.3
@@ -56,6 +56,8 @@ def sites(t,ref,f,blocked):
         if r not in rejected and d>=1.3:
             table.setdefault(location(x),dict(rank=r,xyz=x,failed=[],mode='expanded',distance=d,proxy=0.))
     assert len(table)==f['candidate_count']
+    if legal is not None:
+        legal.update(table)
     random,=(o['site'] for o in t['options'] if o['arm']=='random')
     table.pop(location(random['xyz']))
     for loc in blocked:
@@ -153,18 +155,20 @@ def plan(dest):
 
 class Signals:
     """One append-only SQLite cache per frozen pool, retaining original repair arrays."""
-    def __init__(self, dest, p):
+    def __init__(self, dest, p, *, rxdir=None):
+        self.rxdir = PILOT/'screen' if rxdir is None else rxdir
         self.p,self.dest=p,dest
         self.pin=digest(dest/'pool.json')
-        self.conn=sqlite3.connect(str(dest/'blocks.sqlite'))
+        self.conn=sqlite3.connect(str(dest/'blocks.sqlite'), timeout=120)
         self.conn.execute('CREATE TABLE IF NOT EXISTS blocks (name, pool, receipt, sha, data BLOB)')
+        self.conn.execute('CREATE INDEX IF NOT EXISTS signal_name ON blocks(name)')
         self.fields={}
 
     def field(self,key):
         if key in self.fields:
             return self.fields[key]
         job=self.p['jobs'][key]
-        xyz=np.load(checked(PILOT/'screen'/(job['floor']+'.npy'),job['rx']))
+        xyz=np.load(checked(self.rxdir/(job['floor']+'.npy'),job['rx']))
         db=np.full(len(xyz),np.nan)
         u=np.ones(len(xyz),bool)
         r=self.p['cache'].get(key)
@@ -200,7 +204,7 @@ class Signals:
                 continue
             total+=len(ids)
             job=self.p['jobs'][key]
-            g,fid,xyz=trial.inputs(PILOT/'screen',job,self.grid)
+            g,fid,xyz=trial.inputs(self.rxdir,job,self.grid)
             start=monotonic()
             with TemporaryDirectory(dir=self.dest) as tmp, grouping('pair'):
                 world,structure=make_scene(g,Path(tmp))

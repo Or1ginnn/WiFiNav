@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-20 跨场景复核。** 13:53 服务器主工作树为干净的 96bdaab，GPU 0/1/2 空闲，3 有占用。根分区约 3.9 T 可用但仅余约 3,300 个 inode。新批次使用 `runtime/diagnostics/wifinav_task_ap_20261220_holdout01`，沿用 expand02 的环境及项目卡锁，两个阶段各用一个 SQLite 保存仿真分块。每次领取任务前检查 GPU 计算进程、显存和分区 inode。
+
 **空闲卡调度。** 11:42 核实四张 RTX 4090 中 0/1/2 正在跑本批次，3 仍有其他用户计算进程。本轮 `tools/wifinav_ap_flow.sh` 按实时状态和项目锁调度，只有计算进程退出并且显存低于 64 MiB 时才领取新任务。 13:43 由空出的 GPU 0 和 2 协助 GPU 1 分块计算最后一场，使用原 render 的目录互斥并保留最后五块给主进程。本机 `runtime/reports/wifinav_ap_expand_20261220/tailassist.py` 记录分块方式。13:45:36 所有队列退出，GPU 0/1/2 已释放，服务器主工作区仍为干净的 96bdaab，785 块已核实。
 
 **12:37 存储预检。** 根分区空闲 inode 约 1,547。`tools/wifinav_ap_compact.py` 限于 expand02 下已生成最终收据的复核目录，把该次运行生成的 `done.json` 和 `rx.npz` 收入 `final/blocks.zip`，按已验收的求解收据及数组 SHA-256 逐项校验。`check` 复核归档，`restore` 以独占创建方式还原松散文件。运行中的任务、正式场和历史批次不参与。 12:37 起 f61fe3c 已将本轮已核准的 17 组分块归档，首组完成恢复再归档测试。归档检查结果在 `expand02/compactcode/checks.txt`，正式数组和求解结果不变。

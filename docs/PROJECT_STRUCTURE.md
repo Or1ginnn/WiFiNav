@@ -4,6 +4,8 @@
 
 ## 2026-12-19 逐任务 AP 测试集重做
 
+[跨场景 20 题批量对照](experiments/wifinav_ap_holdout_2026-12-20.md)使用 `tools/wifinav_ap_holdout_replay.py` 核查旧结果与场景排除表，`tools/wifinav_ap_holdout.py` 抽样、排序、匹配和复核，`tools/wifinav_ap_holdout.sh` 调度 GPU。
+
 [逐任务扩池实验](experiments/wifinav_ap_expand_2026-12-20.md) · [选址方案](experiments/wifinav_ap_plan_2026-12-20.md) · [诊断](experiments/wifinav_ap_diagnosis_2026-12-20.md)。`tools/wifinav_ap_extend.py` 和同名 shell 脚本复核指定点。`wifinav_ap_pool.py`、`wifinav_ap_early.py`、`wifinav_ap_dense.py` 依次用于筛选、提前补算和整图求解。`wifinav_ap_flow.sh` 调度空闲卡，`wifinav_ap_refine.py` 做 2 cm 复核和同层匹配，`wifinav_ap_compare.py` 生成本机对照图。
 
 tools/wifinav_task_ap_candidates.py 为固定任务提名可安装点与随机对照，tools/wifinav_task_ap.py 负责仿真、重算、冻结与导出；tools/wifinav_task_ap_random.py 生成全量不放回随机对照坐标。[方案和运行记录](experiments/wifinav_task_ap_2026-12-19.md)。
