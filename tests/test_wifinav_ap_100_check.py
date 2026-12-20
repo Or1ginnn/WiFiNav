@@ -1,7 +1,16 @@
 """The two-site diagnostic must never choose an AP by its fine-scale outcome."""
 import unittest
 
-from wifinav_ap_100_check import second_site
+from wifinav_ap_100_check import best_coverage, second_site
+
+
+class CoverageTest(unittest.TestCase):
+    def test_keep_anchor_and_count_each_task_once(self):
+        sites = {'0':[], '1':[0,1], '2':[0,2], '3':[3,4]}
+        t = {k:{i:dict(strict=i in rows) for i in range(5)} for k,rows in sites.items()}
+        self.assertEqual(best_coverage(t,'0'),4)
+        self.assertEqual(best_coverage(t,'1'),5)
+        self.assertEqual(best_coverage({'0':t['0']},'0'),0)
 
 
 class TwoSiteTest(unittest.TestCase):

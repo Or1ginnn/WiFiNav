@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-21 百题已验收并恢复原任务。** [结果、限制与离线核对](experiments/wifinav_ap_100_2026-12-20.md)。百题目录的 `run.exit` 为 0。00:10:21 输出 45/100 的精算结果。00:10:22 在原独立批次的原始 pool 下接回 GPU 0 的 mv2HUxq3B53.L1、GPU 2 的 Dd4bFSTQ8gi.L1，GPU 1 开始 h1zeeAwLh9Z.L1。旧 `screen/blocks.sqlite` 的第 1100 项为 mv2H AP 335、第 1093 项为 Dd4b AP 74，均核对卡号、哈希、接收点范围与交接前无重复。00:18:21 复读时两处已分别新增 10,240、12,231 点。Dd4b 于 00:17:54 完成初筛，卡 2 已转到 Nfvxx8J5NCo.L1。原独立任务还在跑，HY1N 和 svBb 此前报错的两层仍需关注。以 `ap100_batch` 的 `transition.log`、旧批次各卡日志和新收据为准。12 月 20 日的百题启动脚本已完成交接，不要重复运行。`review/` 和 `analysis/` 为本批结果的 CPU 复核目录，不参与后续 GPU 分配。
+
 **12 月 20 日 22:25:54 百题冻结。** [协议与哈希](experiments/wifinav_ap_100_2026-12-20.md)。`ap100_batch` 的原位与沿线、侧向、整图已校验，`prefill0.exit`、`prefill2.exit` 都为 0。`post/` 是 7bf67a5 导出的提前补点和可视化程序。三卡转入 10 张 2 cm 图。查看 `run.log`、`card{0,1,2}.log`、`fine/blocks.sqlite`，全部完成后以 `transition.log` 及旧目录新分块核实队列交还。
 
 **2026-12-20 100 题验收。** [实验协议和清单](experiments/wifinav_ap_100_2026-12-20.md)。同一台服务器，主树 96bdaab，独立目录 `runtime/diagnostics/wifinav_ap_floor100_20261220_run01`。GPU 1 在旧留出组的 svBb 楼层出现 CUDA_ERROR_ILLEGAL_ADDRESS 并退出之后，经空卡检查和 CUDA 自检启动原位计算。会话 ap100_anchors、ap100_batch。原独立组卡 2、0 的收据 1071、1072 分别保存并校验后按授权交接，记录见 boundary2.json、boundary0.json。最初两个进程在读取缓存路径时报错，已修正并从 ap100_line0、ap100_line2 接入，最终阶段以 run.log、run.exit、report.json 为准。transition.log 对应原未完任务恢复。不得重复启动已有调度器。

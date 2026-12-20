@@ -1,6 +1,7 @@
 """Independent, stdlib-only audit of the complete 22+78 AP pilot and export of the paired rows."""
 import csv
 from hashlib import sha256
+from itertools import combinations
 import json
 import math
 from pathlib import Path
@@ -20,6 +21,14 @@ def read(path,pin):
     raw = path.read_bytes()
     assert sha256(raw).hexdigest()==pin,path
     return json.loads(raw)
+
+
+def best_coverage(table, anchor):
+    """Optimistic strict count within available 5 cm maps, retaining the original site."""
+    hits = {s:{i for i,r in rows.items() if r['strict']} for s,rows in table.items()}
+    extras = set(hits)-{anchor}
+    return max(len(hits[anchor].union(*(hits[s] for s in pair)))
+               for pair in combinations(extras,min(2,len(extras))))
 
 
 def second_site(row):
@@ -156,7 +165,9 @@ def audit(folder, lock, final_sha=None):
                 assert all(result[arm][key]==v for key,v in reference[arm].items())
             assert not result['safe']['lost_known']
     assert out['total']['original']['count']==14
-    return dict(lock=lock,final=final_sha,sites=sites,counts=out,paired=groups)
+    bounds = {k:best_coverage(table,sites[k][0]) for data in (first,score) for k,table in data['rows'].items()}
+    assert all(out[k]['screen']['count']<=v for k,v in bounds.items())
+    return dict(lock=lock,final=final_sha,sites=sites,counts=out,paired=groups,screen_ceiling=bounds)
 
 
 if __name__=='__main__':

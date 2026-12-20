@@ -4,7 +4,7 @@
 
 ## 2026-12-19 逐任务 AP 测试集重做
 
-[100 题验收](experiments/wifinav_ap_100_2026-12-20.md)。`tools/wifinav_ap_100.py` 固定新增五层，`wifinav_ap_100_run.py` 负责评分与核验，`wifinav_ap_100_queue.py` 负责并发，`wifinav_ap_100.sh` 和 `wifinav_ap_100_handoff.py` 仅用于本次任务调度与原队列交接。单测见 `tests/test_wifinav_ap_100.py`。已验收 pilot01 临时分块归档与恢复用 `tools/wifinav_ap_pilot_archive.py`。 `wifinav_ap_100_prefill.py` 只提前补算已入围的整图，`wifinav_ap_100_check.py` 核验 22 + 78 题、分位置上限做配对对照并导出 CSV，`wifinav_ap_100_view.py` 从精算场重建逐题图。附加检查见 `tests/test_wifinav_ap_100_check.py`。
+[100 题验收](experiments/wifinav_ap_100_2026-12-20.md)。`tools/wifinav_ap_100.py` 固定新增五层，`wifinav_ap_100_run.py` 负责评分与核验，`wifinav_ap_100_queue.py` 负责并发，`wifinav_ap_100.sh` 和 `wifinav_ap_100_handoff.py` 仅用于本次任务调度与原队列交接。单测见 `tests/test_wifinav_ap_100.py`。已验收 pilot01 临时分块归档与恢复用 `tools/wifinav_ap_pilot_archive.py`。 `wifinav_ap_100_prefill.py` 只提前补算已入围的整图，`wifinav_ap_100_check.py` 核验 22 + 78 题、分位置上限做配对对照并导出 CSV，`wifinav_ap_100_view.py` 从精算场重建逐题图。附加检查见 `tests/test_wifinav_ap_100_check.py`。 `wifinav_ap_100_ceiling.py` 在验收后仅用已入选位置的精算图估算改分配的空间。
 
 [楼层 48 备选位置试验](experiments/wifinav_ap_floor48_2026-12-20.md)。`tools/wifinav_ap_floor48.py` 固定原路、候选和缓存对照，`wifinav_ap_floor48_run.py` 补算并冻结，`wifinav_ap_floor48_score.py` 做互补提名和回退统计，`wifinav_ap_floor48_check.py` 在本机重放核对，单测见 `tests/test_wifinav_ap_floor48.py`。 `tools/wifinav_ap_floor48_view.py` 使用复核后的 2 cm 信号场逐题生成双图对照。 `tools/wifinav_ap_floor48_assist.py` 按最后一张图辅助精算，`tools/wifinav_ap_floor48_diagnose.py` 复读存档分配并核对未决原因。
 
