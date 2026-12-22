@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-22 18:43 AP47 同卡扩测结束。** `runtime/diagnostics/wifinav_ap47_speed_20261222_run01` 保存版本 `6a719c2` 的测速、`fd3a8e2` 的分组统计和 `8053e1a` 的复核代码。18:17:59 校验 wave04 收据 726 后暂停 GPU 0 的辅助进程，18:33:43 正常退出测速并自动归队，共 944 秒。会话 `ap47_speed` 当前仅运行原辅助命令 `0b40d3b/wifinav_ap47_repair.py assist 4`，勿按测速进程清理。PID 2081396 已持有 `wave04/side.lock` 第 59 个偏移的写锁，对应 `Dd4bFSTQ8gi.L1.271@0`。GPU 1、2 保持原 PID 2035047、1962326。交接后至 18:42:55，三卡新增 13 条收据均校验通过，GPU 0 收据 739 接续收据 726 的点序，无遗漏或重复。GPU 3 未借用。原调度 `ap47_val`、服务器主树、Sionna 及正式运行代码未改。见[配置、对照与校验证据](experiments/wifinav_ap47_speed_2026-12-22.md)。
+
 **2026-12-22 17:56 AP47 直达路径修复生效。** GPU 0、1 在辅助进程分块校验后切至定点复算，GPU 2 原进程不停。两个失败单元于 17:54:24、17:54:54 通过复核。会话 `ap47_fix3`、`ap47_fix4` 只协助本轮 wave04 侧向计算，沿用原分块锁，完成后退出。已核验三卡新收据。原调度 `ap47_val` 保持运行，`ap47_check3` 仅执行 wave03 的 CPU 重放与冻结。服务器主树 96bdaab 和 Sionna 安装未改。当前运行目录 `code/wifinav_through.py` 来自 4ee41fa，CPU 和射线环境均已核对加载路径，需同时校验 `fix_direct_1222/through.sha256` 及原清单。可用 inode 59,926。详见[修复证据和复核命令](experiments/wifinav_ap47_val1000_2026-12-21.md)。
 
 **2026-12-22 17:39 AP47 只读复查。** SSH 已可用，`ap47_val` 仍在运行，未见最终退出码。已复验 269 题。wave03 的 `HY1NcmCgn3n.L1.569@36864` 与 wave04 的 `BAbdmeyTvMZ.L1.211@0` 在卡 0 和 1 的日志均出现 `unresolved direct path`。当时卡 0、1 已释放，卡 2 仍在执行 wave04。磁盘可用约 3.7T，剩余 58,149 个 inode。未改动网络或作业，未另开调度。见[进度及阻塞](experiments/wifinav_ap47_val1000_2026-12-21.md)。

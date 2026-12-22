@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+[AP47 同卡补算测速](experiments/wifinav_ap47_speed_2026-12-22.md) 的独立入口为 `tools/wifinav_ap47_speed.py`，`tools/wifinav_ap47_calls.py` 从历史重试掩码计算调用次数，`tools/wifinav_ap47_speed_check.py` 复验三版日志和配对结果。三者均不参与千题调度。
+
 [AP47 新场景检查与千题运行](experiments/wifinav_ap47_val1000_2026-12-21.md)。`tools/wifinav_ap47_policy.py` 固定同分、回退和放量判据，`tools/wifinav_ap47.py` 负责分批构图、计分与验收，`tools/wifinav_ap47.sh` 负责三卡调度，`tests/test_wifinav_ap47.py` 校验关键规则。
 
 ## 2026-12-19 逐任务 AP 测试集重做
