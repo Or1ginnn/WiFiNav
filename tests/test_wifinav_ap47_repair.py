@@ -11,7 +11,7 @@ import wifinav_ray_convergence as cv
 class RepairTest(unittest.TestCase):
     def test_two_real_gains_and_limits(self):
         for real, imag in [(1.02247e-19,4.24544e-20),(-6.99944e-20,-8.44593e-20)]:
-            self.assertFalse(fix.LEGACY(real,imag))
+            self.assertFalse(fix.legacy_tiny(real,imag))
             self.assertTrue(fix.component_tiny(real,imag))
         small = np.nextafter(fix.LIMIT,0.)
         np.testing.assert_array_equal(fix.component_tiny(
@@ -39,7 +39,7 @@ class RepairTest(unittest.TestCase):
             self.assertEqual(stats['primary_calls'],5)
             self.assertEqual(stats[fix.TAG]['rows'][0]['offset'],2)
         self.assertIs(cv.collect,old)
-        self.assertIs(fix.through.tiny,fix.LEGACY)
+        self.assertIs(fix.through.tiny,fix.component_tiny)
         self.assertIs(pool.trial.compute,compute)
         self.assertIs(pool.recover,fix.through.recover)
 

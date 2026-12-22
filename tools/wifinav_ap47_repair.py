@@ -16,7 +16,7 @@ import numpy as np
 
 import wifinav_through as through
 
-LEGACY = through.tiny
+FIRST_REPAIR = '7e9d9eb97a0533450303e0052bb964e067a3091d4df32fa8076e8d7220380738'
 LIMIT = np.sqrt(float(np.finfo(np.float32).tiny))
 TAG = 'direct_component_v2'
 TARGETS = {
@@ -26,19 +26,20 @@ TARGETS = {
 INVENTORY = '0300d32c73599f0815bb68f386dde94762c99cf75e1cdd1b16fc0ba323db7a5f'
 
 
-def component_tiny(real, imag):
-    """Either squared term can flush to zero before the sum in abs(complex64)."""
-    x = np.abs(np.asarray(real, dtype=np.float64))
-    y = np.abs(np.asarray(imag, dtype=np.float64))
-    largest = np.maximum(x, y)
-    return (largest > 0) & (largest < LIMIT)
+def legacy_tiny(real, imag):
+    """Reproduce the original receipt predicate even after the shared fix."""
+    norm = np.hypot(np.asarray(real, dtype=np.float64), np.asarray(imag, dtype=np.float64))
+    return (norm > 0) & (norm < LIMIT)
+
+
+component_tiny = through.tiny
 
 
 def split_proof(records, xyz, hard):
     legacy, extra = [], []
     for r in records:
         x, y = r['real'], r['imag']
-        if LEGACY(x, y):
+        if legacy_tiny(x, y):
             legacy.append(r)
             continue
         if not component_tiny(x, y) or not 0 <= r['depth'] <= 32:
@@ -111,7 +112,8 @@ def control(ap, d, p, key, point):
         def run():
             with through.precise_check():
                 return collect(world,g,fid,xyz[ids],(0,32,16),[])
-        before = run()
+        with patch.object(through,'tiny',legacy_tiny):
+            before = run()
         with patch.object(through,'tiny',component_tiny):
             after = run()
         assert len(before) == len(after) == len(ids)
@@ -120,7 +122,7 @@ def control(ap, d, p, key, point):
         ray, = after[slot]
         gain = ray[3]
         assert not before[slot] and not ray[6] and len(ray[0]) <= 32
-        assert component_tiny(gain.real,gain.imag) and not LEGACY(gain.real,gain.imag)
+        assert component_tiny(gain.real,gain.imag) and not legacy_tiny(gain.real,gain.imag)
         print('control',key,point,'unchanged',len(ids)-1,'gain',gain,'depth',len(ray[0]))
 
 
@@ -141,11 +143,11 @@ def check(ap, d, p, stage, unit, point, slots):
                 assert ix.min() >= 0 and ix.max() < len(seen) and not seen[ix].any()
                 seen[ix] = True
                 assert ap.h.pool.validate(z,len(ix)) == meta['counts']
-                assert all(LEGACY(r['real'],r['imag']) for r in meta['repair'])
+                assert all(component_tiny(r['real'],r['imag']) for r in meta['repair'])
                 item = meta['stats'].get(TAG)
                 if not item:
                     continue
-                assert item['code'] == sha256(Path(__file__).read_bytes()).hexdigest()
+                assert item['code'] in {FIRST_REPAIR, sha256(Path(__file__).read_bytes()).hexdigest()}
                 assert split_proof(item['rows'],xyz[ix],z['hard']) == ([],item['rows'])
                 for event in item['rows']:
                     offset = event['offset']

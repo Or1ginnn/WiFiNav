@@ -18,10 +18,13 @@ FAIL = 170932
 
 
 def tiny(real, imag):
-    # The norm in complex64 can square both components into the GPU flush-to-zero
-    # range. Compare in float64 on the host, without changing the complex gains.
-    norm = np.hypot(np.asarray(real, dtype=np.float64), np.asarray(imag, dtype=np.float64))
-    return (norm > 0) & (norm < np.sqrt(float(np.finfo(np.float32).tiny)))
+    # The GPU may flush x*x and y*y separately, even when their sum would
+    # be normal. Only rescue finite nonzero coefficients for which *both*
+    # squares can underflow. Keep the original complex coefficient unchanged.
+    x = np.abs(np.asarray(real, dtype=np.float64))
+    y = np.abs(np.asarray(imag, dtype=np.float64))
+    largest = np.maximum(x, y)
+    return (largest > 0) & (largest < np.sqrt(float(np.finfo(np.float32).tiny)))
 
 
 @contextmanager
