@@ -11,7 +11,8 @@ def sample():
     for k, seconds in zip(names, [12., 10., 8.]):
         events.append(dict(case=0, name=names[k], seconds=seconds, primary=3., repair=seconds-3.,
                            counts=dict(n=1024, hard=2, extra=1, uncertain=1),
-                           archive=check.EQUAL, paths='same', rescues=0, scratch={},
+                           archive=check.EQUAL, paths='same', rescues=0,
+                           scratch={'small': 2} if k == 'C' else {},
                            stats=dict(primary_calls=64, repair_calls=5 if k == 'C' else 6)))
     for k, speed in zip('BC', [1.2, 1.5]):
         events.append(dict(pair=0, name=names[k], vs_base=check.EQUAL, paths_equal=True, speed=speed))
@@ -19,6 +20,14 @@ def sample():
 
 
 class CheckTest(unittest.TestCase):
+    def test_full_capacity_header(self):
+        plan, events = sample()
+        events[0].update(driver=check.UPDATED, small=False)
+        with self.assertRaises(ValueError):
+            check.verify(plan, events)
+        events[7]['scratch'] = {}
+        self.assertEqual(len(check.verify(plan, events)), 1)
+
     def test_group_boundary(self):
         from wifinav_ap47_calls import launches
         import numpy as np

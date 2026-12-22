@@ -13,6 +13,32 @@ from wifinav_ray_refine import EXTRA
 
 
 class TestSpeed(unittest.TestCase):
+    def test_full_capacity_default_and_cleanup(self):
+        import sys
+        import wifinav_batch2 as batches
+
+        class Generator:
+            def __call__(self, **kw):
+                sizes.append(kw['max_num_paths_per_src'])
+                return SimpleNamespace(paths_counter=[65536])
+
+        sb = SimpleNamespace(SBDeterministicCandidateGenerator=Generator,
+                             SBCandidateGenerator=SimpleNamespace(MIN_SPEC_COUNT_SIZE=16_000_000))
+        modules = {'sionna.rt.path_solvers': SimpleNamespace(sb_deterministic=sb)}
+        previous, generate = batches.tuned, Generator.__call__
+        with patch.dict(sys.modules, modules), patch.object(speed, 'variant'):
+            sizes = []
+            with speed.optimize('pooled', Counter()):
+                self.assertIs(batches.tuned, speed.bounded)
+                Generator()(samples_per_src=1000000, max_num_paths_per_src=1200000)
+            self.assertEqual(sizes, [1200000])
+            sizes = []
+            with speed.optimize('pooled', Counter(), small=True):
+                Generator()(samples_per_src=1000000, max_num_paths_per_src=1200000)
+            self.assertEqual(sizes, [65536, 1200000])
+        self.assertIs(batches.tuned, previous)
+        self.assertIs(Generator.__call__, generate)
+
     def test_select(self):
         rows = [dict(floor=k, key=k, sha=str(i), hard=i) for k, i in zip('aabc', [31, 24, 0, 70])]
         selected = speed.select(rows[::-1], (25, 0, 70, 31))

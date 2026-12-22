@@ -10,6 +10,7 @@ from wifinav_ap_speed_check import EQUAL, require
 
 PLAN = 'b8e0bdcde679bed9c9d350e5b5e212fde8801a3b0e9b5aa199788aada9c345c7'
 DRIVER = 'f4137a9486d390c2b706b58665477b29fc2dd75383ab3d8e1a386f2de3c5cac4'
+UPDATED = '8460ba8faa84207a73975999cb15ae8422acc1ab20f154c65254ebf940c13c3e'
 DEVICE = 'GPU-6aaf5943-c9a0-48b1-f8b9-30c1d27a288f'
 NAMES = dict(A='base', B='compact', C='pooled')
 
@@ -42,7 +43,10 @@ def verify(plan, events):
                 f'inconsistent or missing {expected}')
         return row
 
-    take(plan=PLAN, driver=DRIVER, device=DEVICE)
+    meta = take(plan=PLAN, device=DEVICE)
+    require(meta['driver'] == DRIVER or
+            (meta['driver'] == UPDATED and isinstance(meta.get('small'), bool)), 'driver')
+    small = meta['driver'] == DRIVER or meta['small']
     records = []
     for j, case in enumerate(plan):
         header = take()
@@ -56,6 +60,11 @@ def verify(plan, events):
         r = {}
         for key in case['order']:
             item = take(name=NAMES[key], case=j, archive=EQUAL)
+            if key != 'C' or not small:
+                require(not item['scratch'], 'unexpected speculative solves')
+            elif case['hard']:
+                require(0 <= item['scratch'].get('fallback', 0) <= item['scratch']['small']
+                        and item['scratch']['small'] > 0, 'speculative solve counts')
             n = item['counts']
             require((n['n'], n['hard'], n['extra']) == (1024, case['hard'], case['extra']), 'counts')
             require(all(isfinite(item[k]) and item[k] > 0 for k in ('seconds', 'primary', 'repair'))
@@ -82,8 +91,10 @@ def check(root):
     if lines and lines[0].startswith('gpu '):
         lines.pop(0)
     cases = json.loads(plan)
-    rows = verify(cases, map(json.loads, lines))
+    events = list(map(json.loads, lines))
+    rows = verify(cases, events)
     return dict(log=sha256(raw).hexdigest(), planned=len(cases), complete=len(rows),
+                driver=events[0]['driver'], small=events[0].get('small', True),
                 combined=aggregate(rows), first_six=aggregate(rows[:6]) if len(rows) >= 6 else None,
                 per_case=[dict(key=case['key'], order=case['order'], **aggregate([row]))
                           for case, row in zip(cases, rows)])

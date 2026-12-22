@@ -1,7 +1,7 @@
 """Read-only AP47 replay, isolated from all production workers and their caches."""
 import argparse
 from collections import Counter
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from hashlib import sha256
 import io
 import json
@@ -144,7 +144,7 @@ def scratch(generate, counters):
 
 
 @contextmanager
-def optimize(name, counters):
+def optimize(name, counters, small=False):
     import wifinav_batch2 as batches
     from sionna.rt.path_solvers import sb_deterministic as sb
     with variant('compact' if name == 'pooled' else name):
@@ -154,12 +154,14 @@ def optimize(name, counters):
         # Both capacities use the same fixed per-target duplicate tables.
         assert sb.SBCandidateGenerator.MIN_SPEC_COUNT_SIZE == 16_000_000
         cls = sb.SBDeterministicCandidateGenerator
-        with patch.object(cls, '__call__', scratch(cls.__call__, counters)), \
-                patch.object(batches, 'tuned', bounded):
+        # The original small-buffer trial frequently did both solves. Keep
+        # its opt-in replay separate from the full-capacity default.
+        capacity = patch.object(cls, '__call__', scratch(cls.__call__, counters)) if small else nullcontext()
+        with capacity, patch.object(batches, 'tuned', bounded):
             yield
 
 
-def timed(world, g, fid, xyz, name):
+def timed(world, g, fid, xyz, name, *, small=False):
     import drjit as dr
     import wifinav_batch2 as batches
     import wifinav_radio_fast as fast
@@ -177,7 +179,7 @@ def timed(world, g, fid, xyz, name):
         split.append(time.perf_counter())
         return data
 
-    with optimize(name, counters), batches.grouping('pair'), recover(proof):
+    with optimize(name, counters, small), batches.grouping('pair'), recover(proof):
         original = cv.collect
 
         def traced(w, geom, floor, points, spec, log):
@@ -204,7 +206,7 @@ def timed(world, g, fid, xyz, name):
                    stats=stats, scratch=dict(counters))
 
 
-def replay(ap, cases, until):
+def replay(ap, cases, until, *, small=False):
     ap.start()
     from audit_objectnav_ap_receiver import make_scene
     for j, case in enumerate(cases):
@@ -219,7 +221,7 @@ def replay(ap, cases, until):
             if not j:
                 offset = int(ref['hard'][0])//16*16 if len(ref['hard']) else 0
                 for name in MODES.values():
-                    _, result = timed(world, g, fid, xyz[offset:offset+16], name)
+                    _, result = timed(world, g, fid, xyz[offset:offset+16], name, small=small)
                     emit(warmup=name, **result)
             results = {}
             for letter in case['order']:
@@ -227,7 +229,7 @@ def replay(ap, cases, until):
                     emit(stop='budget', case=j)
                     return
                 name = MODES[letter]
-                z, result = timed(world, g, fid, xyz, name)
+                z, result = timed(world, g, fid, xyz, name, small=small)
                 results[letter] = (z, result)
                 emit(case=j, archive=compare(ref, z), **result)
             for letter in 'BC':
@@ -245,6 +247,8 @@ def main():
     cli.add_argument('file', type=Path)
     cli.add_argument('--sha')
     cli.add_argument('--until', type=int)
+    cli.add_argument('--reproduce-small-buffer', action='store_true',
+                     help='replay the original speculative allocation experiment')
     args = cli.parse_args()
     import wifinav_ap47 as ap
     if not __debug__:
@@ -261,9 +265,9 @@ def main():
     else:
         assert time.time() < args.until <= time.time()+1200
         cases = json.loads(ap.checked(args.file, args.sha).read_text())
-        emit(plan=args.sha, device=os.environ['CUDA_VISIBLE_DEVICES'],
+        emit(plan=args.sha, device=os.environ['CUDA_VISIBLE_DEVICES'], small=args.reproduce_small_buffer,
              driver=ap.digest(Path(__file__)), until=args.until)
-        replay(ap, cases, args.until)
+        replay(ap, cases, args.until, small=args.reproduce_small_buffer)
 
 
 if __name__ == '__main__':
