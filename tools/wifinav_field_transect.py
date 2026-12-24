@@ -32,7 +32,7 @@ def welded_world(structure, scratch, thickness):
     return world
 
 
-def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0):
+def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, whole=0):
     assert os.environ['CUDA_VISIBLE_DEVICES']==''
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
@@ -58,9 +58,13 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0):
     pts = np.tile(xyz[j],(len(mm),1))
     pts[:,0] += .001*mm
     if total:
-        subset = np.flatnonzero((ij[:,0]>=320)&(ij[:,0]<400)&(ij[:,1]>=130)&(ij[:,1]<180))
+        if whole:
+            assert len(xyz)==29262 and 0<=part<total
+            subset = np.arange(len(xyz))
+        else:
+            subset = np.flatnonzero((ij[:,0]>=320)&(ij[:,0]<400)&(ij[:,1]>=130)&(ij[:,1]<180))
+            assert len(subset)==2715
         ids = np.array_split(subset,total)[part]
-        assert len(subset)==2715
         pts = xyz[ids]
         mm = ids
     rx = habitat_to_glb(pts,g['config']['rx_height_above_floor_m'])
@@ -68,6 +72,9 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0):
     name = f'scan-{budget}-{thickness}-{diffraction}'
     if total:
         name = f'tile-{budget}-{thickness}-{diffraction}-{part}-{total}'
+    if whole:
+        assert total and weld and diffraction==1 and budget==200000 and thickness==120
+        name = 'full-'+name
     if weld:
         name = 'weld-'+name
     scratch = dest/name

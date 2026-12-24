@@ -1,0 +1,89 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 室内场景与信号强度</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#143043;font:15px/1.55 -apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1330px;margin:auto;padding:24px 28px 38px}.row,header,nav,.controls,.legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}header{font-size:13px;letter-spacing:1.35px;font-weight:650;color:#076b65}h1{margin:9px 0 2px;font-size:27px;letter-spacing:-.5px}p{margin:4px 0;color:#4d6677}h2{font-size:18px;margin:0}small,.legend{color:#50687a;font-size:13px}nav,section,figure{margin:15px 0 0;background:white;border:1px solid #d7e1e6;border-radius:12px;padding:13px 16px}nav{padding:10px 12px}.controls{justify-content:start;gap:5px}button,select{background:#fff;color:#18384a;border:1px solid #c8d7df;border-radius:7px;font:inherit;font-size:14px;padding:7px 12px;cursor:pointer}button.active{background:#153d53;color:#fff;border-color:#153d53}button:hover,select:hover{border-color:#197a76}input{width:92px;accent-color:#0b7671}label{display:inline-flex;align-items:center;gap:6px;font-size:14px}figure{padding:11px 13px 13px;min-width:0;margin-top:0}figure>.row{margin:0 2px 9px}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:12px 0}canvas,img{display:block;width:100%;border-radius:6px;background:#e5ebee}canvas{cursor:crosshair}.bar{display:inline-block;width:172px;margin:0 6px;height:11px;border-radius:5px;background:linear-gradient(90deg,#8b243f,#e87553,#feeaa9,#5bc6ac,#075c68)}.legend span{display:inline-flex;align-items:center}#sample{font-weight:600;color:#005a5d}.legend{margin:0 3px 10px}.note{font-size:13px;color:#486576;border-left:3px solid #11766d;padding-left:10px;margin:10px 0}.tag{font-size:13px;color:#196452;background:#e5f3ee;border-radius:5px;padding:2px 8px}.dim{color:#657c89}.camera{padding:17px 18px}.camera h2{font-size:20px}.camera .pair{margin-bottom:10px}.camera b{font-size:14px;display:block;margin:0 0 7px}#desc{font-size:14px;margin:8px 0 4px}.chip{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}.key{display:inline-flex;align-items:center;gap:7px;font-size:13px}.key span{margin-right:8px}table{width:100%;border-collapse:collapse;margin:9px 0;min-width:570px}th,td{border-bottom:1px solid #e4ebef;text-align:right;padding:7px 6px}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}.hint{color:#90501d}#top{padding-bottom:2px}#vis{min-height:20px}#probe button{min-width:44px}summary{cursor:pointer;font-weight:650}#overlay[hidden]{display:none}@media(max-width:780px){main{padding:14px}.pair{grid-template-columns:1fr;gap:9px}h1{font-size:22px}figure{padding:9px}h2{font-size:16px}.camera,section{padding:12px}nav{gap:10px}button,select{font-size:13px;padding:7px 9px}.bar{width:100px}header{font-size:12px}.legend{gap:5px}}
+</style>
+<main>
+<div id="top"><header><span>WIFINAV　/　室内无线仿真</span><span>HM3D　·　bCPU9suPUw9　/　L1　/　AP 42</span></header>
+<h1 id="title">真实室内扫描与同一楼层的信号强度</h1>
+<p id="lead"></p>
+<nav><div class="controls" id="views"><button data-v="plan" class="active">全层俯视</button><button data-v="angle">三维斜视</button><button data-v="mesh">仿真几何</button></div>
+<select id="model" aria-label="信号版本"><option value="trial">试验 · 合并顶点并加入劈形绕射</option><option value="base">原版 · 已修正相位，无绕射</option></select>
+<label id="overlay">信号不透明度 <input type="range" id="opacity" min="0" max="100" value="86"><span id="percent">86%</span></label></nav>
+<div class="pair"><figure><div class="row"><h2>HM3D 纹理扫描</h2><small id="lab1"></small></div><canvas id="left"></canvas></figure>
+<figure><div class="row"><h2 id="second">接收功率 · dBm</h2><span id="lab2" class="tag"></span></div><canvas id="right"></canvas></figure></div>
+<div class="legend"><span id="key"></span><span id="sample"></span><span id="vis"></span></div>
+<p class="note" id="note"></p></div>
+<section class="camera" id="room"><div class="row"><h2>同一机位，哪些东西参与了无线仿真？</h2><div id="probe" class="controls"></div></div>
+<p id="desc"></p>
+<div class="pair"><div><b>视觉输入　·　室内扫描纹理</b><img id="photo" alt="室内纹理扫描视角"></div><div><b>传播模型　·　相同相机看到的结构面</b><img id="walls" alt="相同视角的结构模型"></div></div>
+<div class="row"><span class="key" id="keys"></span><small>各类表面均使用 12 cm 混凝土的材料参数，浅灰背景表示视线没有命中结构。</small></div>
+<p class="note">室内视角取自离地 1.35 m 的虚拟相机。对应的无线读数取自同一水平位置、离地 0.60 m 的接收阵列。AP 为仿真布设，原始扫描中没有添加设备图像。</p></section>
+<section><h2>全层 29,262 个格点的对照</h2><div class="scroll"><table><thead><tr><th>计算设置</th><th>功率中位数</th><th>低于 −75 dBm</th><th>相邻差 ≥10 dB</th><th>最大相邻差</th></tr></thead><tbody id="numbers"></tbody></table></div>
+<p>只比较水平或垂直相邻且均有仿真值的 57,047 对格点。两种设置都包含载频相位，均未做空间平滑。该楼层没有实测信号用于校准，不能凭颜色是否平滑判断哪种模型更准确。</p></section></main>
+<script>
+const D=__SCENE__,q=id=>document.getElementById(id),V=D.view,O=D.angle,F=V.frames,N=D.values,S=D.stats,media={};
+const [W,H]=V.size,kinds=['plan','angle','mesh'],palette=['8b243f','e87553','feeaa9','5bc6ac','075c68'].map(s=>[0,2,4].map(k=>parseInt(s.slice(k,k+2),16)));
+const fmt=n=>n.toFixed(1),num=n=>n.toLocaleString('en-US'),abc='ABCD',cells=new Uint16Array(W*H),legend='<span><i class="chip" style="background:#719bb0"></i>墙</span><span><i class="chip" style="background:#e79d48"></i>门</span><span><i class="chip" style="background:#30ad91"></i>窗</span>';
+N.forEach(([x,y],i)=>cells[x+y*W]=i+1);
+let mode='plan',choice=1,ids,ready=false;
+const tone=()=>q('model').value==='trial'?3:2;
+const knot=(id,html)=>q(id).innerHTML=html;
+function pixel(db){let t=Math.min(4,Math.max(0,(db+115)/20)),j=Math.min(3,Math.floor(t));return palette[j].map((p,k)=>p+(palette[j+1][k]-p)*(t-j))}
+const tables=[2,3].map(k=>N.map(row=>pixel(row[k])));
+function setView(){
+ const mesh=mode==='mesh',plan=mode==='plan',model=q('model').value;
+ for(const b of q('views').children)b.classList.toggle('active',b.dataset.v===mode);
+ q('title').textContent=mesh?'扫描场景和仿真器里的房子有什么差别？':'真实室内扫描与同一楼层的信号强度';
+ q('lead').textContent=mesh?'整栋建筑的视觉网格有 385,157 个三角面，传播模型仅保留 83,383 个墙、门、窗结构面。这里展示一层的剖切视角。':'5.54 GHz　·　发射功率 15 dBm　·　AP 离地 1.60 m　·　接收阵列离地 0.60 m　·　网格间距 2 cm';
+ q('lab1').textContent=plan?'点击字母查看室内视角':'剖切高度 1.68 m';
+ q('second').textContent=mesh?'无线模型使用的三维结构':'接收功率 · dBm';
+ q('lab2').textContent=mesh?'同一机位':model==='trial'?'绕射试验，未校准':'无绕射';
+ q('overlay').hidden=mesh;q('model').hidden=mesh;
+ q('vis').textContent=mesh?'颜色仅标识结构类别':plan?'29,262 个采样点 · 悬停读数':'可见 '+num(O.shown)+' 个点 · 遮挡处不透视';
+ knot('key',mesh?legend:'−115 <i class="bar"></i> −35 dBm　中点 −75');
+ q('note').textContent=mesh?'右图的墙、门、窗都使用同一材质。地板、天花板和家具未作为独立表面参与无线计算。':'彩色区域为可行走位置的无噪声仿真功率。没有叠色的区域不代表断网。两张图同坐标、同视角，AP 标记表示仿真发射源。';
+ q('percent').textContent=q('opacity').value+'%';
+ for(const name of ['left','right']){
+ const canvas=q(name),[w,h]=plan?[4*W,4*H]:O.shape;canvas.width=w;canvas.height=h;const g=canvas.getContext('2d');
+ g.drawImage(media[plan?'top':mesh&&name==='right'?'wire':'oblique'],0,0);
+ if(name==='right'&&!mesh){
+ const m=document.createElement('canvas');m.width=plan?W:w;m.height=plan?H:h;
+ const c=m.getContext('2d'),im=c.createImageData(m.width,m.height),lut=plan?cells:ids,pal=tables[tone()-2];
+ for(let j=0;j<lut.length;j++){if(lut[j]){const a=pal[lut[j]-1],k=j*4;im.data[k]=a[0];im.data[k+1]=a[1];im.data[k+2]=a[2];im.data[k+3]=255}}
+ c.putImageData(im,0,0);g.globalAlpha=q('opacity').value/100;g.imageSmoothingEnabled=false;g.drawImage(m,0,0,w,h);g.globalAlpha=1}
+ const s=w/610;
+ function dot([x,y],label,col){g.beginPath();g.arc(x,y,(label==='AP'?14:11)*s,0,Math.PI*2);g.fillStyle=col;g.fill();g.strokeStyle='white';g.lineWidth=2*s;g.stroke();g.font='bold '+11*s+'px sans-serif';g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(label,x,y+s)}
+ if(!plan){g.lineWidth=2*s;g.strokeStyle='#954418';g.setLineDash([4*s,3*s]);g.beginPath();g.moveTo(...O.ap);g.lineTo(...O.apbase);g.stroke();g.setLineDash([])}
+ const ap=plan?[(V.tx[0]-V.origin[0])*200,(-V.tx[1]-V.origin[1])*200]:O.ap;
+ dot(ap,'AP','#943e12');
+ const centers=F.map(({ix})=>plan?N[ix].slice(0,2).map(v=>4*v+2):O.frames[ix]);
+ if(!mesh)centers.forEach((p,j)=>dot(p,abc[j],j===choice?'#1a62be':'#132f48'));
+ if(plan){g.fillStyle='rgba(255,255,255,.91)';g.fillRect(6*s,h-27*s,200+42*s,23*s);g.fillStyle='#153145';g.fillRect(12*s,h-14*s,200,2*s);g.font='600 '+11*s+'px sans-serif';g.textAlign='left';g.fillText('1 m',17*s+200,h-15*s)}
+ function pos(e){const b=canvas.getBoundingClientRect();return [(e.clientX-b.left)*w/b.width,(e.clientY-b.top)*h/b.height]}
+ canvas.onclick=e=>{if(mesh)return;const [x,y]=pos(e),j=centers.findIndex(([u,v])=>Math.hypot(x-u,y-v)<17*s);if(j>=0)select(j)};
+ canvas.onpointermove=e=>{if(mesh)return;const [x,y]=pos(e),id=plan?cells[Math.floor(x/4)+Math.floor(y/4)*W]:ids[Math.floor(x)+Math.floor(y)*w];q('sample').textContent=id?'格点 ('+(N[id-1][0]-28)+', '+(N[id-1][1]-28)+')　'+N[id-1][tone()].toFixed(2)+' dBm':'未显示采样值'};
+ canvas.onpointerleave=reset;
+ }
+ reset()
+}
+function reset(){q('sample').textContent=mode==='mesh'?'不含地板、天花板和家具':abc[choice]+' 点　'+N[F[choice].ix][tone()].toFixed(2)+' dBm'}
+function select(j){choice=j;const f=F[j];q('photo').src=f.visual;q('walls').src=f.structure;
+ for(let n=0;n<4;n++)q('probe').children[n].classList.toggle('active',j===n);
+ q('desc').textContent=abc[j]+' 点　·　同一水平位置的模拟接收功率　无绕射 '+fmt(N[f.ix][2])+' dBm　/　绕射试验 '+fmt(N[f.ix][3])+' dBm';setView()}
+async function start(){
+ for(const k in D.media){const im=new Image();im.src=D.media[k];await im.decode();media[k]=im}
+ const t=document.createElement('canvas');[t.width,t.height]=O.shape;
+ const c=t.getContext('2d');c.drawImage(media.ids,0,0);const bits=c.getImageData(0,0,t.width,t.height).data;
+ ids=new Uint16Array(t.width*t.height);for(let j=0;j<ids.length;j++)ids[j]=bits[4*j]+256*bits[4*j+1];
+ if(new Set(ids).size!==O.shown+1)throw Error('projection mismatch');
+ for(const b of q('views').children)b.onclick=()=>{mode=b.dataset.v;setView()};
+ q('opacity').oninput=q('model').onchange=setView;
+ for(let j=0;j<4;j++){const b=document.createElement('button');b.textContent=abc[j];b.onclick=()=>select(j);q('probe').appendChild(b)}
+ knot('keys',legend);
+ for(const [k,label] of [['base','原版 · 修正相位'],['trial','试验 · 合并重合顶点并开启劈形绕射']]){
+ const r=S[k];q('numbers').insertAdjacentHTML('beforeend','<tr><td>'+label+'</td><td>'+fmt(r.median)+' dBm</td><td>'+num(r.weak)+'</td><td>'+num(r.jumps)+' 对</td><td>'+fmt(r.max)+' dB</td></tr>')}
+ select(1);await q('photo').decode();await q('walls').decode();ready=true
+}
+start()
+</script></html>
