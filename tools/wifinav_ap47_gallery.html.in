@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 路线对照</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142c40;--sub:#53697c;--line:#dce5e9;--alt:#0065dc;--base:#8c3eb7;--green:#007868;--accent:#12645c}
+body{margin:0;background:#f2f6f7;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:1px solid var(--line);background:white;border-radius:8px;padding:7px 12px;white-space:nowrap}
+button:hover{background:#e8f3f2}button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #129cff;outline-offset:2px}
+button:disabled{cursor:default;opacity:.45}svg{vertical-align:middle}
+.wrap{width:min(1392px,95vw);margin:auto}.flex,.bar,.legend,.tagline,nav{display:flex;align-items:center}
+.bar{justify-content:space-between;gap:10px}.flex{gap:8px}.legend{gap:16px;flex-wrap:wrap}.tagline{gap:12px}
+header{background:#0d2939;color:#fff}
+header .wrap{min-height:58px}
+.brand{font-size:21px;font-weight:750;letter-spacing:-.6px;display:flex;align-items:center;gap:9px}
+.brand svg{color:#6ddec9}.product{font-size:14px;border-left:1px solid #49616e;padding-left:15px;color:#cfe1eb;letter-spacing:.06em}
+header button{background:transparent;color:#e3f2f5;border-color:#466575;font-size:13px}header button:hover{background:#254355}
+.meta{font:12px ui-monospace,Menlo,monospace;color:#a5c1ce;letter-spacing:.06em}
+main.wrap{padding:16px 0 30px}nav{display:grid;gap:7px;grid-template-columns:repeat(10,1fr);margin-bottom:18px}
+nav button{display:flex;align-items:center;justify-content:center;gap:9px;background:#fff;font-weight:550;padding:10px 5px;min-width:0;color:#41515e;line-height:1.25}
+nav span{color:#758a97;font:12px ui-monospace,Menlo,monospace}
+nav button[aria-current=true]{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 2px 4px #102f3212}
+nav [aria-current=true] span{color:#b0f4e0}
+.intro{margin:0 1px 14px}.intro .flex{gap:11px;flex-wrap:wrap}
+h1{font-size:clamp(22px,2vw,29px);line-height:1.32;letter-spacing:-.5px}
+.chip{font-size:12px;display:inline-block;border:1px solid #cfdfdf;border-radius:6px;padding:3px 8px;color:#396268;background:#e9f1f0}
+#scene{color:var(--sub);font-size:13px;margin-top:3px;word-spacing:2px}
+#count{color:#48616d;font:13px ui-monospace,Menlo,monospace}
+.cols{display:grid;grid-template-columns:minmax(0,1.96fr) minmax(326px,1fr);gap:14px}
+.card{min-width:0;background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 2px 6px #24415a04}
+.map{display:flex;flex-direction:column}
+.head{padding:13px 16px;border-bottom:1px solid #e2eaed;flex-wrap:wrap}
+h2{font-size:16px;letter-spacing:-.3px}
+.key{font-size:13px;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.key:before{content:"";width:23px;border-top:3px solid}
+.a{color:var(--base)}.a:before{border-top-style:dashed}.b{color:var(--alt)}
+.switch{display:inline-flex;gap:1px;background:#edf2f4;border-radius:8px;padding:3px}
+.switch button{padding:4px 10px;font-size:12px;border:0;color:var(--sub);background:none;border-radius:6px}
+.switch button.active{background:white;color:#162f40;box-shadow:0 1px 3px #18324021;font-weight:600}
+#viewport{position:relative;flex:1;min-height:365px;height:clamp(365px,44vh,530px);isolation:isolate;background:#f1f5f6;background-image:radial-gradient(#cddade 0.7px,transparent 0.8px);background-size:13px 13px}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#map:active{cursor:grabbing}
+#zoom{position:absolute;right:12px;top:13px;display:grid;gap:5px}
+#zoom button{width:33px;height:33px;display:grid;place-items:center;padding:0;font-size:20px;line-height:1;box-shadow:0 1px 3px #173c5110}
+#frame{position:absolute;top:13px;left:12px;font-size:12px;background:#fffefcf5;color:#304b5e;padding:6px 10px}
+.mapfoot{padding:11px 15px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--sub);border-top:1px solid var(--line)}
+#scale{display:flex;gap:7px;align-items:center}
+.grad{height:9px;width:100px;border-radius:4px;background:linear-gradient(90deg,#b85b4e,#f6bb88 49.9%,#f3e4ba 50%,#8cd3b5 73%,#148467)}
+.sign{display:inline-flex;align-items:center;gap:5px}.sign b{display:inline-grid;place-items:center;border-radius:50%;width:17px;height:17px;font-size:10px;background:#173348;color:#fff}
+.sign b.ap{background:#974108;border-radius:4px;width:21px}
+.radio{padding:18px 21px;display:flex;flex-direction:column;gap:12px;justify-content:space-between}
+.scoreLabel{font-size:14px;font-weight:600;color:#3d5869}
+.hero{font-weight:710;letter-spacing:-1.5px;line-height:1.15;color:#006d60;font-size:clamp(39px,3.6vw,52px);margin:3px 0}
+.hero small{font-size:20px;letter-spacing:0}
+.desc{font-size:13px;color:var(--sub)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px 0;border-bottom:1px solid #e6edef;text-align:right;white-space:nowrap}
+th{font-weight:520;color:var(--sub);text-align:left;font-size:13px}td{font-weight:620}thead th:not(:first-child){text-align:right}thead th{white-space:nowrap;font-weight:650}
+thead th .key{font-size:13px}thead .key:before{width:16px}
+.ok,.bad{font-size:12px;font-weight:600;border-radius:5px;display:inline-block;padding:2px 7px;color:#0a7362;background:#e0f5ed}
+.bad{background:#ffebe3;color:#ad4218}
+.insight{padding:12px 14px;background:#edf6f4;border-radius:9px;color:#204f4c;font-size:13px;line-height:1.7}
+.insight strong{display:block;font-size:14px;color:#08675c;margin-bottom:3px}
+#profile{margin-top:14px}
+#profile .head{border:none;padding:15px 19px 6px;align-items:center}
+#chart{width:100%;height:205px;display:block;cursor:crosshair;touch-action:pan-y}
+#read{display:flex;align-items:center;gap:14px;justify-content:flex-end;font-size:13px}
+#read strong{display:inline-block;min-width:65px;text-align:right}
+#meter{height:13px;width:100%;accent-color:#16786e;cursor:pointer;display:block;margin:0}
+.slide{padding:0 26px 10px 61px}
+.foot{font-size:12px;color:#5b7180;padding:12px 2px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+details{background:white;border:1px solid var(--line);border-radius:10px;font-size:13px;padding:11px 16px;line-height:1.8;color:#475f70}
+details p{margin-top:9px}summary{color:var(--ink);font-weight:620;cursor:pointer}
+code{font-size:11px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(min-width:1500px){#viewport{min-height:480px}}
+@media(max-width:1050px){.cols{grid-template-columns:minmax(0,1.5fr) minmax(305px,1fr)}.radio{padding:15px}.mapfoot{justify-content:center}.head .legend{gap:10px}.head .key{font-size:12px}nav button{font-size:13px;gap:4px}.legend{gap:9px}.head{padding:12px}.meta{display:none}}
+@media(max-width:830px){nav{grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:13px}.cols{display:flex;flex-direction:column;gap:10px}.wrap{width:95%}.intro{align-items:flex-start}.intro .flex{gap:5px}.product{font-size:12px;padding-left:9px}.brand{font-size:19px}.intro button{font-size:12px;padding:6px}.intro #count{display:none}.mapfoot{padding:9px}.map .head{gap:9px}.radio{gap:10px}.radio th,.radio td{padding:7px 0}.radio thead .key{font-size:13px}.radio .hero{font-size:38px}#profile{margin-top:10px}#profile .head{padding:12px 12px 3px}#read{gap:9px;font-size:12px}#read strong{min-width:auto}.slide{padding:0 18px 12px 51px}#viewport{min-height:340px}.map .legend{flex-wrap:wrap}.foot{font-size:11px}#scene{font-size:12px}.switch button{padding:4px 8px}}
+@media(max-width:540px){.wrap{width:94%}.tagline{gap:8px}header .wrap{min-height:49px}header button{font-size:12px;padding:5px 9px}main.wrap{padding:10px 0 20px}nav button{flex-direction:column;font-size:12px;gap:3px;padding:6px 0}nav span{font-size:11px}.map .head h2{display:none}.map .head{gap:5px}.map .legend{gap:6px}.head .key{font-size:11px;gap:4px}.head .key:before{width:15px}.intro .tagline{flex-wrap:wrap;gap:4px}#scene{max-width:65vw}.chip{font-size:11px;padding:1px 5px}.intro .tagline{display:flex}.intro h1{font-size:20px}.mapfoot .legend{gap:10px}.switch button{padding:4px 6px}.mapfoot{font-size:11px}#frame{font-size:11px}#zoom button{width:28px;height:28px}.radio .hero{font-size:36px}.radio th{font-size:12px}td{font-size:13px}#chart{height:212px}#read{width:100%;justify-content:space-between;gap:3px}.grad{width:73px}}
+@media print{nav,#zoom,#frame,.slide,header button,.intro button,.switch{display:none!important}.wrap{width:100%}*{print-color-adjust:exact}body{background:#fff}.cols{display:grid;grid-template-columns:1.6fr 1fr}.radio{padding:11px}#viewport{height:370px}header{background:none;color:#163147}#profile{break-inside:avoid}}
+
+#collection .intro{padding:4px 0 2px;flex-wrap:wrap}
+#collection .intro p{font-size:13px;color:var(--sub);margin-top:5px}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#grid button{text-align:left;padding:0;display:grid;grid-template-columns:56% 44%;white-space:normal;align-items:stretch;transition:border-color .15s}
+#grid button:hover{border-color:var(--green);background:#fff;box-shadow:0 3px 8px #23493414}
+#grid .mini{position:relative;background:#edf2f4;background-image:radial-gradient(#cbd6da .6px,transparent .8px);background-size:13px 13px;min-height:207px}
+#grid canvas{position:absolute;inset:0;width:100%;height:100%}
+#grid .summary{padding:15px 16px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px}
+#grid .name{font-size:18px;font-weight:700;line-height:1.2}
+#grid .name b{color:var(--green);font-size:16px;margin-right:9px}
+#grid .tag{font-size:12px;color:var(--sub)}
+#grid .gain{font-weight:700;font-size:16px;color:#007567;margin-top:7px}
+#grid .open{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;margin-top:6px;color:var(--green)}
+#grid .open strong{font-size:18px;font-weight:500;line-height:1}
+#grid .ok{font-size:12px}
+#collection .legend{font-size:13px}
+@media(max-width:1070px){#grid button{grid-template-columns:51% 49%}#grid .summary{padding:12px}#grid .gain{font-size:15px}}
+@media(max-width:880px){#grid{grid-template-columns:1fr}#grid button{grid-template-columns:56% 44%}}
+@media(max-width:540px){.product{display:none}#grid button{grid-template-columns:51% 49%}#grid .summary{padding:8px;gap:4px}#grid .mini{min-height:185px}#grid .name{font-size:15px}#grid .tag{font-size:11px}#grid .gain{font-size:13px}#grid .ok{font-size:11px}#grid .name b{font-size:13px;margin-right:5px}#grid .open strong{display:none}#collection .intro{padding-top:7px}}
+#collection:not([hidden])~details #provenance{display:none}
+@media(max-width:540px){#scene{max-width:none;font-size:11px;line-height:1.5}#pager{flex:0 0 64px;gap:4px}#pager button{width:100%}.map .head,.mapfoot{flex-wrap:wrap}.map .head{justify-content:space-evenly}.intro h1{font-size:19px}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar"><div class="tagline"><div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M3 11Q16 0 29 11M8 16Q16 9 24 16M13 21Q16 18.5 19 21"/><circle cx="16" cy="26.5" r="1" fill="currentColor"/></svg>WiFiNav</div><span class="product">验证集路线对照</span></div><div class="tagline"><span class="meta">HM3D · AP47 · 2 CM</span><button id="overview" hidden>十题总览</button><button id="help">数据说明</button></div></div></header>
+<main class="wrap">
+<section id="collection" hidden>
+<div class="bar intro"><div><h1>10 个场景的路线对照</h1><p>从已验收的 805 题中精选 · 点击任一题查看 2 cm 信号图和沿途 RSSI</p></div>
+<div class="legend"><span class="key a">几何最短路</span><span class="key b">通信优化路</span><span class="sign">−100 <span class="grad" style="display:inline-block"></span> −50 dBm</span></div></div>
+<div id="grid"></div>
+<div class="foot"><span>S 为起点，G 为终点。地图聚焦路线，点开后可查看全层及 AP 位置。</span><span>严重弱信号低于 −75 dBm · 连续上限 2 m</span></div>
+</section>
+<div id="detail">
+<nav id="tabs" aria-label="选择任务"></nav>
+<div class="bar intro">
+<div><div class="tagline"><h1 id="title"></h1><span class="chip" id="type"></span></div><p id="scene"></p></div>
+<div class="flex" id="pager"><button id="prev" aria-label="上一题">← 上一题</button><span id="count"></span><button id="next" aria-label="下一题">下一题 →</button></div>
+</div>
+<div class="cols">
+<section class="card map">
+<div class="bar head"><h2>楼层俯视图</h2><div class="legend"><span class="key a">几何最短路</span><span class="key b">通信优化路</span></div><div class="switch" id="mode"><button class="active">信号图</button><button>弱信号区</button><button>通行图</button></div></div>
+<div id="viewport"><canvas id="map" aria-label="两条参考路线叠加在同一 AP 的楼层信号图上"></canvas>
+<button id="frame">查看全层</button><div id="zoom"><button aria-label="放大" id="plus">+</button><button aria-label="缩小" id="minus">−</button><button aria-label="还原视图" title="还原视图" id="reset">⤢</button></div></div>
+<div class="mapfoot"><div class="legend"><span class="sign"><b>S</b>起点</span><span class="sign"><b>G</b>终点</span><span class="sign"><b class="ap">AP</b>接入点</span></div><span id="scale"></span></div>
+</section>
+<aside class="card radio">
+<div><div class="bar"><div class="scoreLabel">少走的严重弱信号路程</div><span class="ok" id="reduction"></span></div>
+<div class="hero"><span id="saved"></span> <small>m</small></div><p class="desc" id="extra"></p></div>
+<table><thead><tr><th>同一 AP</th><th><span class="key a">最短路</span></th><th><span class="key b">优化路</span></th></tr></thead><tbody id="data"></tbody></table>
+<div id="info" class="insight"></div>
+</aside>
+</div>
+<section class="card" id="profile">
+<div class="bar head"><div class="flex"><h2>沿途 RSSI</h2><span class="desc">按各自已行走距离对照</span></div><div id="read"></div></div>
+<canvas id="chart" aria-label="两条路线沿途接收信号功率，虚线为 −75 dBm 阈值"></canvas>
+<div class="slide"><input type="range" aria-label="沿路线移动查看信号" min="0" step="0.001" value="0" id="meter"></div>
+</section>
+<div class="foot"><span>移动曲线上的指针或拖动滑块，在地图上查看相同行程处的位置。可拖动地图、放大或查看全层。</span><span>离线仿真 · 每题固定一个 AP · 网格间距 2 cm</span></div>
+</div>
+<details id="notes"><summary>样本选择、达标口径与数据来源</summary>
+<p>从 2026 年 12 月 24 日已验收的 805 题中，按路线区分度和通信改善挑选 10 个不同场景。所选题均有确认的优化结果，两条路线上的信号已解。此处用于观察改线效果，不能用这 10 题估计整体验证集表现。</p>
+<p>两条离线参考路线的起点、停车终点及接入点相同。紫色虚线为几何最短路，蓝色实线为通信优化路。S 和 G 表示导航起止点，G 是可停靠的目标视点。路线重合时紫色虚线叠在蓝色实线上。AP 在当前视野外时可切换到全层查看。</p>
+<p>沿路 RSSI 低于 −75 dBm 的片段累计为严重弱信号路程。达标要求最长连续严重弱信号段不超过 2 m，连续段计算按项目的 5 cm 恢复规则合并短暂回升。因此最长连续段可略大于逐段累加的弱区长度。指标先用原值计算，再四舍五入显示。</p>
+<p>楼层底图为可通行网格上的无噪仿真信号，颜色按 1 dB 分档，低于 −100 dBm 或高于 −50 dBm 时使用色标端点颜色。灰色采样点表示信号未决，网格外留白不推断墙体。路线曲线按原始三维路径与信号格的交段绘制。两条曲线相同横坐标代表各自走过的米数，空间位置可能不同。</p>
+<p id="provenance"></p></details>
+</main>
+<script id="payload" type="application/json">@@DATA@@</script>
+<script>
+'use strict';
+const DATA=JSON.parse(document.getElementById('payload').textContent), cases=DATA.cases;
+const $=id=>document.getElementById(id), category={tv_monitor:'电视机',sofa:'沙发',toilet:'马桶',chair:'椅子',plant:'盆栽',bed:'床'};
+const kind={local:'局部调整',separated:'持续分离',channel:'绕障分离'};
+const pad=n=>String(n).padStart(2,'0'), f=n=>n.toFixed(2), A='#8c3eb7',B='#0065dc';
+const temp=document.createElement('canvas'), layer=document.createElement('canvas');
+let row, number=0, mode=0, full=false, view, raw, position=0, width,height,axis, pointer=false;
+const map=$('map'), chart=$('chart'), meter=$('meter');
+function canvas(el) {
+ const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+ if(el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr)){el.width=Math.round(w*dpr);el.height=Math.round(h*dpr)}
+ const ctx=el.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);return [ctx,w,h]
+}
+function decode(r,action){
+ const img=new Image();
+ img.onload=()=>{
+  temp.width=r.width;temp.height=r.height;
+  const c=temp.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0);
+  action(c.getImageData(0,0,r.width,r.height).data)
+ };
+ img.src='data:image/png;base64,'+r.img
+}
+function overview(){
+ $('detail').hidden=$('overview').hidden=true;
+ $('collection').hidden=false;
+ document.title='WiFiNav · 十题总览';
+ history.replaceState(null,'','#all');
+ window.scrollTo(0,0);
+ if($('grid').children.length)return;
+ cases.forEach((r,i)=>{
+  const el=document.createElement('button'),a=r.paths.base,b=r.paths.alt;
+  el.className='card';
+  el.innerHTML='<span class="mini"><canvas></canvas></span><span class="summary"><span class="name"><b>'+pad(r.id)+'</b>寻找'+category[r.category]+'</span>'+
+    '<span class="tag">'+r.name.split(':')[0]+' · AP '+r.ap+'</span>'+
+    '<span class="gain">少走 '+f(r.saved)+' m 严重弱区</span>'+
+    '<span class="tag">弱区 '+f(a.weak)+' → '+f(b.weak)+' m</span>'+
+    '<span class="tag">多走 '+f(r.extra)+' m · 偏离 '+f(r.gap)+' m</span>'+
+    '<span class="open"><span class="ok">'+(a.status==='pass'?'两条路线均达标':'未达标 → 达标')+'</span><strong>→</strong></span></span>';
+  el.onclick=()=>select(i);$('grid').appendChild(el);
+  const cv=el.querySelector('canvas'),bg=document.createElement('canvas');
+  decode(r,pixels=>{
+   tint(r,pixels,bg,0);
+   new ResizeObserver(()=>{
+    if(cv.clientWidth)paint(cv,r,bg,frame(r,cv,false,true),false,false,true);
+   }).observe(cv);
+  })
+ })
+}
+function init(){
+ $('pager').hidden=$('tabs').hidden=cases.length===1;
+ cases.forEach((r,i)=>{const b=document.createElement('button');b.innerHTML='<span>'+pad(r.id)+'</span>'+category[r.category];b.onclick=()=>select(i);$('tabs').appendChild(b)});
+ $('prev').onclick=()=>select(number-1);$('next').onclick=()=>select(number+1);
+ document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Escape'&&cases.length>1){overview();return}if($('detail').hidden)return;if(e.key==='ArrowLeft')select(number-1);if(e.key==='ArrowRight')select(number+1)});
+ $('help').onclick=()=>{$('notes').open=true;$('notes').scrollIntoView({behavior:'smooth'})};
+ [...$('mode').children].forEach((b,i)=>b.onclick=()=>{mode=i;colorize();drawMap()});
+ $('frame').onclick=()=>{full=!full;fit()};
+ $('reset').onclick=()=>{full=false;fit()};
+ $('plus').onclick=()=>zoom(1.35);$('minus').onclick=()=>zoom(1/1.35);
+ $('overview').onclick=overview;
+ function show(){
+  const n=cases.findIndex(c=>c.id===Number(location.hash.slice(1)));
+  if(n<0&&cases.length>1)overview();else select(Math.max(0,n))
+ }
+ window.addEventListener('hashchange',show);show();
+ new ResizeObserver(()=>{if(row&&map.clientWidth){fit();drawChart()}}).observe($('viewport'));
+}
+function select(i){
+ if(i<0||i>=cases.length)return;
+ if($('detail').hidden)window.scrollTo(0,0);
+ $('collection').hidden=true;$('detail').hidden=false;$('overview').hidden=cases.length===1;
+ row=cases[i];number=i;raw=null;full=false;pointer=false;
+ if(cases.length>1) history.replaceState(null,'','#'+pad(row.id));
+ [...$('tabs').children].forEach((b,k)=>b.setAttribute('aria-current',String(k===i)));
+ $('prev').disabled=i===0;$('next').disabled=i===cases.length-1;
+ $('count').textContent=pad(i+1)+' / '+pad(cases.length);
+ const [floor,idx]=row.name.split(':'),[key,l]=floor.split('.');
+ $('title').textContent=pad(row.id)+'　寻找'+category[row.category];document.title='WiFiNav · '+$('title').textContent;
+ $('type').textContent=kind[row.kind];$('scene').textContent=key+' · '+l+'  /  源行 '+idx+'  /  AP '+row.ap;
+ const {base:a,alt:b}=row.paths;
+ $('saved').textContent=f(row.saved);$('extra').textContent='为此多走 '+f(row.extra)+' m，路线最大偏离 '+f(row.gap)+' m。';
+ $('reduction').textContent='减少 '+(row.saved/a.weak*100).toFixed(1)+'%';
+ const verdict=p=>p.status==='pass'?'<span class="ok">达标</span>':'<span class="bad">未达标</span>';
+ $('data').innerHTML=[['路线长度','length'],['累计严重弱区','weak'],['最长连续弱段','peak'],['最低 RSSI','low'],['通信判定','status']].map(([label,k])=>'<tr><th>'+label+'</th>'+[a,b].map(p=>'<td>'+(k==='status'?verdict(p):k==='low'?p.low.toFixed(1)+' dBm':f(p[k])+' m')+'</td>').join('')+'</tr>').join('');
+ const rescued=a.status!=='pass';
+ $('info').innerHTML='<strong>'+(rescued?'改线后，通信达标':'两条路线均达标，优化路更少经过弱区')+'</strong>最长连续严重弱信号段由 '+f(a.peak)+' m 缩短至 '+f(b.peak)+' m，'+(rescued?'降至 2 m 上限以内。':'原路线也满足 2 m 上限。');
+ $('provenance').innerHTML='本题来源　wave'+pad(row.wave)+' · '+row.name+' · AP '+row.ap+'<br>楼层未决格点 '+row.unresolved+' 个，两条路线均未经过未决格点。<br>验收报告 SHA-256　<code>'+row.pins.report+'</code><br>信号场 SHA-256　<code>'+row.pins.field+'</code>';
+ meter.max=Math.max(a.length,b.length);position=Number((a.length*.48).toFixed(3));meter.value=position;
+ const current=row;
+ decode(current,pixels=>{if(row!==current)return;raw=pixels;colorize();drawMap()});
+ fit();drawChart()
+}
+function colorize(){
+ [...$('mode').children].forEach((b,i)=>b.classList.toggle('active',i===mode));
+ $('scale').innerHTML=['−100 <span class="grad"></span> −50 dBm','<span style="color:#ac4028">■ 低于 −75 dBm</span><span style="color:#24805e">■ 其余已解点</span>','灰蓝色为通行网格'][mode];
+ if(raw)tint(row,raw,layer,mode);
+}
+function tint(row,raw,layer,mode){
+ const blend=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*Math.min(1,Math.max(0,t))));
+ const palette=Array.from({length:83},(_,i)=>{
+  if(i===1)return [121,135,152];
+  const d=i-112;
+  if(mode===2)return [199,219,227];
+  if(mode===1)return d< -75?[239,145,116]:[180,224,204];
+  if(d< -75)return blend([184,91,78],[246,187,136],(d+100)/25);
+  return d< -63?blend([243,228,186],[140,211,181],(d+75)/12):blend([140,211,181],[20,132,103],(d+63)/13);
+ });
+ layer.width=row.width; layer.height=row.height;
+ const ctx=layer.getContext('2d'), pixels=ctx.createImageData(row.width,row.height),v=pixels.data;
+ for(let i=0;i<raw.length;i+=4){
+  const idx=raw[i];if(!idx)continue;
+  const k=(raw[i-4]&&raw[i+4]&&raw[i-row.width*4]&&raw[i+row.width*4])?1:.83;
+  const c=palette[idx];v[i]=k*c[0];v[i+1]=k*c[1];v[i+2]=k*c[2];v[i+3]=255;
+ }
+ ctx.putImageData(pixels,0,0)
+}
+function locate(p){
+ const n=p.meters.length;
+ if(position>p.length+1e-6)return null;
+ let i=0;while(i<n-1 && position>=p.meters[i])i++;
+ const start=p.meters[i-1]||0;
+ const t=Math.max(0,Math.min(1,(position-start)/Math.max(1e-10,p.meters[i]-start)));
+ return {xy:p.xy[i].map((v,j)=>v+t*(p.xy[i+1][j]-v)),db:p.db[i]}
+}
+function frame(row,map,full,mini=false){
+ const [x,z]=row.origin,w=map.clientWidth,h=map.clientHeight;
+ let view;
+ const bounds=pts=>{
+  const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),b=Math.max(...zs);
+  const s=Math.min((w-(mini?42:full?48:Math.min(134,w*.31)))/(r-l+.16),(h-(mini?42:full?60:103))/(b-t+.16),185);
+  return {x:(l+r)/2,z:(t+b)/2-(mini?0:6/s),s}
+ };
+ const routes=row.paths.base.xy.concat(row.paths.alt.xy);
+ view=bounds(routes);
+ const extended=bounds(routes.concat([row.site]));
+ if(extended.s>.85*view.s)view=extended;
+ if(full)view=bounds([[x,z],[x+row.width*.02,z+row.height*.02],row.site]);
+ return view
+}
+function fit(){
+ view=frame(row,map,full);
+ drawMap()
+}
+function zoom(factor,x=width/2,y=height/2){
+ const s=Math.max(3,Math.min(520,view.s*factor));
+ view.x+=(x-width/2)*(1/view.s-1/s);view.z+=(y-height/2)*(1/view.s-1/s);view.s=s;drawMap()
+}
+function drawMap(){
+ if(!map.clientWidth)return;
+ width=map.clientWidth;height=map.clientHeight;
+ const outside=Math.abs(row.site[0]-view.x)*view.s>width/2-16||Math.abs(row.site[1]-view.z)*view.s>height/2-14;
+ $('frame').textContent=full?'聚焦路线':outside?'查看全层与 AP':'查看全层';
+ paint(map,row,raw?layer:null,view,full,pointer,false);
+}
+function paint(map,row,layer,view,full,pointer,mini){
+ const [ctx,w,h]=canvas(map);
+ const s=view.s,screen=p=>[w/2+(p[0]-view.x)*s,h/2+(p[1]-view.z)*s];
+ const [ox,oz]=screen(row.origin),{base:a,alt:b}=row.paths;
+ if(layer){
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(layer,ox-.01*s,oz-.01*s,row.width*.02*s,row.height*.02*s)
+ }
+ ctx.lineJoin=ctx.lineCap='round';
+ function route(p,color,weight,dash=[]){
+  ctx.beginPath();p.xy.forEach((q,i)=>{const [x,y]=screen(q);if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
+  ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])
+ }
+ const k=mini ? .68 : full ? .76 : 1;
+ route(a,'#ffffffed',8*k);route(b,'#ffffffed',9*k);
+ route(b,B,5*k);route(a,A,3.9*k,[8*k,6*k]);
+ function mark(p,label,color,r){
+  const [x,y]=screen(p);
+  ctx.beginPath();
+  if(label==='AP')ctx.roundRect(x-r-3,y-r,2*r+6,2*r,5);
+  else ctx.arc(x,y,r,0,2*Math.PI);
+  ctx.fillStyle=color;ctx.shadowColor='#19394077';ctx.shadowBlur=5;ctx.fill();ctx.shadowBlur=0;
+  ctx.strokeStyle='white';ctx.lineWidth=2.3;ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';
+  ctx.font='bold '+(mini||full?10:12)+'px Arial';ctx.fillText(label,x,y+.5)
+ }
+ mark(row.site,'AP','#974108',mini?8:full?9:11);
+ mark(a.xy[0],'S','#173348',mini?8:full?9:12); mark(a.xy[a.xy.length-1],'G','#173348',mini?8:full?9:12);
+ if(pointer)for(const [p,color] of [[a,A],[b,B]]){
+  const q=locate(p);if(q&&position>.04&&p.length-position>.04)mark(q.xy,'',color,6.5)
+ }
+ if(mini)return;
+ const m=[10,5,2,1,.5,.2,.1].find(v=>v*s<Math.min(110,w*.26))||.1,bar=m*s;
+ ctx.fillStyle='#ffffffef';ctx.beginPath();ctx.roundRect(11,h-38,bar+61,26,6);ctx.fill();
+ ctx.strokeStyle=ctx.fillStyle='#244157';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(21,h-27);ctx.lineTo(21,h-23);ctx.lineTo(21+bar,h-23);ctx.lineTo(21+bar,h-27);ctx.stroke();
+ ctx.font='600 11px Arial';ctx.textAlign='left';ctx.fillText(m+' m',29+bar,h-24.5);
+}
+let drag;
+map.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,view.x,view.z];map.setPointerCapture(e.pointerId)});
+map.addEventListener('pointermove',e=>{if(!drag)return;view.x=drag[2]-(e.clientX-drag[0])/view.s;view.z=drag[3]-(e.clientY-drag[1])/view.s;drawMap()});
+map.addEventListener('lostpointercapture',()=>{drag=null});
+map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,e.offsetX,e.offsetY)},{passive:false});
+function drawChart(){
+ const [ctx,w,h]=canvas(chart),small=window.innerWidth<=830;
+ const l=small?51:61,r=w-(small?18:26),top=11,gap=13,depth=(h-top-28-gap)/2;
+ const {base:a,alt:b}=row.paths,m=Math.max(a.length,b.length),x=v=>l+v*(r-l)/m;
+ const min=Math.floor(Math.min(...a.db,...b.db)/10)*10, max=Math.max(-40,Math.ceil(Math.max(...a.db,...b.db)/10)*10);
+ const read=p=>{const q=locate(p);return q?q.db.toFixed(1)+' dBm':'已到达'};
+ $('read').innerHTML='<span>'+f(position)+' m</span><strong style="color:'+A+'">'+read(a)+'</strong><strong style="color:'+B+'">'+read(b)+'</strong>';
+ axis={l,r,m};
+ function line(x1,y1,x2,y2,color,dash=[]){
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=1;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])
+ }
+ ctx.textBaseline='middle';
+ const step=[.5,1,2,3,4,5,10].find(v=>v*(r-l)/m>=58)||10;
+ for(const [p,c,start,label] of [[a,A,top,'最短路'],[b,B,top+depth+gap,'优化路']]){
+  const y=v=>start+depth*(max-v)/(max-min),end=x(p.length);
+  ctx.fillStyle='#f6fafb';ctx.fillRect(l,start,end-l,depth);
+  ctx.fillStyle='#fef0ea';ctx.fillRect(l,y(-75),end-l,start+depth-y(-75));
+  ctx.fillStyle='#697d89';ctx.font='11px Arial';ctx.textAlign='center';
+  for(let v=0;v<=m;v+=step){
+   line(x(v),start,x(v),start+depth,'#e1e8e9');
+   if(p===b&&x(v)<r-57)ctx.fillText(v,x(v),h-12)
+  }
+  if(p===b){ctx.textAlign='right';ctx.fillText(f(m)+' m',r,h-12)}
+  line(l,y(-75),end,y(-75),'#c97556',[5,4]);
+  ctx.textAlign='right';ctx.fillStyle=c;ctx.font='600 11px system-ui';ctx.fillText(label,l-9,start+4);
+  ctx.fillStyle='#a3442a';ctx.font='11px Arial';ctx.fillText('−75',l-9,y(-75));
+  ctx.fillStyle='#697d89';ctx.fillText('−'+Math.abs(min),l-9,start+depth-4);if(y(-75)-start>29)ctx.fillText('−'+Math.abs(max),l-9,start+17);
+  ctx.beginPath();ctx.moveTo(l,y(p.db[0]));
+  p.db.forEach((db,i)=>{if(i)ctx.lineTo(x(p.meters[i-1]),y(db));ctx.lineTo(x(p.meters[i]),y(db))});
+  ctx.lineWidth=1.55;ctx.lineJoin='round';ctx.strokeStyle=c;ctx.stroke();
+  const q=locate(p);
+  line(x(position),start,x(position),start+depth,'#203e5180');
+  if(q){
+   ctx.beginPath();ctx.arc(x(position),y(q.db),4,0,Math.PI*2);
+   ctx.fillStyle=c;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='white';ctx.stroke()
+  }
+ }
+}
+function updateCursor(v){
+ position=Math.max(0,Math.min(axis.m,v));meter.value=position;pointer=true;drawMap();drawChart()
+}
+chart.addEventListener('pointermove',e=>updateCursor((e.offsetX-axis.l)/(axis.r-axis.l)*axis.m));
+chart.addEventListener('pointerdown',e=>updateCursor((e.offsetX-axis.l)/(axis.r-axis.l)*axis.m));
+meter.addEventListener('input',()=>updateCursor(Number(meter.value)));
+init();
+</script>
+</body>
+</html>
