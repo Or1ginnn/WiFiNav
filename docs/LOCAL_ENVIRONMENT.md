@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-24 22:37 室内扫描与整图。** 在服务器 `96bdaab` 上沿用独立诊断目录，用 LLVM CPU 低优先级进程完成 24 块整层试验，临时 HOME、TMPDIR 和 XDG_CACHE_HOME 均在独立内存盘目录下。HM3D 纹理由现有 basisu 解码器读取。归档 `runtime/diagnostics/wifinav_fc_scene08_20261224_run01/indoor_l1_field_1224.zip` 的 68 个文件与本机核验相符，服务器原仓库和正式队列未改。[复现与核验](experiments/wifinav_indoor_field_2026-12-24.md)。
+
 **2026-12-24 22:26 信号场复核。** 在服务器上以 CPU 独立验证，沿用上一轮目录，新增 `signal_audit_1224.zip`，已核对 35 份数据的服务器与本机副本。[完整复现方法](experiments/wifinav_field_audit_2026-12-24.md)。初期只设 TMPDIR 和 XDG_CACHE_HOME 时 Dr.Jit 仍在用户主目录写入 LLVM 编译缓存。共享文件系统 22:19 的可用 inode 降至 0，旧 wave10 fine 写入遇到 SQLite 错误。对本轮时段新写入的 883 个 LLVM 编译缓存，核验归档与本机副本后移除内容一致的散件。后续探针另设临时 HOME 隔离缓存。原调度 22:21 在已空闲的 0、1、2 卡自动续算，未切换公式。两库 quick_check 均为 ok，确认 143360 与 147456 两个单元的收据，检查当时 172 块内容哈希一致。未更改其他用户、正式作业代码或主仓内容。22:26 剩约 1,189 个 inode。
 
 **2026-12-24 22:13 独立载频复验。** 服务器 `96bdaab`，本机分支 `64a84b7` 对应实验代码位于独立目录 `runtime/diagnostics/wifinav_fc_scene08_20261224_run01/code`，仅本次进程使用该导入路径，未修改运行中仓库或已冻结队列。使用 Sionna RT 2.2.0 的 LLVM CPU 后端和 Habitat 环境。12 个整图进程正常退出。正式 wave10 fine 仍由 GPU 1 运行旧版，0、2、3 有其他使用者。可用空间约 3.5 TB，空闲 inode 约 1,354 个。下一轮写入前复核文件数，优先用分块数据库或打包存储。关键产物在本机和服务器已核对 SHA-256。[命令、结果及限制](experiments/wifinav_fc_scene_2026-12-24.md)。
