@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-24 旋转对照。** 复用上一轮 CPU 隔离环境和 `runtime/diagnostics/wifinav_fc_scene08_20261224_run01`，在私有 `/dev/shm` 下运行整层 24 分块、384 点预算对照及 60 点剖面，不占 GPU。新增 `rotation_audit_1224.zip`，本机和服务器均核对 92 项及哈希后清理本轮专用临时目录。[复现与验收](experiments/wifinav_rotation_2026-12-24.md)。
+
 **2026-12-24 22:37 室内扫描与整图。** 在服务器 `96bdaab` 上沿用独立诊断目录，用 LLVM CPU 低优先级进程完成 24 块整层试验，临时 HOME、TMPDIR 和 XDG_CACHE_HOME 均在独立内存盘目录下。HM3D 纹理由现有 basisu 解码器读取。归档 `runtime/diagnostics/wifinav_fc_scene08_20261224_run01/indoor_l1_field_1224.zip` 的 68 个文件与本机核验相符，服务器原仓库和正式队列未改。[复现与核验](experiments/wifinav_indoor_field_2026-12-24.md)。
 
 **2026-12-24 22:26 信号场复核。** 在服务器上以 CPU 独立验证，沿用上一轮目录，新增 `signal_audit_1224.zip`，已核对 35 份数据的服务器与本机副本。[完整复现方法](experiments/wifinav_field_audit_2026-12-24.md)。初期只设 TMPDIR 和 XDG_CACHE_HOME 时 Dr.Jit 仍在用户主目录写入 LLVM 编译缓存。共享文件系统 22:19 的可用 inode 降至 0，旧 wave10 fine 写入遇到 SQLite 错误。对本轮时段新写入的 883 个 LLVM 编译缓存，核验归档与本机副本后移除内容一致的散件。后续探针另设临时 HOME 隔离缓存。原调度 22:21 在已空闲的 0、1、2 卡自动续算，未切换公式。两库 quick_check 均为 ok，确认 143360 与 147456 两个单元的收据，检查当时 172 块内容哈希一致。未更改其他用户、正式作业代码或主仓内容。22:26 剩约 1,189 个 inode。
