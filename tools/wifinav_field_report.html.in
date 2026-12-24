@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiFiNav · 相邻 2 cm 信号突变诊断</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#173141;font:15px/1.6 -apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1180px;padding:24px;margin:auto}header,.row,.legend{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}header{color:#126a6e;font-weight:600;letter-spacing:1px;font-size:13px}h1{font-size:28px;margin:9px 0 0}h2{font-size:19px;margin:0}p{margin:4px 0;color:#466378}.pair{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:14px 0 10px}figure,section{border:1px solid #d9e3e8;background:white;border-radius:12px;padding:15px 17px;margin:0;min-width:0}section{margin-top:14px;padding:18px 21px}figure .row{height:36px;gap:5px}select{background:#fff;color:#164862;font:inherit;font-size:14px;padding:6px 8px;border:1px solid #c5d7e0;border-radius:6px;max-width:100%}canvas{width:100%;display:block}figure canvas{margin:8px auto 12px;cursor:crosshair;image-rendering:pixelated;border-radius:5px}small,.legend{color:#526e7e;font-size:13px}.bar{display:inline-block;width:178px;height:10px;margin:0 6px;background:linear-gradient(90deg,#943148,#e58b58,#f8ecc3,#5abca8,#006356);border-radius:4px}b{font-weight:650}.n{font-size:20px;display:block}.numbers{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.numbers div+div{border-left:1px solid #dce5e8;padding-left:15px}.tag{font-size:13px;color:#896026;background:#fff0d7;padding:3px 8px;border-radius:5px}.blue{color:#1667ae}.red{color:#b44812}.legend span{display:inline-flex;align-items:center}#chart{height:215px}table{width:100%;border-collapse:collapse;margin:12px 0}td,th{text-align:right;padding:7px;border-bottom:1px solid #e4eaec}td:first-child,th:first-child{text-align:left}#readout{min-height:24px;color:#1c576f}#take{margin-top:11px;border-left:3px solid #288581;padding-left:12px;font-size:14px}.scroll{overflow:auto}#matrix{min-width:625px}#chartnote{font-size:13px;color:#5e7181}@media(max-width:760px){main{padding:12px}.pair{grid-template-columns:1fr}h1{font-size:23px}.bar{width:96px}figure .row{height:auto}.numbers div+div{padding-left:7px}.numbers small{font-size:12px}section{padding:12px}}
+</style>
+<main>
+<div id="maps"><header><span>WIFINAV　/　信号场复核</span><span>bCPU9suPUw9 · L1　/　AP 42　/　5.54 GHz</span></header>
+<h1>为什么移动 2 cm，信号能相差 64 dB？</h1>
+<p>放大全层跳变最大的区域，宽 1.60 m、高 1.00 m。每个色块是一次 2 cm 网格采样，灰色为未采样区。两侧色标相同，未平滑。</p>
+<div class="pair">
+<figure><div class="row"><h2>原模型 · 已修正载频相位</h2><small>无绕射</small></div><canvas id="base"></canvas><div id="left" class="numbers"></div></figure>
+<figure><div class="row"><h2>同区域复算</h2><select id="mode"><option value="joined">合并重合顶点 ＋ 劈形绕射</option><option value="both">合并重合顶点 ＋ 两类绕射</option><option value="free">原网格 ＋ 两类绕射</option></select></div><canvas id="other"></canvas><div id="right" class="numbers"></div></figure></div>
+<div class="legend"><span>−110<i class="bar"></i>−40 dBm　中点 −75</span><span>白框标记相同的两个格点　·　悬停对照读数</span><span>2,715 点　/　5,287 对相邻点</span></div>
+<div id="take"></div>
+<div id="readout"></div></div>
+<section><div class="row"><h2>沿白框每毫米取样一次</h2><select id="budget"><option value="200000">每批 20 万条射线</option><option value="1000000">每批 100 万条射线</option></select></div>
+<p><b class="red">原模型</b>　与　<b class="blue">右侧试验</b>　·　横轴为位置偏移，浅色带为镜像法找到单次反射的范围。</p>
+<canvas id="chart"></canvas><p id="chartnote"></p></section>
+<section><div class="row"><h2>同一块墙面，增加射线数后反而漏掉反射</h2><span class="tag">仅检查这段 4 cm 的剖面</span></div>
+<p>独立枚举 83,383 个三角面，按镜像法求反射点，并检查收发两段是否无遮挡。编号 19695 的墙面三角片面积约 20.3 cm²，−7 至 +14 mm 共 22 个采样点有几何解。</p>
+<div class="scroll"><table id="matrix"><thead><tr><th>原模型每批射线数</th><th>找到该反射</th><th>−20 mm</th><th>0 mm</th><th>两点差值</th></tr></thead><tbody id="runs"></tbody></table></div>
+<p>原网格按顶点编号统计有 250,099 条只属于一个面的边。合并完全重合的顶点后降至 12,661 条，三角面的位置和顺序不变。只合并顶点、不开绕射时，此剖面的大跳变仍然存在。</p>
+<p>两类绕射指劈形绕射和自由边绕射。三种试验都可能改变覆盖水平。未使用实测校准，不能凭图更平滑判定更准确。图中为固定阵列的无噪声接收功率。</p></section>
+</main>
+<script>
+const d=__DATA__,q=k=>document.getElementById(k),fmt=x=>x.toFixed(2),int=x=>x.toLocaleString('en-US');
+const colors=['943148','e58b58','f8ecc3','5abca8','006356'].map(c=>[0,2,4].map(i=>parseInt(c.slice(i,i+2),16)));
+const look=new Map(d.coords.map(([x,y],i)=>[y*80+x,i]));
+function paint(id,key,place){
+ const el=q(id);el.width=960;el.height=600;let c=el.getContext('2d');c.fillStyle='#e7edf1';c.fillRect(0,0,960,600);
+ d.coords.forEach(([x,y],i)=>{const v=d.maps[key][i],s=Math.max(0,Math.min(4,(v+110)/17.5)),p=Math.min(3,Math.floor(s)),rgb=colors[p].map((v,j)=>Math.round(v+(s-p)*(colors[p+1][j]-v)));
+ c.fillStyle='rgb('+rgb.join(',')+')';c.fillRect(x*12,y*12,12,12)});
+ for(let [col,w] of [['#123445',7],['white',4]]){c.lineWidth=w;c.strokeStyle=col;c.strokeRect(56*12-3,26*12-3,30,18)}
+ const m=d.stats[key],metric=(k,v)=>'<div><small>'+k+'</small><b class="n">'+v+'</b></div>';
+ q(place).innerHTML=metric('白框内两点差',fmt(m.pair)+' dB')+metric('相邻差 ≥10 dB',int(m.jump10)+' 对')+metric('低于 −75 dBm',int(m.weak)+' 点');
+ el.onpointermove=e=>{const r=el.getBoundingClientRect();read(Math.floor(80*(e.clientX-r.left)/r.width),Math.floor(50*(e.clientY-r.top)/r.height))};
+ el.onpointerleave=()=>read(57,26)
+}
+function read(x,y){const i=look.get(y*80+x);q('readout').textContent=i===undefined?'未采样区域':'格点 ('+(320+x)+', '+(130+y)+')　原模型 '+fmt(d.maps.base[i])+' dBm　　试验 '+fmt(d.maps[q('mode').value][i])+' dBm'}
+function chart(){
+ const el=q('chart'),w=el.clientWidth,h=215;
+ el.width=2*w;el.height=2*h;const c=el.getContext('2d');c.scale(2,2);
+ const x=m=>43+(w-67)*(m+20)/40,y=v=>10+(-v-50)*2.25;
+ c.fillStyle='#eaf5f2';c.fillRect(x(-7),10,x(14)-x(-7),y(-125)-10);
+ c.font='12px sans-serif';c.fillStyle='#577182';
+ for(const v of [-50,-65,-75,-90,-105,-120]){c.fillText(v,5,y(v)+4);c.strokeStyle=v===-75?'#866246':'#dae4e8';c.beginPath();c.setLineDash(v===-75?[6,4]:[]);c.moveTo(43,y(v));c.lineTo(x(20),y(v));c.stroke()}
+ c.setLineDash([]);c.textAlign='center';for(let m=-20;m<=20;m+=w<600?10:5)c.fillText(m===20?'20 mm':m,x(m),201);
+ const key=q('mode').value,n=q('budget').value,l=d.scans['scan-'+n+'-120-0'],r=d.scans[(key==='free'?'':'weld-')+'scan-'+n+'-120-'+(key==='joined'?1:2)];
+ for(const [s,col] of [[l,'#bb541a'],[r,'#1465b4']]){
+ c.beginPath();c.strokeStyle=c.fillStyle=col;c.lineWidth=1.9;
+ s.values.forEach((v,i)=>c[i?'lineTo':'moveTo'](x(i-20),y(v)));c.stroke();
+ s.values.forEach((v,i)=>{c.beginPath();c.arc(x(i-20),y(v),2.4,0,2*Math.PI);c.fill()})}
+ q('chartnote').textContent='最大 1 mm 跳变　原模型 '+fmt(l.jump)+' dB　·　试验 '+fmt(r.jump)+' dB。点之间的连线仅用于阅读。射线数切换只影响剖面。';
+}
+function update(){
+ const key=q('mode').value,s=d.stats[key];paint('base','base','left');paint('other',key,'right');read(57,26);
+ q('take').textContent='两张图均为每批 20 万条射线。试验区相邻功率差的第 95 百分位从 '+fmt(d.stats.base.p95)+' 降到 '+fmt(s.p95)+' dB。低于门槛的点少了 '+(d.stats.base.weak-s.weak)+' 个，需实测确认是否高估覆盖。';chart()
+}
+for(const n of [200000,1000000,2000000]){
+ const a=d.scans['scan-'+n+'-120-0'];
+ q('runs').insertAdjacentHTML('beforeend','<tr><td>'+n/10000+' 万</td><td>'+a.matches+' / 22</td><td>'+fmt(a.values[0])+' dBm</td><td>'+fmt(a.values[20])+' dBm</td><td>'+fmt(a.pair)+' dB</td></tr>')
+}
+q('mode').onchange=update;q('budget').onchange=chart;window.addEventListener('resize',chart);update();
+</script>
