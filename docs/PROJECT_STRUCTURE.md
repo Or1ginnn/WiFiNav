@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+- `tools/wifinav_jump_repeat.py` 复核旋转前后相邻位置的突变并对比同一批射线相干与非相干功率，输入与输出见[突变复核记录](experiments/wifinav_rotation_2026-12-24.md#4-相邻格点突变与相位干涉)。
+
 - [整屋旋转与门反射对照](experiments/wifinav_rotation_2026-12-24.md)使用 `tools/wifinav_field_transect.py`、`tools/wifinav_field_mirrors.py`、`tools/wifinav_door_footprint.py`。`tools/wifinav_rotation.py` 和同名 HTML 模板生成私有离线页、指标，测试见 `tests/test_wifinav_rotation.py`。
 
 - [同场景室内扫描与整层信号对照](experiments/wifinav_indoor_field_2026-12-24.md)由 `tools/wifinav_field_transect.py` 整层模式计算，`tools/wifinav_scene_field.py` 和同名 HTML 模板导出俯视图、斜视图和相同机位的纹理及结构视图。
