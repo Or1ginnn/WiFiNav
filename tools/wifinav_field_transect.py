@@ -40,7 +40,7 @@ def welded_world(structure, scratch, thickness, rotate=0):
     return world
 
 
-def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, whole=0, rotate=0, probe=0):
+def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, whole=0, rotate=0, probe=0, *, nic=None):
     assert os.environ['CUDA_VISIBLE_DEVICES']==''
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
@@ -65,12 +65,22 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, w
     mm = np.arange(-20,21)
     pts = np.tile(xyz[j],(len(mm),1))
     pts[:,0] += .001*mm
+    if nic is not None:
+        # Collect fresh Paths.a at this frequency, avoiding legacy field power.
+        assert probe==2 and meta['key']=='bCPU9suPUw9.L1.42'
+        assert nic['id']=='go2-ax210-vht80-pilot-1' and nic['tx_dbm']==TX_DBM
+        assert nic['rx_height_m']==g['config']['rx_height_above_floor_m']
+        assert nic['tx_height_m']==g['config']['ap_height_above_floor_m']
     if rotate or probe:
         assert weld and rotate in (0,1) and probe in (0,1,2)
         if probe==2:
             assert not total and not whole and diffraction==1 and thickness==120
             mm = np.arange(90,150)  # grid z, not millimetres, in the fan scan
-            pts = xyz[[pairs[290,z] for z in mm]]
+            coords = [(290,int(z)) for z in mm]
+            if nic is not None:
+                coords.extend((x,200) for x in range(290,308))
+                mm = np.arange(len(coords))
+            pts = xyz[[pairs[p] for p in coords]]
         else:
             assert whole
     if total:
@@ -102,11 +112,16 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, w
         name = 'rot90-'+name
     if probe:
         name = ('fan-' if probe==2 else 'probe-')+name
+    if nic is not None:
+        name = nic['id']+'-'+name
     scratch = dest/name
     scratch.mkdir(exist_ok=True)
     world,structure = make_scene(g,scratch)
     if weld:
         world = welded_world(structure,scratch,thickness,rotate)
+    if nic is not None:
+        world.frequency = nic['center_hz']
+        assert abs(float(np.asarray(world.frequency).item())-nic['center_hz'])<512
     if thickness!=120:
         list(world.radio_materials.values())[0].thickness = thickness/1000.
     print(name, 'material',[(k,str(v.thickness)) for k,v in world.radio_materials.items()])
@@ -160,8 +175,14 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, w
             top = sorted(row,key=lambda r:-abs(r[3]))
             rays = [dict(types=seq,vertices=v,tau=t,real=a.real,imag=a.imag,theta=h,phi=p,
                          db=float(TX_DBM+20*np.log10(abs(a)))) for seq,v,t,a,h,p,spec in top if abs(a)]
-            output.append(dict(mm=int(mm[len(output)]),db=power(row) if row else None,rays=rays))
+            if nic is not None:
+                output.append(dict(ij=coords[len(output)],rays=rays))
+            else:
+                output.append(dict(mm=int(mm[len(output)]),db=power(row) if row else None,rays=rays))
         if total:
+            print(b,len(output))
+            continue
+        if nic is not None:
             print(b,len(output))
             continue
         print(b,[round(v['db'],1) if v['db'] else None for v in output[b:]])
@@ -171,6 +192,11 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, w
         np.savez_compressed(dest/(name+'.npz'),model=MODEL,field=meta['field'],
                             ids=ids,db=data[:,0],count=data[:,1],diff=data[:,2],
                             turns=rotate,probe=probe,budget=budget)
+        return
+    if nic is not None:
+        data = dict(profile=nic,source_field=meta['field'],site=meta['key'],turns=rotate,
+                    budget=budget,tx=tx.tolist(),rx=rx.tolist(),samples=output)
+        (dest/(name+'.json')).write_text(json.dumps(data,allow_nan=False))
         return
     data = dict(model=MODEL,field=meta['field'],grid=[377,156],tx=tx.tolist(),rx=rx.tolist(),
                 budget=budget,weld=weld,mm_thickness=thickness,diffraction=diffraction,samples=output)

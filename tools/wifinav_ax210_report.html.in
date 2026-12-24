@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Go2 双天线 · AP 42 接收功率与 CSI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f7;color:#18364a;font:15px/1.52 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1090px;margin:22px auto;padding:0 18px}header,article{margin-bottom:14px}article{background:white;border:1px solid #d5e1e4;border-radius:13px;padding:19px 23px}h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:17px}p,small{font-size:14px;color:#4b6371}strong{font-size:21px;display:block;color:#18364a}header b{font-size:13px;color:#08746c;letter-spacing:1.6px}.row,.set{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.row{justify-content:space-between}.set{margin:4px 0}.legend{display:flex;gap:16px;margin-top:5px;font-size:14px}.legend b:first-child{color:#006d7e}.legend b:last-child{color:#b25222}button{padding:6px 10px;border-radius:7px;color:#325360;background:white;border:1px solid #aec4cb;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#19475a;color:white}canvas{display:block;width:100%;height:184px}#line{cursor:crosshair}input{width:100%;accent-color:#186575}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}.stats div{background:#f0f5f6;border-radius:6px;padding:8px 12px;color:#52707c;font-size:13px}#cut{padding:0 9px;color:#006d7e;font-size:13px}#phase{height:123px}hr{border:0;border-top:1px solid #e4ebed;margin:15px 0}a{color:#006d7e}
+@media(max-width:670px){.stats{grid-template-columns:1fr 1fr}main{padding:0 9px}article{padding:14px}h1{font-size:21px}button{font-size:13px}strong{font-size:17px}}
+</style>
+<main><header>
+<b>WIFINAV　·　GO2 EDU　/　AX210 候选配置</b>
+<h1>双天线接收功率与同位置 CSI</h1>
+<p>HM3D 第 8 题所在楼层　·　AP 42　·　5.210 GHz　·　VHT 80 MHz　·　单流　·　天线间距 27 mm</p>
+</header>
+<article>
+<div class="row"><h2>相对位置不变，复算两组功率</h2><div class="set" id="cutset"><button>异常段 · 18 点</button><button>条纹段 · 60 点</button></div></div>
+<div class="legend"><b>●　原方向</b><b>●　整屋与阵列同转 90°</b></div>
+<canvas id="line" aria-label="两方向功率对照"></canvas>
+<input type="range" min="0" max="17" value="7" aria-label="选择格点" id="slider">
+<div id="cut"></div>
+<div class="stats" id="metrics"></div>
+<p>每隔 2 cm 采样。各天线先对子载波求平均功率，再对两个接收链做线性平均。数值是理想接收功率，未模拟网卡的增益、噪声、量化或丢包。</p>
+</article>
+<article>
+<div class="row"><h2>所选位置的频率响应</h2><div class="set" id="turnset"><button>原方向</button><button>转 90°</button></div></div>
+<div class="legend"><b id="r1"></b><b id="r2"></b></div>
+<canvas id="freq" aria-label="两根天线每个子载波的信道增益"></canvas>
+<hr>
+<h2>两根天线之间的相位差</h2>
+<canvas id="phase" aria-label="两根天线之间的相位差"></canvas>
+<p>横轴为 VHT80 占用子载波号，避开直流与保护频点。相位差为第二根相对第一根，折回 ±180°。实机将按记录中的有效频点和天线顺序对齐。</p>
+</article>
+<article><h2>公开记录和仿真分别验证了什么</h2>
+<p>两份 AX210 历史记录均为 2.412 GHz、20 MHz。同帧含双链接收强度和复数 CSI 的记录共 16,997 条，其中 1,424 条的基础时间戳为零。上图为本项目的 5 GHz 仿真，尚无同场景真机对照。</p>
+<p>本次专门选了两段容易出错的位置，78 点中有 29 点在旋转后相差超过 3 dB。可在<a href="../invariance/index.html">此前的四天线诊断页</a>查找相同位置。两版的频率和阵列配置不同，不能直接归因于网卡。</p>
+</article></main>
+<script>
+const D=__PAYLOAD__, get=id=>document.getElementById(id),palette=['#006d7e','#b25222']
+let cut=0,turn=0;const slider=get('slider')
+function chart(id,x,series,min,max,yticks,xticks,label,unit,focus){
+ const c=get(id),w=c.clientWidth,h=c.clientHeight
+ c.width=w*2;c.height=h*2;const g=c.getContext('2d');g.scale(2,2)
+ const X=t=>51+(w-80)*(t-x[0])/(x.at(-1)-x[0]),Y=t=>16+(h-45)*(max-t)/(max-min)
+ g.lineJoin="round";g.font="12px system-ui";g.textAlign="right"
+ for(let y of yticks){g.fillStyle='#dce6e7';g.fillRect(51,Y(y),w-80,1);g.fillStyle='#476374';g.fillText(y,44,Y(y)+4)}
+ g.textAlign='center';for(let v of xticks)g.fillText(v,X(v),h-8)
+ g.fillText(label,25,11);g.fillText(unit,w-12,h-8)
+ if(focus!==undefined){g.fillStyle='#f6dfac88';g.fillRect(X(x[focus])-6,12,12,h-37)}
+ series.forEach((data,i)=>{g.beginPath();g.strokeStyle=palette[i];g.lineWidth=id==='line'?2.3:1.7
+ data.forEach((v,j)=>{if(!j||x[j]-x[j-1]>2||(id==='phase'&&Math.abs(v-data[j-1])>180))g.moveTo(X(x[j]),Y(v));else g.lineTo(X(x[j]),Y(v))});g.stroke()
+ if(focus!==undefined){g.fillStyle=palette[i];data.forEach((v,j)=>{g.beginPath();g.arc(X(x[j]),Y(v),focus===j?5:2.3,0,Math.PI*2);g.fill()})}})
+}
+function render(){
+ const s=cut?0:60,n=cut?60:18,j=+slider.value,k=s+j,p=D[turn],x=Array.from({length:n},(_,i)=>2*i),a=D[0].pow[k],b=D[1].pow[k]
+ chart('line',x,D.map(o=>o.pow.slice(s,s+n)),-100,-40,[-100,-85,-70,-55,-40],cut?[0,20,40,60,80,100,118]:[0,6,12,18,24,30,34],'dBm','cm',j)
+ get('cut').textContent='格点 ('+p.ij[k].join(', ')+')　距本段起点 '+2*j+' cm　·　拖动上方滑块，或点选曲线'
+ get('metrics').innerHTML=[['原方向 / dBm',a.toFixed(2)],['转 90° / dBm',b.toFixed(2)],['同点绝对差 / dB',Math.abs(a-b).toFixed(2)],['本段差值 > 3 dB',x.filter((_,i)=>Math.abs(D[0].pow[s+i]-D[1].pow[s+i])>3).length+' / '+n]].map(([s,v])=>'<div>'+s+'<strong>'+v+'</strong></div>').join('')
+ for(let i=0;i<2;i++)get('r'+(i+1)).textContent='●　天线 '+(i+1)+'　'+p.chain[k][i].toFixed(2)+' dBm'
+ const low=5*Math.floor((Math.min(...p.gain[k].flat())-1)/5),high=5*Math.ceil((Math.max(...p.gain[k].flat())+1)/5)
+ chart('freq',p.bins,p.gain[k],low,high,[low,(low+high)/2,high],[-122,-60,0,60,122],'dB','k')
+ chart('phase',p.bins,[p.phase[k]],-180,180,[-180,0,180],[-122,-60,0,60,122],'°','k')
+}
+function select(id,fn){const bs=[...get(id).children];bs.forEach((b,i)=>{b.setAttribute('aria-pressed',i===0);b.onclick=()=>{bs.forEach(t=>t.setAttribute('aria-pressed',t===b));fn(i);render()}})}
+select('turnset',i=>turn=i);select('cutset',i=>{cut=i;slider.max=i?59:17;slider.value=i?12:7})
+slider.oninput=render;get('line').onclick=e=>{slider.value=Math.round(+slider.max*(e.offsetX-51)/(e.target.clientWidth-80));render()}
+window.onresize=render;render()
+</script></html>

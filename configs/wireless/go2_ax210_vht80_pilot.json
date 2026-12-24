@@ -1,0 +1,17 @@
+{
+  "id": "go2-ax210-vht80-pilot-1",
+  "status": "uncalibrated",
+  "mode": "VHT-SU",
+  "primary_channel": 36,
+  "center_hz": 5210000000,
+  "bandwidth_hz": 80000000,
+  "fft_size": 256,
+  "active_ranges_inclusive": [[-122, -2], [2, 122]],
+  "num_sts": 1,
+  "num_rx": 2,
+  "baseline_m": 0.027,
+  "tx_dbm": 15,
+  "antenna_pattern": "iso-V",
+  "rx_height_m": 0.60,
+  "tx_height_m": 1.60
+}
