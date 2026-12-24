@@ -1,0 +1,60 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav｜第 08 题的亮带和相位</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#163349;margin:0;background:#f0f5f6;font-variant-numeric:tabular-nums}main{width:min(94%,1120px);margin:20px auto}
+header{color:white;background:#132f42;padding:14px 4%;font-weight:bold}header span{color:#9addd5;float:right;font-size:13px}
+h1{font-size:24px;margin:0}p{color:#476073;margin:5px 0}section{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}
+article{margin-top:15px;background:white;border:1px solid #d5e1e6;padding:18px;border-radius:13px;min-width:0}h2{font-size:17px;margin:0 0 10px}
+select{font:inherit;font-size:13px;padding:5px;border-radius:7px;color:#074a51;background:#edf6f5;border:1px solid #bee0db;float:right}svg{width:100%;display:block;font:13px -apple-system,sans-serif;overflow:visible}
+strong{color:#006e60}table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}th,td{padding:7px 3px;border-bottom:1px solid #dce5e9}th{color:#597183;font-weight:500}td:first-child,th:first-child{text-align:left}.sub{font-size:13px}.keys{display:flex;gap:16px;flex-wrap:wrap;color:#436178;font-size:13px}.keys b{font-size:15px}
+.note{padding:10px 12px;background:#f1f7f8;border-radius:8px;min-height:76px;font-size:14px}input{width:88%;margin:3px 0 10px 9%;accent-color:#087765}#rg{padding-top:3px}
+@media(max-width:840px){section{display:block}header span{display:none}h1{font-size:20px}h2{font-size:16px}article{padding:12px}table{font-size:12px}select{max-width:115px}.keys{gap:6px}}
+</style>
+<header>WiFiNav　/　无线仿真复核<span>场景 QaLdnwvtxbs　·　L1　·　AP 125　·　5.54 GHz</span></header>
+<main><h1>第 08 题的亮带和临界信号</h1>
+<p>固定场景和 AP。左图横穿路线 9 m 附近的亮带，右图检查另外两处可能改变路线判定的短段。</p>
+<section>
+<article>
+<select id="budget" aria-label="横截面射线数"><option value="200000">20 万条射线</option><option value="1000000">100 万条射线</option></select>
+<h2>每隔 1 mm 重新追踪一次</h2>
+<div class="keys"><span style="color:#087665">━ 补全载频相位</span><span style="color:#6555c7">┅ 原公式</span><span style="color:#b45129">··· 各径功率相加</span></div>
+<svg id="trace" viewBox="0 0 540 258"></svg>
+<input type="range" min="-60" max="60" step="1" value="10" id="mm" aria-label="横向距离">
+<div id="read" class="note"></div>
+<p class="sub">三条曲线大部分重合。强镜面反射只在 −15 至 +10 mm 的采样点上占主导。模型的跳变幅度未经现场测量证实。</p></article>
+<article>
+<select id="count" aria-label="关键点射线数"><option>20 万条射线</option><option>100 万条射线</option><option>200 万条射线</option></select><h2>两处共 6 个临界格点</h2>
+<div class="keys"><span style="color:#6555c7">● 原公式</span><span style="color:#087665">● 补全载频相位</span><span>单位为 dBm</span></div>
+<svg id="dots" viewBox="0 0 410 258"></svg>
+<div id="result" class="note"></div><p class="sub">仅替换原路线的 6 个格点。B 位于行程 5.83 m 附近，C 位于 12.95 m 附近。其余信号不变，未重新规划。</p></article></section>
+<article><h2>10 个展示场景的同路径对照</h2><table><thead><tr><th>原始主解抽样</th><th>样本量</th><th>差值绝对值中位数</th><th>95 分位</th><th>跨 −75 dBm</th></tr></thead><tbody id="stat"></tbody></table>
+<p class="sub">每张图各抽 48 个随机点，再在原读数靠近 −75 dBm（±3 dB）的剩余点中抽 16 个。每点复用相同的多径，只比较合成方式。展示场景经过挑选，不能外推千题错误率。</p></article>
+</main><script>
+const data=@@DATA@@, $=id=>document.getElementById(id);
+const green='#087665',purple='#6555c7',red='#b45129',ink='#365365',line='#d7e3e7';
+const text=(x,y,t,c=ink,a='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" fill="'+c+'">'+t+'</text>';
+const stroke=(x,y,u,v,c=line,d='',w=1)=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'" stroke-dasharray="'+d+'" stroke-width="'+w+'"/>';
+function draw(){
+ const sec=data.sections[$('budget').value],mm=+$('mm').value,pt=sec[mm+60],X=x=>51+469*(x+60)/120,Y=v=>33+(-60-v)*3.8;
+ let svg=text(12,19,'dBm',ink,'start')+text(538,249,'mm',ink,'end');
+ for(const y of [-60,-75,-90,-105])svg+=text(43,Y(y)+4,y,y===-75?red:ink,'end')+stroke(51,Y(y),520,Y(y),y===-75?red:line,'5 3');
+ for(let v=-60;v<=60;v+=20)svg+=text(X(v),238,v);
+ for(const [key,c,w,d] of [['with_fc',green,5,''],['legacy',purple,2.5,'8 6'],['incoherent',red,1.7,'2 4']])
+ svg+='<polyline stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'" fill="none" points="'+sec.map((p,i)=>X(i-60)+','+Y(p[key])).join(' ')+'"/>';
+ svg+=stroke(X(mm),29,X(mm),221,ink,'2 2')+'<circle cx="'+X(mm)+'" cy="'+Y(pt.with_fc)+'" r="5" fill="'+green+'" stroke="white" stroke-width="2"/>';
+ $('trace').innerHTML=svg;
+ $('read').innerHTML='<strong>'+mm+' mm　'+pt.with_fc.toFixed(2)+' dBm</strong>　共 '+pt.paths+' 条路径<br>原公式 '+pt.legacy.toFixed(2)+' dBm　·　各径功率相加 '+pt.incoherent.toFixed(2)+' dBm';
+ const t=data.tests[$('count').selectedIndex],x=v=>52+(v+81)*34.7;
+ let panel=stroke(x(-75),31,x(-75),246,red,'4 4')+text(x(-75),22,'−75',red);
+ for(const v of [-81,-79,-77,-73,-71])panel+=text(x(v),22,v)+stroke(x(v),31,x(v),246);
+ for(let j=0;j<6;j++){
+  const y=47+j*35,u=t.legacy.values[j],v=t.with_fc.values[j];
+  panel+=text(19,y+4,(j<3?'B':'C')+(j%3+1))+stroke(x(u),y-4,x(v),y+4,ink);
+  for(const [q,c,f] of [[u,purple,-4],[v,green,4]])panel+='<circle cx="'+x(q)+'" cy="'+(y+f)+'" r="4.5" fill="'+c+'"><title>'+q.toFixed(4)+' dBm</title></circle>';
+ }
+ $('dots').innerHTML=panel;
+ $('result').innerHTML='最长连续弱段　<strong>'+t.legacy.peak.toFixed(2)+' → '+t.with_fc.peak.toFixed(2)+' m</strong><br>原公式 '+(t.legacy.peak>2?'超限':'达标')+'　·　补全相位后 '+(t.with_fc.peak>2?'超限':'达标')+'　·　上限 2 m'
+}
+$('stat').innerHTML=['uniform','threshold'].map((k,i)=>{const t=data.stats[k];return '<tr><td>'+(i?'门槛附近':'随机')+'</td><td>'+t.n+'</td><td>'+t.median_dB.toFixed(2)+' dB</td><td>'+t.p95_dB.toFixed(2)+' dB</td><td>'+(t.weak_to_strong+t.strong_to_weak)+'</td></tr>'}).join('');
+$('mm').oninput=$('count').onchange=$('budget').onchange=draw;draw()
+</script></html>
