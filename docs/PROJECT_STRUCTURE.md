@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+- [Go2 接收端选型和仿真方法](references/wifinav_go2_wireless_2026-12-25.md)与[同帧核验、双链试算](experiments/wifinav_ax210_pilot_2026-12-25.md)。独立入口为 `configs/wireless/go2_ax210_vht80_pilot.json`、`scripts/wifinav_ax210.py`、`tools/wifinav_ax210_examples.py`、`tools/wifinav_ax210_report.py` 及同名模板，测试见 `tests/test_wifinav_ax210.py`。
+
 - `tools/wifinav_jump_repeat.py` 复核旋转前后相邻位置的突变并对比同一批射线相干与非相干功率，输入与输出见[突变复核记录](experiments/wifinav_rotation_2026-12-24.md#4-相邻格点突变与相位干涉)。
 
 - [整屋旋转与门反射对照](experiments/wifinav_rotation_2026-12-24.md)使用 `tools/wifinav_field_transect.py`、`tools/wifinav_field_mirrors.py`、`tools/wifinav_door_footprint.py`。`tools/wifinav_rotation.py` 和同名 HTML 模板生成私有离线页、指标，测试见 `tests/test_wifinav_rotation.py`。

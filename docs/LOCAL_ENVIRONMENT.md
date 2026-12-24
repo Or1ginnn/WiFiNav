@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-25 Go2 双天线候选配置。** 服务器基础版本 `96bdaab`，使用私有内存盘、LLVM CPU 低优先级进程完成两组剖面，GPU 0–2 正在运行 AP47 wave10 fine，GPU 3 有其他任务。`runtime/diagnostics/wifinav_fc_scene08_20261224_run01/ax210_pilot_1225.zip` 六项已与本机校验，服务器临时目录已清理。未在本机、服务器或 Go2 安装网卡驱动。[复算说明](experiments/wifinav_ax210_pilot_2026-12-25.md)。
+
 **2026-12-24 旋转对照。** 复用上一轮 CPU 隔离环境和 `runtime/diagnostics/wifinav_fc_scene08_20261224_run01`，在私有 `/dev/shm` 下运行整层 24 分块、384 点预算对照及 60 点剖面，不占 GPU。新增 `rotation_audit_1224.zip`，本机和服务器均核对 92 项及哈希后清理本轮专用临时目录。[复现与验收](experiments/wifinav_rotation_2026-12-24.md)。
 
 **2026-12-24 22:37 室内扫描与整图。** 在服务器 `96bdaab` 上沿用独立诊断目录，用 LLVM CPU 低优先级进程完成 24 块整层试验，临时 HOME、TMPDIR 和 XDG_CACHE_HOME 均在独立内存盘目录下。HM3D 纹理由现有 basisu 解码器读取。归档 `runtime/diagnostics/wifinav_fc_scene08_20261224_run01/indoor_l1_field_1224.zip` 的 68 个文件与本机核验相符，服务器原仓库和正式队列未改。[复现与核验](experiments/wifinav_indoor_field_2026-12-24.md)。
