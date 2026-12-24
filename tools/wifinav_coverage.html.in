@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AP 42 · 室内信号覆盖与遮挡边界</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#143448;font:15px/1.55 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1280px;margin:auto;padding:20px 26px}h1,h2,p{margin:0}h1{font-weight:680;font-size:28px}h2{font-size:17px;margin-bottom:5px}p,small{font-size:14px;color:#536b78}header,.row,nav,.label{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}header b{color:#087063;font-size:13px;letter-spacing:1.5px}.label{justify-content:flex-start;gap:6px}
+section{margin:15px 0 0;background:white;padding:17px 20px;border-radius:12px;border:1px solid #dae3e7}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+button,select{border:1px solid #cddee1;padding:6px 11px;font:inherit;font-size:14px;border-radius:7px;background:white;color:#25495a;cursor:pointer}button[aria-pressed=true]{background:#154658;color:white;border-color:#154658}
+button:disabled{cursor:default;opacity:.45}select{font-weight:580}.label span{margin-right:6px}
+.map{aspect-ratio:421/243;background:#ebf0f1;cursor:crosshair;border-radius:5px}canvas{width:100%;display:block}
+nav{margin-bottom:14px}#legend{font-size:13px;gap:9px;margin:12px 0}.grad{width:210px;height:11px;border-radius:3px;background:linear-gradient(to right,#622041,#d55847,#eda457,#f5e7a0,#78c2ab,#187f8a,#163963)}
+#read{font-weight:530;color:#164d5b}#plot{height:181px;cursor:crosshair}.bars{font-size:13px;display:flex;gap:15px;margin:9px 0 0;padding:8px 11px;background:#f4f7f8;border-radius:6px;flex-wrap:wrap}
+.bars b{display:block;font-size:19px}.bars div{flex:1;min-width:105px;color:#536b78}.bars div b{color:#142f40}
+#obs{display:flex;align-items:center;gap:21px;font-size:14px;font-weight:600;margin:8px 0 0}#obs>b:first-child{color:#00665f}#obs>b:last-child{color:#af412d}
+a{color:#006c63}summary{cursor:pointer;color:#164e52;font-weight:600}details p{margin-top:8px}#scale{display:flex;gap:8px;align-items:center}
+@media(max-width:770px){main{padding:11px}.cols{grid-template-columns:1fr}h1{font-size:23px}section{padding:13px}button,select{font-size:13px;padding:5px 8px}#scale{font-size:12px}.grad{width:119px}.bars{gap:6px}.bars div{min-width:71px}.bars div b{font-size:16px}#obs{gap:8px;flex-wrap:wrap}}
+#frames{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:17px 0}
+#frames h2{font-size:15px}#frames canvas{border-radius:4px;margin:0 0 6px}
+@media(max-width:770px){#frames{grid-template-columns:1fr 1fr}#frames small{font-size:12px}#frames h2{font-size:13px}}
+</style>
+<main>
+<header><div><b>WIFINAV　 /　 HM3D　·　bCPU9suPUw9　·　L1</b>
+<h1>室内信号覆盖　<span style="font-weight:430;font-size:.8em">同一 AP，两种传播模型</span></h1></div>
+<p>AP 42　·　29,262 个接收点　·　2 cm 网格<br>接收高度 0.60 m　·　同一色标　·　无图像平滑</p></header>
+<section id="compare">
+<nav><div class="label"><span>左图</span><select id="choose"><option value="baseline">此前多径仿真 · 5.54 GHz</option><option value="direct">单线穿墙 · 5.21 GHz</option><option value="mean_power">探针功率平均 · 5.21 GHz</option><option value="fine">768 样本复核 · 5.21 GHz</option><option value="thin">墙厚 10 cm · 5.21 GHz</option><option value="thick">墙厚 15 cm · 5.21 GHz</option></select></div>
+<div class="label" id="roi"><button>全层</button><button>条纹局部</button><button>跳变局部</button></div>
+<button id="weak" aria-pressed="false">只看低于 −75 dBm 的区域</button></nav>
+<div class="cols"><div><h2 id="lh"></h2><canvas id="l" class="map"></canvas><div id="la" class="bars"></div></div>
+<div><h2>B　考虑部分遮挡的覆盖趋势 · 5.21 GHz</h2><canvas class="map" id="r"></canvas><div class="bars" id="ra"></div></div></div>
+<div class="row" id="legend"><div id="scale"><span>弱　−85</span><div class="grad"></div><span>−30　强 / dBm</span></div><span id="read"></span></div>
+<p id="explain"></p>
+</section>
+<section><div class="row"><h2>同频对照 · 5.21 GHz，双接收天线</h2><div id="selectcut" class="label"><button>跳变段 · 34 cm</button><button>条纹段 · 118 cm</button></div></div>
+<div id="obs"><b>━　覆盖趋势</b><b>━　逐点多径功率</b></div>
+<canvas id="plot"></canvas><p id="point"></p>
+<p>覆盖趋势保留距离与遮挡影响。逐点多径功率来自 2 × 1 × 242 的理想复信道，含相位干涉。两者物理含义有别。上方统计使用全层 57,047 对相邻点。</p>
+</section>
+<section id="office" hidden>
+<div class="row"><div><h2>真实办公室　·　另一个场地，2.4 GHz</h2><p>在 9 台 AP 上拟合，用剩下的 1 台测试。每格 30 cm，各图共用上方色标。</p></div>
+<select id="tx" aria-label="办公室测试 AP"></select></div>
+<div id="frames"></div>
+<p id="deltas"></p>
+<p style="margin:8px 0">第三图取固定种子的第一次采样，用于比较波动幅度。随机起伏与实测弱点的位置可能不同。第四图另外提供约四分之一的现场测点，白点为已知值，误差仅在其余点上统计。</p>
+<small>数据来自 <a href="https://github.com/jinyi-yoon/CampusRSSI">CampusRSSI · High-Obs</a>，Yoon 等 SECON 2024 与 You 等 PerCom 2025。多设备位置中位数，灰色表示不参与评估。</small>
+</section>
+<section><details><summary>模型假设与测量边界</summary>
+<p>右图在 AP 和接收点间取 192 个横向探针，依据第一菲涅耳区半径设置宽度，检测三维墙、门、窗。每个探针合并间距 ≤20 cm 的相邻表面，同组依次优先标作墙、门、窗。取 dB 域平均损耗以描述区域趋势。这是近似的遮挡模型，未求解完整电磁场。</p>
+<p>假设 12 cm 混凝土、4 cm 木门、6 mm 玻璃。把墙厚改成 10 或 15 cm，低于 −75 dBm 的点数会从 1,572 变到 0 或 4,240。未经实测标定，不作正式标签。</p>
+<p><a href="../ax210/index.html">双天线 CSI 与接收功率</a>　·　<a href="../invariance/index.html">旋转和门反射实验</a>　·　<a href="../scene/index.html">真实室内扫描与结构面</a></p>
+</details></section></main>
+<script>
+const F=__FIELDS__, el=id=>document.getElementById(id)
+const colors=['#622041','#d55847','#eda457','#f5e7a0','#78c2ab','#187f8a','#163963'].map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)))
+let region=0,group=0,at=7,low=false
+const box=()=>[[0,0,421,243],[205,78,142,76],[262,171,85,58]][region]
+const left=()=>el('choose').value
+function color(value){
+ const k=Math.max(0,Math.min(6,(value+85)/55*6)),i=Math.min(5,Math.floor(k))
+ return colors[i].map((s,c)=>Math.round(s*(1-k+i)+colors[i+1][c]*(k-i)))
+}
+function office(){
+ if(!F.office)return
+ const x=+el('tx').value, grid=F.office.grids[x], loc=F.office.ap[x]
+ const frames=el('frames')
+ frames.innerHTML=''
+ ;['实测中位数','覆盖趋势','趋势与随机波动','加入少量现场测点'].forEach((name,k)=>{
+  const div=document.createElement('div')
+  div.innerHTML='<h2>'+name+'</h2><canvas width="370" height="410"></canvas><small></small>'
+  frames.append(div)
+  const g=div.querySelector('canvas').getContext('2d')
+  g.fillStyle='#ecf1f3';g.fillRect(0,0,370,410)
+  let err=0,n=0,weak=0
+  for(const row of grid){
+    const [i,j,r]=row,v=row[2+k],y=40-j
+    g.fillStyle='rgb('+color(v).join(',')+')';g.fillRect(i*10,y*10,10,10)
+    if(k===3&&row[6]){
+     g.beginPath();g.arc(i*10+5,y*10+5,2.3,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle='#3338';g.stroke()
+    }else{n++;err+=Math.abs(v-r);weak+=v < -75}
+  }
+  const cx=Math.max(16,Math.min(354,5+loc[0]/.3*10)),cy=405-loc[1]/.3*10
+  g.beginPath();g.arc(cx,cy,15,0,7);g.fillStyle='#12394d';g.fill();g.lineWidth=2;g.strokeStyle='white';g.stroke()
+  g.fillStyle='white';g.textAlign='center';g.font='bold 14px system-ui';g.fillText('AP',cx,cy+5)
+  div.querySelector('small').textContent=k===1||k===3?'平均绝对误差 '+(err/n).toFixed(2)+' dB · '+n+' 点':'弱点 '+weak+' / '+n
+ })
+ const s=F.office.summary
+ el('deltas').textContent='汇总 10 台 AP，相邻 30 cm 的差值中位数为实测 '+s.measured.median.toFixed(2)+' dB，覆盖趋势 '+s.soft.adjacent.median.toFixed(2)+' dB，64 次仿真 '+s.uncertainty.draws_adjacent.median.toFixed(2)+' dB。'
+}
+if(F.office){
+ el('office').hidden=false
+ F.office.ap.forEach((a,i)=>el('tx').add(new Option('测试 AP '+i,i)))
+ el('tx').onchange=office;office()
+}
+function base(c,h){const w=c.clientWidth;c.width=2*w;c.height=2*h;const g=c.getContext('2d');g.scale(2,2);return[g,w,h]}
+function card(id,k){
+ const c=el(id), [x,y,w,h]=box();c.style.aspectRatio=w+'/'+h
+ const [g,W,H]=base(c,Math.round(c.clientWidth*h/w))
+ const buf=document.createElement('canvas');buf.width=w;buf.height=h
+ const t=buf.getContext('2d'),img=t.createImageData(w,h),data=F.maps[k]
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  let n=F.grid[j+y][i+x],v=data[n],rgb=n<0?[236,241,243]:low?(v<-75?[176,56,45]:[199,217,220]):color(v)
+  img.data.set([...rgb,255],4*(j*w+i))
+ }
+ t.putImageData(img,0,0);g.imageSmoothingEnabled=false;g.drawImage(buf,0,0,W,H)
+ const X=a=>W*(a+.5-x)/w,Y=a=>H*(a+.5-y)/h
+ const [ax,ay]=F.ap
+ if(!region){
+  g.fillStyle='white';g.beginPath();g.arc(X(ax),Y(ay),15,0,7);g.fill()
+  g.fillStyle='#11384a';g.beginPath();g.arc(X(ax),Y(ay),13,0,7);g.fill()
+  g.fillStyle='white';g.font='bold 12px system-ui';g.textAlign='center';g.fillText('AP',X(ax),Y(ay)+4);g.textAlign='left'
+ }
+ let mark=F.scans.ij[(group?0:60)+at]
+ if(!region||region===(group?1:2)){
+  const p=F.scans.ij[group?0:60],q=F.scans.ij[group?59:77]
+  g.beginPath();g.moveTo(X(p[0]),Y(p[1]));g.lineTo(X(q[0]),Y(q[1]));g.strokeStyle='#16384b';g.lineWidth=2.6;g.stroke()
+  g.setLineDash([4,4]);g.strokeStyle='white';g.lineWidth=1.7;g.stroke();g.setLineDash([])
+  g.fillStyle='#192d3e';g.beginPath();g.arc(X(mark[0]),Y(mark[1]),4.2,0,7);g.fill();g.stroke()
+ }
+ const len=region ? .3:1,sw=len*50*W/w
+ g.fillStyle='#fff';g.fillRect(9,H-32,sw+53,23);g.fillStyle='#193446';g.font='bold 12px system-ui';g.fillRect(15,H-20,sw,2);g.fillText(len===1?'1 m':'30 cm',21+sw,H-16)
+ const m=F.info.by_map[k]
+ el(id+'a').innerHTML=[['最大相邻差',m.peak.toFixed(2)+' dB'],['差 ≥10 dB',m.ge10.toLocaleString('en-US')+' 对'],['低于 −75 dBm',m.weak.toLocaleString('en-US')+' 点']].map(([s,v])=>'<div>'+s+'<b>'+v+'</b></div>').join('')
+}
+function read(x,y){const j=F.grid[y]?.[x];el('read').textContent=j>=0?'格点 ('+x+', '+y+')　左图 '+F.maps[left()][j].toFixed(2)+' dBm　右图 '+F.maps.estimate[j].toFixed(2)+' dBm':'浅灰区域未采样'}
+function plot(){
+ const c=el('plot'),[g,w,h]=base(c,c.clientHeight),start=group?0:60,n=group?60:18
+ const X=i=>46+(w-76)*i/(n-1),Y=v=>12+(-40-v)*(h-37)/60
+ g.font='12px system-ui';g.fillStyle='#486073';g.textAlign='center'
+ for(let y=-40;y>=-100;y-=15){g.fillStyle='#dfe6e7';g.fillRect(X(0),Y(y),X(n-1)-X(0),1);g.fillStyle='#466375';g.fillText(y,23,Y(y)+4)}
+ for(let i=0;i<n;i+=group?10:3)g.fillText(i*2,X(i),h-6)
+ g.fillText('dBm',23,h-6);g.fillText('cm',w-13,h-6)
+ g.fillStyle='#e7bb533b';g.fillRect(X(at)-6,9,12,h-30)
+ for(const [a,k] of [[F.scans.raw[0],'#af412d'],[F.scans.trend,'#00665f']]){
+  g.strokeStyle=k;g.lineWidth=2.4;g.beginPath();for(let i=0;i<n;i++)g.lineTo(X(i),Y(a[start+i]));g.stroke()
+  g.fillStyle=k;g.beginPath();g.arc(X(at),Y(a[start+at]),4.5,0,7);g.fill()
+ }
+ const j=start+at
+ el('point').textContent='距起点 '+2*at+' cm　覆盖趋势 '+F.scans.trend[j].toFixed(2)+' dBm　多径功率 '+F.scans.raw[0][j].toFixed(2)+' dBm'
+ read(...F.scans.ij[j])
+}
+function render(){
+ const sel=el('choose')
+ el('lh').textContent='A　'+sel.selectedOptions[0].textContent
+ card('l',left());card('r','estimate');plot()
+ const s=left()
+ el('scale').style.display=low?'none':'flex'
+ el('explain').textContent=(low?'红色为低于 −75 dBm 的网格。':'')+({baseline:'左图为此前四天线相干功率，右图为新模型的覆盖趋势。两图频率与计算目标均有变化。选择「单线穿墙」可比较相同频率和材料下的遮挡处理。',direct:'两图频率、材料、发射功率与采样点相同。左侧只检测直线是否穿墙，右侧用 192 个探针估计部分遮挡。',mean_power:'左侧在毫瓦域平均探针透射率，右侧在 dB 域估计典型损耗。两种定义均未用现场实测选择。',fine:'采样量增加四倍后，弱区交并比 97.9%，功率绝对差 P95 为 0.15 dB。',thin:'仅改变假定墙厚，左侧 10 cm，右侧 12 cm。',thick:'仅改变假定墙厚，左侧 15 cm，右侧 12 cm。'})[s]
+}
+function set(id,i){[...el(id).children].forEach((e,j)=>e.setAttribute('aria-pressed',i===j))}
+;[...el('roi').children].forEach((b,i)=>b.onclick=()=>{region=i;set('roi',i);if(i){group=i===1?1:0;set('selectcut',group);at=group?12:7}render()})
+;[...el('selectcut').children].forEach((b,i)=>b.onclick=()=>{group=i;set('selectcut',i);at=i?12:7;if(region){region=i?1:2;set('roi',region)}render()})
+el('weak').onclick=()=>{low=!low;el('weak').setAttribute('aria-pressed',low);render()}
+el('choose').onchange=render
+for(const c of document.querySelectorAll('.map'))c.onpointermove=e=>{const [x,y,w,h]=box();read(x+Math.floor(e.offsetX*w/c.clientWidth),y+Math.floor(e.offsetY*h/c.clientHeight))}
+el('plot').onpointermove=e=>{const m=group?59:17;const k=Math.min(m,Math.max(0,Math.round((e.offsetX-46)*m/(e.target.clientWidth-76))));if(k!==at){at=k;render()}}
+set('roi',0);set('selectcut',0);window.onresize=render;render()
+</script></html>
