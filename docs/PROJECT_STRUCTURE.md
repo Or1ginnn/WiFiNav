@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+- [2026-12-24 信号突变复核](experiments/wifinav_field_audit_2026-12-24.md)的 `tools/wifinav_field_*.py` 包括直线穿面、边连接关系、独立镜像求解、毫米剖面和区域复算。报告脚本及 HTML 模板只使用信号与几何，不依赖路线。
+
 - [2026-12-24 载频修正与同路径对照](experiments/wifinav_fc_scene_2026-12-24.md)记录 2 cm 整层、截图第 08 题及 RadioMapSolver 复核。公共合成在 `scripts/wifinav_channel.py`。`tools/wifinav_fc_scene.py` 和 `wifinav_fc_replay.py` 用于固定路线，`wifinav_fc_floor.py`、`wifinav_fc_radio.py`、`wifinav_fc_evaluate.py` 用于固定 AP 整层和路线复核，`wifinav_fc_jumps.py` 复查相邻跳变，`wifinav_fc_report.py` 和同名 HTML 模板生成离线对照。
 
 [载频相位复核与论文对照](references/wifinav_channel_review_2026-12-24.md) 由 `tools/wifinav_ap47_phase_audit.py` 调用 Sionna 官方接口与原公式做同路径对照，`tools/wifinav_ap47_phase_summary.py` 和同名 HTML 模板汇总跨阈值点及毫米级剖面。诊断入口独立于原版调度。
