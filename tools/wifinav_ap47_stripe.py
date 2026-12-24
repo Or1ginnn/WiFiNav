@@ -23,7 +23,8 @@ def main():
     import wifinav_ap47 as a
     from wifinav_radio_fast import initialize
     from wifinav_ray_union import collect, distinct, power
-    from audit_objectnav_ap_receiver import make_scene, FREQUENCIES, TX_DBM, WAVELENGTH
+    from audit_objectnav_ap_receiver import make_scene, TX_DBM, WAVELENGTH
+    from wifinav_channel import MODEL, FREQUENCIES, passband_taps
     from sionna.rt.constants import InteractionType
     initialize()
     root = a.directory(6)
@@ -48,7 +49,7 @@ def main():
                 db[j], u[j], paths[j] = z['clean'], z['uncertain'], z['primary'][:, 1]
     assert sha256(db.tobytes()+u.tobytes()).hexdigest() == r['fields'][key]
     out = dict(grid=cells, frozen=db[ix].tolist(), unresolved=u[ix].tolist(), primary_paths=paths[ix].tolist(),
-               field=r['fields'][key], specular=int(InteractionType.SPECULAR), runs={})
+               field=r['fields'][key], model=MODEL, specular=int(InteractionType.SPECULAR), runs={})
     print('frozen', db[ix].round(2), paths[ix], file=sys.stderr)
     with TemporaryDirectory() as tmp:
         world, structure = make_scene(g, Path(tmp))
@@ -58,7 +59,8 @@ def main():
             results = []
             for raw in collect(world, g, fid, rx[ix], (rays, 12, 8), []):
                 row = distinct(raw)
-                if check_channel:
+                legacy_db = None
+                if row:
                     # Fixed array, no receiver timing offset, noise or packet gate.
                     offsets = np.array([[-1,-1],[-1,1],[1,-1],[1,1]])*WAVELENGTH/4
                     delays = np.array([p[2] for p in row])
@@ -66,19 +68,24 @@ def main():
                     theta, phi = np.array([(p[4], p[5]) for p in row]).T
                     directions = np.column_stack((np.sin(theta)*np.cos(phi), np.sin(theta)*np.sin(phi)))
                     array = np.exp(2j*np.pi/WAVELENGTH*(offsets @ directions.T))
-                    taps = gain[:, None]*np.exp(-2j*np.pi*delays[:, None]*FREQUENCIES)
-                    channels.append(array @ taps)
+                    # Keep the legacy sensitivity study reproducible against its archived map.
+                    legacy = array @ (gain[:,None]*np.exp(-2j*np.pi*delays[:,None]*FREQUENCIES))
+                    legacy_db = float(TX_DBM+10*np.log10(np.mean(abs(legacy)**2)))
+                    if check_channel:
+                        channels.append(array @ passband_taps(gain, delays))
                 top = max(row, key=lambda path: abs(path[3]), default=None)
-                results.append(dict(count=len(row), db=power(row) if row else None,
+                results.append(dict(count=len(row), db=power(row) if row else None, legacy_db=legacy_db,
                                     main_db=power([top]) if row else None,
                                     seq=top[0] if row else None, vertices=top[1] if row else None))
             if check_channel:
                 h = np.asarray(channels, dtype='<c16')
                 assert h.shape == (len(ix), 4, 64)
                 clean = TX_DBM+10*np.log10(np.mean(abs(h)**2, axis=(1, 2)))
-                np.testing.assert_allclose(clean, db[ix], atol=.001, rtol=0)
+                power_db = np.asarray([r['db'] for r in results])
+                np.testing.assert_allclose(clean, power_db, atol=.001, rtol=0)
                 out.update(clean_channel_b64=base64.b64encode(h.tobytes()).decode(), shape=h.shape,
-                           dtype=h.dtype.str, tx_dbm=TX_DBM, max_error_db=float(abs(clean-db[ix]).max()))
+                           delta_vs_archive_db=(clean-db[ix]).tolist(),
+                           dtype=h.dtype.str, tx_dbm=TX_DBM, max_error_db=float(abs(clean-power_db).max()))
             out['runs'][rays] = results
             print(rays, [(round(rec['db'], 2), rec['count'], rec['seq']) if rec['count'] else None
                          for rec in results], file=sys.stderr)

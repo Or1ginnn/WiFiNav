@@ -39,7 +39,8 @@ def summarize(folder):
     assert abs(rec.peak(xy,v < -75,np.diff(m))-route['scores']['raw'][1]) < 1e-7
     patches = {}
     for budget, run in q['runs'].items():
-        values = np.array([r['db'] for r in run])
+        # The 453-route sensitivity study holds the original, offset-only model fixed.
+        values = np.array([r['legacy_db'] if 'model' in q else r['db'] for r in run])
         if budget == '200000':
             np.testing.assert_allclose(values, q['frozen'], atol=.001, rtol=0)
         assert run[3]['seq'] == [q['specular']]

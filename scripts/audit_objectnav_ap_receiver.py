@@ -13,11 +13,9 @@ from audit_objectnav_ap_reproduction import PINS, StructuralRays
 from audit_objectnav_frontier_prediction import SOURCE, commit, digest, verified_json, write
 from audit_objectnav_vlfm_maps import MANIFEST_SHA, PRIOR, ROOT
 
-C = 299792458.
-FREQUENCY = 5.54e9
-WAVELENGTH = C / FREQUENCY
-FREQUENCIES = (np.arange(64) - 31.5) * 1.25e6
-TX_DBM, RX_NOISE_DBM, MIN_SNR_DB = 15., -90., 6.
+from wifinav_channel import C, FREQUENCY, WAVELENGTH, FREQUENCIES, TX_DBM, passband_taps
+
+RX_NOISE_DBM, MIN_SNR_DB = -90., 6.
 RAY_SAMPLES = 50000
 METHODS = ("rssi", "csi", "fusion")
 CHECKPOINTS = (25, 50)
@@ -169,8 +167,7 @@ def simulate(world, structure, geometry, row, positions, offsets, *, max_interac
         directions = np.column_stack((np.sin(t)*np.cos(p), np.sin(t)*np.sin(p)))
         array = np.exp(2j*np.pi/WAVELENGTH * (offsets[i] @ directions.T))
         # Unknown packet-wide timing shift does not expose absolute propagation time.
-        tau = delays[i][kept] + rng.uniform(60e-9, 100e-9)
-        taps = ch[:, None] * np.exp(-2j*np.pi*tau[:, None]*FREQUENCIES)
+        taps = passband_taps(ch, delays[i][kept], timing=rng.uniform(60e-9, 100e-9))
         clean = array @ taps
         power = float(np.mean(np.abs(clean)**2))
         dbm = TX_DBM + 10*math.log10(power) if power else None

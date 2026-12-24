@@ -178,6 +178,12 @@ def queue(root,p,stage):
 
 
 def worker(root,p,stage,verify):
+    # This historical run includes old powers from several unversioned pools.
+    # Reading/validating its artifacts is safe, appending new-model fields is not.
+    if not verify:
+        import wifinav_radio_fast as radio
+        if getattr(radio, 'CHANNEL_MODEL', None) is not None:
+            raise RuntimeError('The frozen AP47 pool is offset-only. Use an isolated run for new channels.')
     data,slots = queue(root,p,stage)
     prefix = 'fine' if stage=='fine' else 'screen'
     hsh = sha256((digest(root/prefix/'pool.json')+stage+SEAL).encode())

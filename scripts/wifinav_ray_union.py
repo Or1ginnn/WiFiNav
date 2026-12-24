@@ -40,14 +40,14 @@ def power(rays):
     """Clean power of the common 4 x 64 channel, without packet timing offset."""
     if not rays:
         return np.nan
-    from audit_objectnav_ap_receiver import FREQUENCIES, TX_DBM, WAVELENGTH
+    from wifinav_channel import TX_DBM, WAVELENGTH, passband_taps
     sides = np.array([[-1,-1],[-1,1],[1,-1],[1,1]]) * WAVELENGTH / 4
     delays = np.array([r[2] for r in rays], dtype=float)
     gains = np.array([r[3] for r in rays])
     t, p = np.array([(r[4], r[5]) for r in rays]).T
     directions = np.column_stack((np.sin(t)*np.cos(p), np.sin(t)*np.sin(p)))
     array = np.exp(2j*np.pi/WAVELENGTH * (sides @ directions.T))
-    taps = gains[:,None] * np.exp(-2j*np.pi*delays[:,None]*FREQUENCIES)
+    taps = passband_taps(gains, delays)
     energy = float(np.mean(np.abs(array @ taps)**2))
     if not math.isfinite(energy) or energy <= 0:
         raise ValueError("Invalid nonempty channel")

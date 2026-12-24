@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 载频相位对路线的影响</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#112d42;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1240px;margin:auto;padding:26px 30px 40px}header,.row,.switch,.legend,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{font-size:12px;letter-spacing:2px;color:#22665c;font-weight:650}header span:last-child{letter-spacing:.3px;color:#547085}h1{font-size:29px;margin:8px 0 3px}h2{font-size:21px;margin:0}h3,p{margin:0}p,small,figcaption{color:#556f82}small,figcaption{font-size:13px}section,figure,nav{background:white;border:1px solid #dbe4ea;border-radius:14px;margin:0}section{padding:20px 22px;margin-top:18px}nav{padding:12px 16px;margin:18px 0 12px}button,select{color:inherit;background:white;border:1px solid #ccdbe4;border-radius:7px;padding:7px 13px;font:inherit;font-size:14px;cursor:pointer}button[aria-pressed=true]{color:#fff;background:#163b52;border-color:#163b52}button:hover,select:hover{border-color:#127c78}.switch{gap:6px;justify-content:start}.maps,.stats,.route{display:grid;grid-template-columns:1fr 1fr;gap:14px}.maps figure{padding:14px 16px 10px;min-width:0}figure .row{margin:0 2px 10px}figure strong{font-size:17px}figure canvas{background:#edf2f5;border-radius:6px;cursor:crosshair}canvas{display:block;width:100%}figcaption{margin-top:8px}b{color:#0b6c61}.legend{font-size:13px;margin:11px 2px;color:#465e72}.legend span{white-space:nowrap}.bar{display:inline-block;width:180px;height:10px;border-radius:5px;margin:0 7px;background:linear-gradient(90deg,#a73d49,#eb895a,#f8edbc,#69c4ab,#00675c)}.color1{color:#225bb5}.color2{color:#8d3ab2}.stats{grid-template-columns:repeat(4,1fr);gap:0;margin:14px 0 0}.stats div{padding:1px 14px;border-left:1px solid #dde6eb}.stats div:first-child{border:0;padding-left:0}.stats strong{display:block;font-size:24px}#foot{font-size:13px;line-height:1.65;margin-top:10px}.pill{font-size:13px;background:#e1f4ee;border-radius:6px;padding:2px 9px;color:#076352}.pill.no{background:#fdf0e2;color:#974515}.route{gap:10px;margin-top:12px}.route>div{background:#f5f8fa;border-radius:9px;padding:11px 14px}.route div span{font-size:13px}.chart{height:158px;margin-top:12px}.chartTitle{display:flex;justify-content:space-between;margin:17px 0 0;flex-wrap:wrap;font-size:14px}.tips{background:#152e42;position:fixed;padding:7px 10px;color:white;border-radius:6px;font-size:13px;pointer-events:none;z-index:20}details{margin-top:14px}summary{cursor:pointer;font-weight:600}.muted{color:#698294}#example{scroll-margin-top:12px}a{color:#1b6d78;text-decoration:none}#caseHead{margin-bottom:9px}#mainStats{background:white;margin-top:13px;padding:15px 20px;border-radius:12px;border:1px solid #dbe4ea}.badge{font-size:13px;color:#0c6d60}strong{font-weight:650}
+@media(max-width:760px){main{padding:15px 12px}h1{font-size:23px}.maps,.route{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;row-gap:10px}.stats div:nth-child(3){padding:0;border:0}section{padding:16px}.bar{width:105px}.legend{justify-content:start}.stats strong{font-size:21px}}
+</style>
+<main>
+<header><span>WIFINAV　/　无线仿真复核</span><span>bCPU9suPUw9 · L1　 /　固定 AP 42　 /　5.54 GHz</span></header>
+<h1>补上载频相位，信号和路线怎么变？</h1>
+<p>同一楼层、同一批传播路径，分别合成 4 根天线 × 64 个子载波的接收功率。两幅图使用相同色标，保留原始 2 cm 格点。</p>
+<nav><div class="switch"><label for="task">楼层任务　</label><select id="task"></select></div>
+<div class="switch" id="buttons"><button data-layer="both" aria-pressed="true">两条路线</button><button data-layer="geo">只看最短路</button><button data-layer="none">只看信号</button><button data-layer="delta">功率变化</button></div></nav>
+<div class="maps">
+<figure><div class="row"><strong>修正前 · 仅子载波偏移</strong><span id="oldTag"></span></div><canvas id="old"></canvas><figcaption id="oldLabel"></figcaption></figure>
+<figure><div class="row"><strong id="newHead">修正后 · 加入载频相位</strong><span id="newTag"></span></div><canvas id="new"></canvas><figcaption id="newLabel"></figcaption></figure>
+</div>
+<div class="legend"><span>−120 <i class="bar"></i> −30 dBm　中点 −75</span><span id="legend"><strong class="color2">┄┄ 几何最短路</strong>　　 <strong class="color1">━━ 各自重新求解的路线</strong></span><span>灰色为不可走区域　·　悬停查看格点</span></div>
+<div class="stats" id="mainStats"></div>
+<section><h2>同一组起终点的路线复核</h2><div class="route" id="checks"></div><p id="foot"></p></section>
+<section><h2>相隔 2 cm，信号还会跳变吗？</h2><p id="jumps"></p></section>
+<section id="example">
+<div class="row" id="caseHead"><h2>截图第 8 题 · 原路线能否通过？</h2><small>QaLdnwvtxbs · L1　 /　AP 125　 /　1,533 个格点</small></div>
+<p>固定原来的两条路线，只重算沿途信号。横轴是已走距离，虚线是 −75 dBm。棕色为修正前，蓝色为修正后。</p>
+<div id="profiles"></div>
+<p id="conclusion"></p></section>
+<section><h2>快速覆盖图和逐径仿真的差别</h2><p id="fast"></p>
+<details><summary>计算条件与核验方法</summary><p id="more"></p></details></section>
+</main><div class="tips" id="tip" hidden></div>
+<script>
+const D=__INPUT__,F=D.floor,T=F.tasks,st=F.stats,q=id=>document.getElementById(id),W=D.width,H=D.height,
+M=new Float32Array(Uint8Array.from(atob(D.maps),c=>c.charCodeAt(0)).buffer),num=x=>x.toLocaleString('en-US'),fix=x=>x.toFixed(2),
+round=x=>Math.round(x*100)/100,pct=(x,n)=>(x*100/n).toFixed(1)+'%',metric=(k,v)=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>';
+let layer='both';
+const opts=Object.keys(T).sort((a,b)=>Number(T[b].old.metrics.strict!==T[b].new.metrics.strict)-Number(T[a].old.metrics.strict!==T[a].new.metrics.strict)||Math.abs(T[b].old.metrics.extra_m-T[b].new.metrics.extra_m)-Math.abs(T[a].old.metrics.extra_m-T[a].new.metrics.extra_m));
+for(const key of opts)q('task').add(new Option('第 '+key+' 题　·　'+({bed:'床',sofa:'沙发'}[T[key].cat]||T[key].cat),key));
+const colors=['#a73d49','#eb895a','#f8edbc','#69c4ab','#00675c'].map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+function color(v,delta){
+ const scale=delta?[[55,93,174],[242,243,239],[185,57,26]]:colors;
+ const t=Math.min(scale.length-1,Math.max(0,delta?1+v/6:(v+120)/22.5)),i=Math.min(Math.floor(t),scale.length-2);
+ return scale[i].map((a,j)=>a+(scale[i+1][j]-a)*(t-i))
+}
+function init(el,w,h){el.width=w*2;el.height=h*2;const c=el.getContext('2d');c.scale(2,2);return c}
+function show(e,str){let a=q('tip');a.hidden=false;a.innerHTML=str;a.style.top=Math.max(4,e.clientY-70)+'px';a.style.left=Math.max(2,Math.min(innerWidth-a.offsetWidth-8,e.clientX+12))+'px'}
+function draw(arm,task){
+ const right=arm==='new',delta=right&&layer==='delta',el=q(arm),w=W+32,h=H+32,ctx=init(el,w,h),im=document.createElement('canvas');
+ im.width=W;im.height=H;const g=im.getContext('2d'),px=g.createImageData(W,H),n=W*H;
+ for(let j=0;j<n;j++){if(Number.isFinite(M[j]))px.data.set([...color(delta?M[j+n]-M[j]:M[j+(right?n:0)],delta),255],4*j)}
+ g.putImageData(px,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(im,16,16);
+ const pos=point=>point.map((x,i)=>(x-D.origin[i])/.02+16.5),geo=task.geo.points,r=task[arm];
+ function line(pts,col,weight,dash=[]){ctx.beginPath();ctx.lineJoin=ctx.lineCap='round';ctx.setLineDash(dash);pts.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](...pos(p)));ctx.lineWidth=weight;ctx.strokeStyle=col;ctx.stroke();ctx.setLineDash([])}
+ function dot(pt,label,col){let [x,y]=pos(pt);ctx.fillStyle=col;ctx.strokeStyle='white';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='white';ctx.fillText(label,x,y+.5)}
+ if(layer==='both'&&r.alt){line(r.alt.points,'white',6);line(r.alt.points,'#1259bc',3.7)}
+ if(['geo','both'].includes(layer)){line(geo,'white',4,[5,5]);line(geo,'#8437a9',2.5,[5,5]);dot(geo[0],'S','#142f44');dot(geo[geo.length-1],'G','#142f44')}
+ dot([F.site.xyz[0],F.site.xyz[2]],'AP','#914015');
+ ctx.fillStyle='#183247';ctx.fillRect(10,h-9,50,1.6);ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.fillText('1 m',65,h-8);
+ const m=r.metrics;
+ q(arm+'Tag').innerHTML=delta?'修正后 − 修正前':'<span class="pill '+(m.strict?'':'no')+'">'+(m.strict?'有效样本':'未达有效条件')+'</span>';
+ q(arm+'Label').innerHTML=delta?'蓝色为降低，白色为不变，红色为升高。色阶范围 ±6 dB。':r.alt?'最大偏离 <b>'+round(m.gap*100)+' cm</b>　·　弱区少走 <b>'+fix(m.saved)+' m</b>':'无已确认的优化路线';
+ el.onpointerleave=()=>q('tip').hidden=true;el.onpointermove=e=>{const box=el.getBoundingClientRect(),x=Math.floor((e.clientX-box.left)/box.width*w)-16,y=Math.floor((e.clientY-box.top)/box.height*h)-16,j=y*W+x;
+ if(x<0||y<0||x>=W||y>=H||!Number.isFinite(M[j])){q('tip').hidden=true;return}
+ show(e,'格点 ('+x+', '+y+')　变化 '+fix(M[n+j]-M[j])+' dB<br>修正前 '+fix(M[j])+'　修正后 '+fix(M[n+j])+' dBm')}
+}
+function render(){
+ const t=T[q('task').value];
+ q('newHead').textContent=layer==='delta'?'变化量 · 同一格点':'修正后 · 加入载频相位';
+ draw('old',t);draw('new',t);
+ q('legend').style.visibility=['none','delta'].includes(layer)?'hidden':'visible';
+ q('checks').innerHTML=['old','new'].map((k,i)=>{
+ const a=t[k].alt,b=t.geo[k];
+ return '<div><b>'+(i?'修正后':'修正前')+'</b>　<span>最短路 '+fix(b.length)+' m · '+(a?'优化路线 '+fix(a[k].length)+' m':'无优化路线')+'</span><br>进入弱区的总路长　'+fix(b.exposed)+' m'+(a?' → '+fix(a[k].exposed)+' m':'')+'<br>最长连续弱信号段　'+fix(b.peak)+' m'+(a?' → '+fix(a[k].peak)+' m':'')+'</div>'
+ }).join('');
+ q('foot').textContent='有效样本要求最大偏离至少 20 cm，通信有实质改善，且通过原协议的确认检查。这里只复核原来分给 AP 42 的 4 道题，保留原选址，未重排候选。';
+}
+q('task').onchange=render;
+for(const btn of document.querySelectorAll('button'))btn.onclick=()=>{layer=btn.dataset.layer;for(const b of q('buttons').children)b.setAttribute('aria-pressed',b===btn);render()};
+const hits=k=>Object.values(T).filter(t=>t[k].metrics.strict).length;
+q('mainStats').innerHTML=metric('全层可走格点',num(st.phase.n))+metric('功率变化超过 3 dB',num(st.phase.over3))+metric('跨过 −75 dBm',num(st.phase.flips)+' · '+pct(st.phase.flips,st.phase.n))+metric('固定 AP 有效题数',hits('old')+'/4 → '+hits('new')+'/4');
+render();
+function plot(el,r){
+ const w=Math.round(el.getBoundingClientRect().width),h=158,c=init(el,w,h);
+ const x=m=>42+(w-62)*m/r.old.length,y=db=>8+(Math.max(-115,Math.min(-45,db))+45)*-1.78;
+ const cum=[0];r.lengths.forEach(d=>cum.push(d+cum[cum.length-1]));
+ c.font='11px sans-serif';c.fillStyle='#fcf3e8';c.fillRect(42,y(-75),w-62,y(-115)-y(-75));
+ for(const db of [-45,-60,-75,-90,-105]){c.fillStyle='#587081';c.fillText(db,10,y(db)+4);c.beginPath();c.moveTo(42,y(db));c.lineTo(w-20,y(db));c.setLineDash(db===-75?[5,4]:[]);c.lineWidth=1;c.strokeStyle=db===-75?'#a45931':'#dbe4e9';c.stroke()}
+ c.setLineDash([]);for(let m=0;m<=r.old.length;m+=w>500?2:4)c.fillText(m+' m',x(m)-7,h-7);
+ for(const [arm,col] of [['old','#af5919'],['new','#1267ba']]){
+ c.beginPath();r[arm].db.forEach((db,i)=>{c[i?'lineTo':'moveTo'](x(cum[i]),y(db));c.lineTo(x(cum[i+1]),y(db))});
+ c.lineWidth=arm==='old'?2:1.4;c.strokeStyle=col;c.globalAlpha=.84;c.stroke()}
+ el.onpointerleave=()=>q('tip').hidden=true;el.onpointermove=e=>{const px=e.clientX-el.getBoundingClientRect().left;
+ const i=cum.findIndex(m=>x(m)>px)-1;if(i<0){q('tip').hidden=true;return}
+ show(e,fix(cum[i])+' m　变化 '+fix(r.new.db[i]-r.old.db[i])+' dB<br>修正前 '+fix(r.old.db[i])+'　修正后 '+fix(r.new.db[i])+' dBm')};
+}
+const lines=D.case.lines,dd=D.case.stats;
+for(const k of ['base','alt']){const r=lines[k];q('profiles').insertAdjacentHTML('beforeend','<div class="chartTitle"><strong>'+(k==='base'?'几何最短路':'原优化路线')+'　'+fix(r.old.length)+' m</strong><span>最长弱段　<b style="color:#a65016">修正前 '+fix(r.old.peak)+' m</b> → <b class="color1">修正后 '+fix(r.new.peak)+' m</b></span></div><canvas class="chart" id="'+k+'"></canvas>')}
+function plots(){for(const k of ['base','alt'])plot(q(k),lines[k])}
+plots();window.addEventListener('resize',plots);
+q('conclusion').textContent='两条路线合计有 '+dd.phase.flips+' 个格点跨过 −75 dBm。原优化路线已超过 2 m 上限。该题尚未重算整层，能否找到新的达标路线仍待验证。曲线纵轴为 dBm，超出 −115 至 −45 dBm 的值仅在图中截断。';
+const j=D.jumps;
+q('jumps').textContent='全层有 '+num(j.n)+' 对水平或垂直相邻格点。相差至少 10 dB 的有 '+num(j.old.over10)+' 对（修正前）和 '+num(j.new.over10)+' 对（修正后）。后者中有 '+num(j.incoherent.shared10)+' 对在同一组路径只累加功率时仍相差至少 10 dB。相位修正并未消除窄条纹，还需核查路径出现、消失和材质边界。';
+q('fast').textContent='同一小楼层用 NVIDIA RadioMapSolver 做了 100 轮、每轮 100 万条射线的试算。CPU 求图合计 '+fix(st.deep.seconds)+' 秒，仍有 '+num(st.deep.missing)+' 个格点无贡献。在其余格点中，'+pct(st.deep.flips,st.deep.n)+' 的弱区判定与修正后的相干仿真不同。两者计算目标不同。';
+q('more').textContent='发射功率 15 dBm，子载波间隔 1.25 MHz。主解每批最多 16 个位置，20 万条射线，最大交互深度 12。图上数据为无噪声仿真功率，未做平滑。旧公式和新公式共用本轮 CPU 路径，另比对历史 GPU 存档，旧公式有 '+st.archive.flips+' 格的阈值判断与存档不同。原题复核沿用项目的 5 cm 恢复规则。地图功率色阶为 −120 至 −30 dBm，超出范围以端点颜色显示。快速覆盖图只累积线性功率，计时排除建场、读盘和路线搜索。';
+</script></html>

@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from wifinav_v2_rebuild import BATCH, CAP, isolate_receivers
+from wifinav_channel import MODEL as CHANNEL_MODEL
 
 # Only the primary 200k-ray solve. Do not allocate the wide buffer on heavy retries.
 RAYS = 200_000
@@ -112,7 +113,7 @@ def solve_once(world, xyz, tx, cap, counts_log):
 
 def powers(paths, timing):
     """Same 4 x 64 clean channel and deduplication as the offline reference."""
-    from audit_objectnav_ap_receiver import FREQUENCIES, TX_DBM, WAVELENGTH
+    from wifinav_channel import TX_DBM, WAVELENGTH, passband_taps
     from objectnav_receiver_v2 import unique_rays
     from sionna.rt.constants import InteractionType
     sides = np.array([[-1, -1], [-1, 1], [1, -1], [1, 1]]) * WAVELENGTH / 4
@@ -141,8 +142,7 @@ def powers(paths, timing):
         t, p = theta[i, chosen], phi[i, chosen]
         directions = np.column_stack((np.sin(t)*np.cos(p), np.sin(t)*np.sin(p)))
         array = np.exp(2j*np.pi/WAVELENGTH * (sides @ directions.T))
-        tau = delays[i, chosen] + TIMING[timing[i]]
-        taps = gains[i, chosen, None] * np.exp(-2j*np.pi*tau[:, None]*FREQUENCIES)
+        taps = passband_taps(gains[i, chosen], delays[i, chosen], timing=TIMING[timing[i]])
         power = float(np.mean(np.abs(array @ taps)**2))
         result.append((TX_DBM + 10*math.log10(power) if power else np.nan, len(chosen)))
     return result

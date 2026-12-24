@@ -13,11 +13,11 @@ import numpy as np
 
 
 def replay(paths, timing):
-    import wifinav_radio_fast as legacy
+    import wifinav_radio_fast as fast
     from objectnav_receiver_v2 import unique_rays
     from sionna.rt.constants import InteractionType
     from audit_objectnav_ap_receiver import FREQUENCIES, FREQUENCY, TX_DBM, WAVELENGTH
-    old = legacy.powers(paths, timing)
+    actual = fast.powers(paths, timing)
     ar, ai = paths.a
     gain = np.asarray(ar)[:, 0, 0, 0, :].astype(float)+1j*np.asarray(ai)[:, 0, 0, 0, :].astype(float)
     t, theta, phi = [np.asarray(x)[:, 0, :].astype(float) for x in (paths.tau, paths.theta_r, paths.phi_r)]
@@ -31,7 +31,7 @@ def replay(paths, timing):
     def dbm(h):
         return float(TX_DBM+10*np.log10(np.mean(np.abs(h)**2)))
 
-    for i, (saved, size) in enumerate(old):
+    for i, (saved, size) in enumerate(actual):
         ix = np.flatnonzero(valid[i])
         if not len(ix):
             yield None
@@ -59,7 +59,9 @@ def replay(paths, timing):
         inc = float(TX_DBM+10*np.log10(np.sum(abs(gain[i, idx])**2)))
         dominant = idx[np.argmax(abs(gain[i, idx]))]
         strongest = [int(v) for v in types[:, i, dominant] if v]
-        yield dict(top=strongest, paths=size, legacy=saved, offset_only=dbm(raw), with_fc=dbm(new),
+        assert abs(saved-dbm(new)) < .002
+        yield dict(top=strongest, paths=size, legacy=dbm(raw), offset_only=dbm(raw), with_fc=dbm(new),
+                   production=saved,
                    from_cir=dbm(official), incoherent=inc, old_rel=rel(taps.sum(axis=0)),
                    new_rel=rel(correct.sum(axis=0)))
 
