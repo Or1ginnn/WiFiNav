@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-24 22:13 独立载频复验。** 服务器 `96bdaab`，本机分支 `64a84b7` 对应实验代码位于独立目录 `runtime/diagnostics/wifinav_fc_scene08_20261224_run01/code`，仅本次进程使用该导入路径，未修改运行中仓库或已冻结队列。使用 Sionna RT 2.2.0 的 LLVM CPU 后端和 Habitat 环境。12 个整图进程正常退出。正式 wave10 fine 仍由 GPU 1 运行旧版，0、2、3 有其他使用者。可用空间约 3.5 TB，空闲 inode 约 1,354 个。下一轮写入前复核文件数，优先用分块数据库或打包存储。关键产物在本机和服务器已核对 SHA-256。[命令、结果及限制](experiments/wifinav_fc_scene_2026-12-24.md)。
+
 **2026-12-24 21:41 AP47 载频相位检查。** 使用服务器原 Sionna RT 2.2.0，禁用 CUDA，LLVM 后端、低优先级单线程，通过标准输入运行独立模块。10 场景 640 点、额外 13 个定向点和两档每毫米剖面已导回本机，未覆盖仿真文件。主控 21:40:15 进入 wave10 fine，仍使用原公式。[复核记录和证据](references/wifinav_channel_review_2026-12-24.md)。
 
 **2026-12-24 21:32 AP47 CPU 诊断。** 原库以只读模式打开，9 批首个精算块均无 CSI 字段。用 Habitat 环境复核固定路线，Sionna 环境显式关闭 CUDA，Mitsuba 选用 LLVM，Dr.Jit 限 2 线程，临时网格随进程清理。第 08 题 13 点复信道核对通过。未改服务器代码和调度。wave10 的 107 个 dense 块已通过验证，主控进入 freeze。见[诊断](experiments/wifinav_ap47_signal_2026-12-24.md)。
