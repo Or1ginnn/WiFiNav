@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 
-def run(folder, dest):
+def run(folder, dest, fan=False):
     assert os.environ['CUDA_VISIBLE_DEVICES']==''
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
@@ -16,7 +16,9 @@ def run(folder, dest):
     from audit_objectnav_ap_reproduction import StructuralRays
     from run_rss_multiwall_pilot import mesh_hits, CATEGORIES
     g = json.loads((folder/'meta.json').read_text())
-    src = json.loads((dest/'scan-200000-120-0.json').read_text())
+    scan = 'fan-weld-scan-200000-120-1.json' if fan else 'scan-200000-120-0.json'
+    pos = 'grid_z' if fan else 'mm'
+    src = json.loads((dest/scan).read_text())
     assert src['field']==g['field']
     tx = np.array(src['tx'])
     structure = StructuralRays(g['g'])
@@ -56,10 +58,11 @@ def run(folder, dest):
             row.append(dict(face=int(i),point=q[i].tolist(),tag=CATEGORIES[structure.tags[i]],
                             vertices=verts[faces[i]].tolist(),normal=normal[i].tolist(),
                             area=float(length[i]/2),distance=float(np.linalg.norm(mirrored[i]-rx))))
-        rows.append(dict(mm=sample['mm'],paths=row))
-        print(sample['mm'],len(ids),len(row),[v['face'] for v in row][:6])
-    (dest/'mirror.json').write_text(json.dumps(dict(field=src['field'],rows=rows),allow_nan=False))
+        rows.append({pos:sample[pos],'paths':row})
+        print(sample[pos],len(ids),len(row),[v['face'] for v in row][:6])
+    filename = 'fan-mirror.json' if fan else 'mirror.json'
+    (dest/filename).write_text(json.dumps(dict(field=src['field'],rows=rows),allow_nan=False))
 
 
 if __name__=='__main__':
-    run(Path(sys.argv[1]),Path(sys.argv[2]))
+    run(Path(sys.argv[1]),Path(sys.argv[2]),*map(int,sys.argv[3:]))

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 8 题 · 条纹从哪里来</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f6;color:#172f40;font:15px/1.55 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1216px;margin:auto;padding:24px 28px}header,.flex,.legend,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.flex,nav{justify-content:space-between}
+h1,h2,h3,p{margin:0}h1{font-size:29px;line-height:1.35}h2{font-size:18px}h3{font-size:16px}small,.sub,p{color:#526a79;font-size:14px}.tag{font-weight:650;color:#067367;font-size:13px;letter-spacing:1.5px;margin-bottom:5px}
+section{margin:16px 0;padding:18px;background:white;border-radius:12px;border:1px solid #dae2e8}.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.line{margin-bottom:12px}.label{display:flex;gap:5px;align-items:center}
+button{font:inherit;font-size:14px;font-weight:550;background:white;border:1px solid #d2dde0;padding:6px 11px;cursor:pointer;color:#315165;border-radius:7px}button[aria-pressed=true]{background:#183c4d;color:white;border-color:#183c4d}
+canvas{width:100%;display:block}canvas.map{background:#eef2f4;margin:8px 0;aspect-ratio:142/76;cursor:crosshair;border-radius:5px}
+.legend{font-size:13px;gap:7px}.grad{width:145px;height:10px;border-radius:3px;background:linear-gradient(to right,#6f193e,#e85d4c,#f7c571,#f4f0b0,#74c4b5,#1a7d91,#123c64)}
+i.key{width:13px;height:11px;display:inline-block;border-radius:2px}b{font-weight:650}#read{font-size:14px;margin-top:8px;color:#36556b}#plot{height:182px;margin:9px 0 6px;cursor:crosshair}#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}#metrics div{background:#f2f6f6;border-radius:7px;padding:10px 14px}strong{font-size:21px;display:block}a{color:#006860}
+@media(max-width:760px){main{padding:12px}h1{font-size:23px}.cols,#metrics{grid-template-columns:1fr}section{padding:12px}h2{font-size:16px}.label{flex-wrap:wrap}#plot{height:210px}.legend{row-gap:6px}}
+</style>
+<main>
+<header><div><div class="tag">WIFINAV　/　第 8 题　·　AP 42　·　2 cm 网格</div>
+<h1>同一片开阔区域，条纹从哪里来？</h1></div><div class="sub">HM3D　bCPU9suPUw9 · L1<br>5.54 GHz　/　15 dBm　/　诊断实验</div></header>
+<section>
+<nav class="line"><div class="label" id="views"><button>门的反射</button><button>整屋转 90°</button><button>旋转差值</button><button>局部均值</button><button>弱区重合</button></div><div class="label" id="extent"><button>条纹局部</button><button>全层</button></div></nav>
+<div class="cols">
+<div><h3>A　原始接收功率 · 已修正相位并加入劈形绕射</h3><canvas class="map" id="left"></canvas>
+<div class="legend">弱　−85 <div class="grad"></div> −38　强　/　dBm</div></div>
+<div><h3 id="rhs"></h3><canvas class="map" id="right"></canvas><div id="scale" class="legend"></div></div>
+</div>
+<div id="read"></div>
+<p id="note"></p>
+</section>
+<section>
+<div class="flex"><h2>沿白色虚线横穿条纹，单独去掉门的单次反射</h2><div class="label" id="scan"><button>20 万</button><button>100 万</button><button>100 万 · 90°</button></div></div>
+<div class="legend"><i class="key" style="background:#006e75"></i>完整信道　<i class="key" style="background:#bb4a28"></i>去掉命中的门单次反射　<span id="found"></span></div>
+<canvas id="plot"></canvas><p id="point"></p>
+</section>
+<section>
+<h2>物理布局不变时，整层的功率应该可以复现</h2>
+<div id="metrics"></div>
+<p id="summary"></p>
+<p style="margin-top:10px">所有对照都固定建筑、AP 和接收机的相对位置。旋转结果按原格点编号对齐。仅用墙、门、窗的三维结构，统一按 12 cm 混凝土计算。这里显示的是 4 根天线、64 个子载波的无噪声平均接收功率，尚未用实测 RSSI 校准。<a href="../scene/index.html">查看同场景的室内扫描和仿真结构</a></p>
+</section>
+</main>
+<script>
+const d=__DATA__, $=s=>document.getElementById(s),st=d.stats
+let mode=0,wide=0,pick=0,at=12,ready=false
+const colors=['#6f193e','#e85d4c','#f7c571','#f4f0b0','#74c4b5','#1a7d91','#123c64'],doors=['#e88f29','#097968','#705cb4']
+function tint(v,pal,lo,hi){
+ const f=Math.max(0,Math.min(1,(v-lo)/(hi-lo)))*(pal.length-1),j=Math.min(pal.length-2,Math.floor(f))
+ const c=(i,k)=>parseInt(pal[i].slice(k,k+2),16)
+ return [1,3,5].map(k=>Math.round(c(j,k)+(f-j)*(c(j+1,k)-c(j,k))))
+}
+function box(){return wide?[0,0,421,243]:[205,78,142,76]}
+function base(c,h){
+ let w=c.clientWidth; c.width=Math.round(w*2);c.height=Math.round(h*2)
+ const g=c.getContext('2d');g.scale(2,2);return [g,w,h]
+}
+function map(id,k){
+ const c=$(id),[x,z,w,h]=box()
+ c.style.aspectRatio=w+'/'+h
+ const [g,W,H]=base(c,c.clientWidth*h/w)
+ const buf=document.createElement('canvas');buf.width=w;buf.height=h
+ const t=buf.getContext('2d'),img=t.createImageData(w,h)
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  let a=d.grid[j+z][i+x],rgb=[236,241,244]
+  if(a>=0){
+   const val=d.layers[0][a],bit=d.doors[a]
+   if(k===0)rgb=bit? [1,3,5].map(j=>parseInt(doors[Math.log2(bit&-bit)].slice(j,j+2),16)):[210,221,224]
+   else if(k===4){
+    const group=(val<-75?1:0)+(d.layers[1][a]<-75?2:0)
+    rgb=[[210,221,224],[228,127,41],[35,125,156],[100,42,103]][group]
+   }else if(k===2)rgb=tint(Math.abs(val-d.layers[1][a]),['#f6f4eb','#f9c256','#cf5946','#6c2343'],0,12)
+   else rgb=tint(d.layers[k===-1?0:k===1?1:2][a],colors,-85,-38)
+  }
+  img.data.set([...rgb,255],4*(j*w+i))
+ }
+ t.putImageData(img,0,0);g.imageSmoothingEnabled=false;g.drawImage(buf,0,0,W,H)
+ const u=(290.5-x)*W/w,top=(90.5-z)*H/h,btm=(149.5-z)*H/h
+ g.beginPath();g.moveTo(u,top);g.lineTo(u,btm)
+ g.strokeStyle='#113148';g.lineWidth=2.4;g.stroke();g.setLineDash([5,4]);g.strokeStyle='white';g.lineWidth=1.55;g.stroke();g.setLineDash([])
+ g.beginPath();g.arc(u,(90.5+at-z)*H/h,5,0,Math.PI*2);g.lineWidth=2;g.fillStyle='#153046';g.fill();g.stroke()
+ const l=wide?1:.5,len=l*50*W/w
+ g.fillStyle='#ffffffef';g.fillRect(8,H-32,len+60,24);g.fillStyle='#16384c';g.fillRect(15,H-20,len,2);g.font='600 12px system-ui';g.fillText(l+' m',21+len,H-15)
+}
+function maps(){
+ map('left',-1);map('right',mode)
+ $('rhs').textContent=['B　门上三个三角面的反射区域 · 独立几何计算','B　整屋转 90° 后的功率 · 已转回原坐标','B　同一点的功率绝对差 · 仅改变整屋朝向','B　原方向 · 半径 10 cm 内的线性功率均值','B　低于 −75 dBm 的位置 · 两次计算对照'][mode]
+ $('scale').innerHTML=mode===0?doors.map((c,i)=>'<i class="key" style="background:'+c+'"></i>面 '+st.doors[i].face+'　').join(''):mode===4?'<i class="key" style="background:#e47f29"></i>仅原方向　<i class="key" style="background:#237d9c"></i>仅旋转后　<i class="key" style="background:#642a67"></i>两次都弱':mode===2?'0 <div class="grad" style="background:linear-gradient(to right,#f6f4eb,#f9c256,#cf5946,#6c2343)"></div> ≥12 dB':'弱　−85 <div class="grad"></div> −38　强　/　dBm'
+ $('note').textContent=['右图只按镜面反射几何和两段遮挡计算。彩带表示反射可以到达，亮暗还取决于它与其他路径如何叠加。','同一色标、同一物理位置。注意局部细线变化，以及两边都还存在的长条纹。','浅色表示两次计算接近，深红色表示相同布局下计算结果随朝向明显变化。','把 dBm 转成毫瓦，剔除跨越采样空洞的连线后求均值，再转回 dBm。仅用于检查区域覆盖，不能修正错误的路径。','橙色和蓝色表示只有一次判弱。紫色表示两次都判弱。请切换到全层查看整体分布。'][mode]
+}
+function read(x,z){
+ const j=d.grid[z]?.[x]
+ $('read').textContent=j>=0?'格点 ('+x+', '+z+')　原方向 '+d.layers[0][j].toFixed(1)+' dBm　旋转后 '+d.layers[1][j].toFixed(1)+' dBm　绝对差 '+Math.abs(d.layers[1][j]-d.layers[0][j]).toFixed(1)+' dB　10 cm 均值 '+d.layers[2][j].toFixed(1)+' dBm':'灰色区域没有接收点。'
+}
+
+function chart(){
+ const s=d.scans[pick],c=$('plot'),[g,w,h]=base(c,c.clientHeight)
+ const X=i=>43+(w-61)*i/59,Y=v=>9+(-44-v)*(h-35)/42
+ g.font='12px system-ui';g.textAlign='right';g.fillStyle='#526a79'
+ for(let i=0;i<60;i++){
+  const f=d.doors[d.grid[90+i][290]]
+  if(f){g.fillStyle=doors[Math.log2(f)]+'26';g.fillRect(X(i-.5),Y(-44),X(i+.5)-X(i-.5)+.1,Y(-86)-Y(-44))}
+ }
+ g.fillStyle='#526a79'
+ for(let v=-45;v>=-85;v-=10){g.fillText(v,36,Y(v)+4);g.fillStyle='#ccdade';g.fillRect(X(0),Y(v),X(59)-X(0),1);g.fillStyle='#526a79'}
+ g.textAlign='center'
+ for(let j=0;j<=59;j+=w<480?10:5)g.fillText(j*2+'',X(j),h-7)
+ g.fillText('cm',w-12,h-7);g.fillText('dBm',20,h-7)
+ for(const [values,col,style] of [[s.db,'#006e75',[]],[s.removed,'#bb4a28',[5,4]]]){
+  g.beginPath();g.strokeStyle=col;g.lineWidth=2.4;g.setLineDash(style)
+  values.forEach((v,i)=>g.lineTo(X(i),Y(v)));g.stroke();g.setLineDash([])
+  g.fillStyle=col;g.beginPath();g.arc(X(at),Y(values[at]),4,0,Math.PI*2);g.fill()
+ }
+ g.fillStyle='#19364c80';g.fillRect(X(at),Y(-44),1,Y(-86)-Y(-44))
+ $('found').textContent='　底色为几何预测的 22 个点，求解器命中 '+s.n+' 个'
+ $('point').textContent='距剖面起点 '+(2*at)+' cm　完整 '+s.db[at].toFixed(2)+' dBm　去掉后 '+s.removed[at].toFixed(2)+' dBm　｜　命中点的功率变化中位数 '+s.median.toFixed(2)+' dB，最大 '+s.peak.toFixed(2)+' dB。'
+}
+function draw(){maps();read(290,at+90);chart()}
+function buttons(id,fn){
+ const btns=[...$(id).children]
+ btns.forEach((b,i)=>{b.setAttribute('aria-pressed',!i);b.onclick=()=>{btns.forEach(x=>x.setAttribute('aria-pressed',x===b));fn(i);draw()}})
+}
+buttons('views',i=>mode=i);buttons('extent',i=>wide=i);buttons('scan',i=>pick=[0,2,3][i])
+for(const c of document.querySelectorAll('.map'))c.onpointermove=e=>{
+ const [x,z,w,h]=box();read(x+Math.floor(w*e.offsetX/c.clientWidth),z+Math.floor(h*e.offsetY/c.clientHeight))
+}
+$('plot').onpointermove=e=>{const i=Math.max(0,Math.min(59,Math.round((e.offsetX-43)*59/($('plot').clientWidth-61))));if(i!==at){at=i;draw()}}
+const a=st.raw
+$('metrics').innerHTML=[[(100*a.gt3/a.n).toFixed(1)+'%','旋转后相差超过 3 dB'],[a.flips.toLocaleString('en-US')+' 个点','跨过 −75 dBm 门槛'],[a.both+' / '+(a.both+a.flips),'两次都弱的点 / 至少一次弱的点']].map(([v,k])=>'<div><strong>'+v+'</strong>'+k+'</div>').join('')
+$('summary').textContent='全层 29,262 个点均按 20 万采样计算。原方向有 '+a.weak0+' 个弱点，旋转后有 '+a.weak1+' 个。按 10 cm 半径取均值后分别剩 '+st.avg10.weak0+' 和 '+st.avg10.weak1+' 个，两组重合 '+st.avg10.both+' 个。按 20 cm 取均值后两组弱点都消失了。'
+window.addEventListener('resize',draw);draw();ready=true
+</script>
+</html>

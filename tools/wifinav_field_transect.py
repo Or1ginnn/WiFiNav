@@ -1,4 +1,4 @@
-"""Trace the largest adjacent power jump at millimetre spacing in the original scene."""
+"""Trace a power jump, an indoor fan-shaped pattern or a rigid rotation control."""
 from pathlib import Path
 import os
 import sys
@@ -6,7 +6,13 @@ import json
 import numpy as np
 
 
-def welded_world(structure, scratch, thickness):
+def quarter_turn(points):
+    """Rotate GLB X,Y around vertical Z by +90 degrees without interpolation."""
+    a = np.asarray(points)
+    return np.stack((-a[...,1],a[...,0],a[...,2]),axis=-1)
+
+
+def welded_world(structure, scratch, thickness, rotate=0):
     """Diagnostic only: exact-coordinate welding, same faces and face order, no filling."""
     import mitsuba as mi
     import trimesh
@@ -18,6 +24,8 @@ def welded_world(structure, scratch, thickness):
     xyz,inv = np.unique(vertices,axis=0,return_inverse=True)
     welded = inv.reshape(-1)[faces]
     assert np.array_equal(xyz[welded],vertices[faces])
+    if rotate:
+        xyz,vertices = quarter_turn(xyz),quarter_turn(vertices)
     mesh = scratch/'welded.ply'
     trimesh.Trimesh(vertices=xyz,faces=welded,process=False).export(mesh)
     material = ITURadioMaterial(name='generic-wall',itu_type='concrete',thickness=thickness/1000.)
@@ -32,7 +40,7 @@ def welded_world(structure, scratch, thickness):
     return world
 
 
-def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, whole=0):
+def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, whole=0, rotate=0, probe=0):
     assert os.environ['CUDA_VISIBLE_DEVICES']==''
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
@@ -57,10 +65,20 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, w
     mm = np.arange(-20,21)
     pts = np.tile(xyz[j],(len(mm),1))
     pts[:,0] += .001*mm
+    if rotate or probe:
+        assert weld and rotate in (0,1) and probe in (0,1,2)
+        if probe==2:
+            assert not total and not whole and diffraction==1 and thickness==120
+            mm = np.arange(90,150)  # grid z, not millimetres, in the fan scan
+            pts = xyz[[pairs[290,z] for z in mm]]
+        else:
+            assert whole
     if total:
         if whole:
             assert len(xyz)==29262 and 0<=part<total
             subset = np.arange(len(xyz))
+            if probe:
+                subset = np.sort(np.random.default_rng(20261224).choice(subset,384,replace=False))
         else:
             subset = np.flatnonzero((ij[:,0]>=320)&(ij[:,0]<400)&(ij[:,1]>=130)&(ij[:,1]<180))
             assert len(subset)==2715
@@ -73,15 +91,22 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, w
     if total:
         name = f'tile-{budget}-{thickness}-{diffraction}-{part}-{total}'
     if whole:
-        assert total and weld and diffraction==1 and budget==200000 and thickness==120
+        assert total and weld and diffraction==1 and (budget==200000 or probe) and thickness==120
         name = 'full-'+name
     if weld:
         name = 'weld-'+name
+    if rotate:
+        # Vertical polarization and the four-element square array are invariant
+        # under this rotation up to an antenna permutation for mean power.
+        rx,tx = quarter_turn(rx),quarter_turn(tx)
+        name = 'rot90-'+name
+    if probe:
+        name = ('fan-' if probe==2 else 'probe-')+name
     scratch = dest/name
     scratch.mkdir(exist_ok=True)
     world,structure = make_scene(g,scratch)
     if weld:
-        world = welded_world(structure,scratch,thickness)
+        world = welded_world(structure,scratch,thickness,rotate)
     if thickness!=120:
         list(world.radio_materials.values())[0].thickness = thickness/1000.
     print(name, 'material',[(k,str(v.thickness)) for k,v in world.radio_materials.items()])
@@ -144,10 +169,15 @@ def run(folder, dest, budget, thickness, diffraction, part=0, total=0, weld=0, w
         data = np.asarray(output)
         assert len(output)==len(ids)
         np.savez_compressed(dest/(name+'.npz'),model=MODEL,field=meta['field'],
-                            ids=ids,db=data[:,0],count=data[:,1],diff=data[:,2])
+                            ids=ids,db=data[:,0],count=data[:,1],diff=data[:,2],
+                            turns=rotate,probe=probe,budget=budget)
         return
     data = dict(model=MODEL,field=meta['field'],grid=[377,156],tx=tx.tolist(),rx=rx.tolist(),
                 budget=budget,weld=weld,mm_thickness=thickness,diffraction=diffraction,samples=output)
+    if probe==2:
+        data.update(grid=[290,90],turns=rotate,probe=probe)
+        for sample in output:
+            sample['grid_z'] = sample.pop('mm')
     (dest/(name+'.json')).write_text(json.dumps(data,allow_nan=False))
 
 
