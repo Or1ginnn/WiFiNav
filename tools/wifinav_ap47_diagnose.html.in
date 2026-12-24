@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>第 08 题 · 接收功率与窄亮带</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#edf3f6;color:#123147;margin:0;font-variant-numeric:tabular-nums}
+header{background:#103043;color:white;padding:14px 4%;font-weight:650;display:flex;justify-content:space-between}header span{color:#9de0d2;font-size:13px}
+main{width:min(94%,1160px);margin:22px auto}h1{font-size:25px;margin:0}h2{font-size:18px;margin:0 0 7px}p{color:#4d6676;margin:6px 0 10px}article{background:white;border:1px solid #dce4ea;border-radius:14px;padding:18px;min-width:0}section{display:grid;grid-template-columns:1.05fr 1fr;gap:15px;margin:16px 0}
+canvas{width:100%;background:#eff4f5;border-radius:9px;display:block}button{color:#065950;cursor:pointer;float:right;font:inherit;font-size:13px;border:1px solid #b8cfcf;padding:4px 9px;background:#f6fbfa;border-radius:7px}.caption{font-size:13px}
+b{color:#007562}.bad{color:#ac422b}.samples{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0 16px}.samples div{text-align:center;padding:8px 0;border-radius:5px;background:#fae2d7;color:#903d29;font-weight:600}.samples div.hot{background:#b4ebd6;color:#045e4f}.samples small{display:block;font-weight:400}table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #e2e9ed;padding:7px 3px;text-align:right}td:first-child,th:first-child{text-align:left}th{font-size:13px;color:#54707f}
+small{font-size:12px}.sub{font-size:14px}.large{font-size:22px;color:#007562}hr{margin:14px 0;border:0;border-top:1px solid #dae5e9}
+@media(max-width:840px){section{display:block}article{margin-bottom:12px;padding:12px}.samples{font-size:12px}td,th{font-size:12px}header span{display:none}h1{font-size:22px}}
+</style><header>WiFiNav　/　信号强度复核<span>HM3D　·　QaLdnwvtxbs.L1　·　AP 125　·　2 cm</span></header><main>
+<h1>第 08 题　亮带和临界点对路线有什么影响？</h1>
+<p>每格显示固定接收阵列的无噪平均接收功率。绿色较强，红色较弱，严重弱信号低于 −75 dBm。</p>
+<section><article><button id="toggle">叠加优化路线</button><h2>原始 2 cm 网格</h2><canvas width="1040" height="616" id="map"></canvas>
+<p class="caption">A 是行程 9 m 处的窄亮带。B 和 C 是两处刚好超过门槛的短段。点击按钮可在信号图上对照路线。</p>
+</article><article><h2>A　跨过亮带的 7 个采样点</h2>
+<p class="sub">沿楼层 Z 轴依次取样，相邻 2 cm，接收功率单位为 dBm。</p>
+<div id="samples" class="samples"></div>
+<p class="sub">中心由一次镜面反射主导。三档射线数下，中心读数都约为 −64.73 dBm，比两侧相邻点强 30 dB 以上。</p><hr>
+<h2>B、C　两处短段共 6 个格点</h2>
+<table><thead><tr><th>射线数</th><th>低于 −75 的点</th><th>最长连续弱段</th><th>判定</th></tr></thead><tbody id="budget"></tbody></table>
+<p class="caption">只替换 B、C 的 6 个读数，其余位置、起终点和路线均保持不变。上限为 2 m。高预算结果用于检查敏感性，尚未完成全图复算。</p></article></section>
+<section><article><h2>复信道和信号强度如何对应？</h2><p>固定阵列下，每个位置计算 4 根天线 × 64 个频点的复信道。把 256 个复数的模平方取平均，转为 dB 再加发射功率，得到地图上的一个 dBm 数值。</p><p>本次独立复算 13 个点，功率最大差异为 <b id="err"></b>。原仿真分块只保存功率和诊断信息，无法从颜色倒推出相位。机器人采集还需要实际朝向、收包判定和噪声。</p></article>
+<article><h2>同一批 453 对参考路线，改变发射功率</h2><table><thead><tr><th>功率</th><th>最短路达标</th><th>优化路达标</th><th>保留改善</th></tr></thead><tbody id="tx"></tbody></table>
+<p class="caption">取原先已验收的 805 题中的 453 对有效路线。保持三维路径不变，按相同功率差平移两条路线的读数。保留改善要求优化路达标，且少走至少 0.5 m 严重弱区或使超限变达标。未重新求最优路。</p></article></section>
+</main><script>
+const {c,s,q,error}=@@INPUT@@, $=id=>document.getElementById(id);
+$('err').textContent=error.toFixed(5)+' dB';
+$('samples').innerHTML=q.frozen.slice(0,7).map((v,i)=>'<div class="'+(i===3?'hot':'')+'"><small>'+(i-3)*2+' cm</small>'+v.toFixed(1)+'</div>').join('');
+$('budget').innerHTML=Object.entries(s.patches).map(([k,v])=>'<tr><td>'+k/10000+' 万</td><td>'+v.crossed_cells+' / 6</td><td>'+v.peak.toFixed(2)+' m</td><td>'+(v.peak>2?'<b class="bad">超限</b>':'<b>达标</b>')+'</td></tr>').join('');
+$('tx').innerHTML=['minus3','raw','plus3'].map((k,i)=>{let a=s.stats[k];return '<tr><td>'+(12+3*i)+' dBm</td><td>'+a.base_pass+'</td><td>'+a.alt_pass+'</td><td>'+a.retained+'</td></tr>'}).join('');
+let show=false;const img=new Image();img.onload=()=>{
+ const bg=document.createElement('canvas');bg.width=c.width;bg.height=c.height;const ct=bg.getContext('2d');ct.drawImage(img,0,0);
+ const a=ct.getImageData(0,0,c.width,c.height),p=a.data;
+ const mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*Math.min(1,Math.max(0,t)));
+ for(let j=0;j<p.length;j+=4){
+ const d=p[j]-112;
+ if(d===-112){p[j+3]=0;continue}
+ p.set(d===-111?[110,130,150]:d< -75?mix([184,91,78],[246,187,136],(d+100)/25):d< -63?mix([243,228,186],[140,211,181],(d+75)/12):mix([140,211,181],[20,132,103],(d+63)/13),j);
+ }
+ ct.putImageData(a,0,0);
+ function draw(){
+ const g=$('map').getContext('2d'),pt=([x,z])=>[(x-12+.5)*2,(z-40+.5)*2];g.clearRect(0,0,1040,616);g.imageSmoothingEnabled=false;g.drawImage(bg,12,40,520,308,0,0,1040,616);
+ if(show){g.beginPath();c.paths.alt.xy.forEach(([x,z])=>g.lineTo(...pt([(x-c.origin[0])/.02,(z-c.origin[1])/.02])));g.lineWidth=9;g.strokeStyle='white';g.stroke();g.lineWidth=5;g.strokeStyle='#0263cd';g.stroke()}
+ for(const [id,label,dx,dz] of [[3,'A',-24,91],[8,'B',56,-68],[11,'C',90,-48]]){
+ const [x,y]=pt(q.grid[id]);g.lineWidth=4;g.strokeStyle='#183546';g.beginPath();g.moveTo(x,y);g.lineTo(x+dx,y+dz);g.stroke();
+ for(const [cx,cy,r] of [[x,y,7],[x+dx,y+dz,23]]){
+ g.beginPath();g.arc(cx,cy,r,0,2*Math.PI);g.fillStyle='#153248';g.fill();g.strokeStyle='white';g.stroke()}
+ g.fillStyle='white';g.font='bold 26px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(label,x+dx,y+dz+1)}
+ window.ready=true
+ }
+ draw();$('toggle').onclick=()=>{show=!show;$('toggle').textContent=show?'隐藏优化路线':'叠加优化路线';draw()}
+};img.src='data:image/png;base64,'+c.img;
+</script></html>

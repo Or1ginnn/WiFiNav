@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+[信号强度与轨迹复核](experiments/wifinav_ap47_signal_2026-12-24.md) 使用 `tools/wifinav_ap47_sensitivity.py` 重放路线和功率变化，`tools/wifinav_ap47_ridges.py` 检查窄带，`tools/wifinav_ap47_stripe.py` 用 CPU 核对不同采样预算和复信道，`tools/wifinav_ap47_diagnose.py` 和同名 HTML 模板生成第 08 题诊断。仅用于复核。
+
 [十场景离线对照](experiments/wifinav_ap47_val1000_2026-12-21.md#十场景离线对照) 使用 `tools/wifinav_ap47_gallery.py` 只读导出并重新核对已验收的 2 cm 路线，`tools/wifinav_ap47_gallery.html.in` 绘制交互式楼层图和沿途 RSSI。生成的 JSON、HTML、截图和 ZIP 位于本机 `runtime/reports/wifinav_ap47_val1000_20261221/gallery10/`，不入库。
 
 [AP47 同卡补算测速](experiments/wifinav_ap47_speed_2026-12-22.md) 的独立入口为 `tools/wifinav_ap47_speed.py`，`tools/wifinav_ap47_calls.py` 从历史重试掩码计算调用次数，`tools/wifinav_ap47_speed_check.py` 复验三版日志和配对结果。三者均不参与千题调度。
