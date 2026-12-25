@@ -173,3 +173,30 @@ C=runtime/reports/wifinav_ap47_val1000_20261221/carrier_scene08/coverage
 PYTHONPATH=tools:scripts OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python3 -B tools/wifinav_coverage_checks.py "$C" --timing > "$C/office-checks.json"
 PYTHONPATH=tools:scripts:tests python3 -B -m unittest test_wifinav_coverage_checks test_wifinav_coverage test_wifinav_ax210 test_wifinav_rotation test_wifinav_ray_union test_wifinav_channel
 ```
+
+## 六、同点读数波动与模型偏差
+
+2026-12-25 复核，代码 `5b6a1a956212f4721294c355ea5a6339a79167f4`。本机[复算入口](../../tools/wifinav_repeatability.py)。沿用第二节 [CampusRSSI High-Obs](https://github.com/jinyi-yoon/CampusRSSI/tree/ebec1ee0c5662d95f37d073101cedbd82b57f568) 公开数据。第 2、5 节为按原文件行数汇总的版本。本节优先用于判断重复测量波动。
+
+原文件共 195,453 行，有效坐标 195,421 行。按时间字段、坐标及十台 AP 的全部测量字段精确去重，保留首次出现的 38,443 行。同点不同时刻的相同功率值仍保留。不能把保留下来的读数视为相互独立的物理采样。每位置至少 10 行，保留 907 个位置，每个位置的记录数中位数为 44。沿用距离超过 1 m 的条件，重新进行逐 AP 留出拟合，得到 8,752 个 AP 与位置组合。以下对每个组合等权。
+
+| 平均绝对差 | 数值 |
+|---|---:|
+| 同点所有不同行两两配对 | 3.76 dB |
+| 单次读数与同点全部读数中位数 | 2.56 dB |
+| 按文件顺序分两半，各取中位数再比较 | 2.29 dB |
+| 未见目标 AP 的预测与两组中位数分别比较后平均 | 4.71 dB |
+| 同一预测与全组中位数 | 4.53 dB |
+
+文件顺序无独立时段保证，数据集混合了设备、行人及环境差异。上述统计不用于估计纯电子噪声，也不能将几个平均绝对差相减来分解噪声。2,468/8,752 个组合的预测同时比两组中位数高出 5 dB 以上，或同时低 5 dB 以上。相同 6,500 个未作校准的位置上，加入目标 AP 的其他测点后，这一数量从 1,815 降至 1,229，预测与全组中位数的平均绝对差从 4.54 降至 3.68 dB。需区分持久的地点残差与每次经过时变化的读数。
+
+去重后按第五节重算。全部 997 条剖面中实测超限 36 条，预测命中 7 条、误报 2 条。排除校准点后剩余 465 条，校准前后均对照这 465 条。实测超限 15 条，命中仍从 3 增至 12，误报从 1 增至 10。另见[原四天线整屋旋转复核](wifinav_rotation_2026-12-24.md)，6,721/29,262 点相差超过 3 dB，表明旧解有数值敏感性。两种模型的最终优劣需要同场地、同设备和相同观测口径的独立实测。
+
+```bash
+# T 沿用第四节的公开数据目录，原表只读
+C=runtime/reports/wifinav_ap47_val1000_20261221/carrier_scene08/coverage
+OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python3 -B tools/wifinav_repeatability.py "$T/CampusRSSI" > "$C/repeat.json"
+PYTHONPATH=tools:scripts:tests python3 -B -m unittest test_wifinav_coverage_checks test_wifinav_coverage test_wifinav_ax210 test_wifinav_rotation test_wifinav_ray_union test_wifinav_channel test_wifinav_repeatability
+```
+
+两个工作目录复算 JSON 逐字节一致，32 项测试通过。未调整 AP、传播或正式计分。
