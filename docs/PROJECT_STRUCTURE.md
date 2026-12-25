@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+- [多位置与功率的统一 RSSI 模型](experiments/wifinav_shared_ap_validation_2026-12-25.md)使用 `tools/wifinav_5g_shared_ap_check.py` 按 AP 留出，`tools/wifinav_screen_probes.py` 接收坐标，`tools/wifinav_coverage.py` 接收有效发射功率。
+
 - [独立 5 GHz 转角与实走路线](experiments/wifinav_5ghz_corner_routes_2026-12-25.md)使用 `tools/wifinav_corner_loss.py` 和 `tools/wifinav_5g_corner_validation.py` 回放同端点两条弧及连续弱段。
 
 - [RSSI 实测匹配度复核](experiments/wifinav_rss_fit_validation_2026-12-25.md)用 `tools/wifinav_rss_fit_check.py` 检查转角损耗、现场校准模型和等预算测点布置。
