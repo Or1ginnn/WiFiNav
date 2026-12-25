@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-25 AP47 末批。** 原 SSH 入口、服务器主树 `96bdaab`。在 `ap47_val` 会话内，GPU 1 运行 wave03 精算；GPU 0、2、3 有其他作业。13:46 保存 341,787/1,784,312 点，分区可用空间约 5.7 TB、可用 inode 约 2.25 亿。只读复核 10 批收据及导出汇总。
+
 **2026-12-25 三维覆盖。** 服务器 `96bdaab`，GPU 0–2 供 AP47 使用，GPU 3 有其他任务。使用低优先级 LLVM CPU 进程，每进程 3 线程。`runtime/diagnostics/wifinav_fc_scene08_20261224_run01/screen_probes_1225.zip` 共 9 项，核对本机与服务器 SHA-256 后清理本轮内存盘目录。原任务与 Git 工作树不变。[环境、命令和产物](experiments/wifinav_coverage_2026-12-25.md)。
 
 **2026-12-25 Go2 双天线候选配置。** 服务器基础版本 `96bdaab`，使用私有内存盘、LLVM CPU 低优先级进程完成两组剖面，GPU 0–2 正在运行 AP47 wave10 fine，GPU 3 有其他任务。`runtime/diagnostics/wifinav_fc_scene08_20261224_run01/ax210_pilot_1225.zip` 六项已与本机校验，服务器临时目录已清理。未在本机、服务器或 Go2 安装网卡驱动。[复算说明](experiments/wifinav_ax210_pilot_2026-12-25.md)。

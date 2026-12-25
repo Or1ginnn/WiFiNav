@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+- `tools/wifinav_ap47_acceptance.py` 从冻结清单、报告和参考路径导出逐题 CSV 及汇总。`--partial` 用于阶段验收，默认校验千题根报告和正常退出。
+
 - [三维部分遮挡与实测检验](experiments/wifinav_coverage_2026-12-25.md)使用 `tools/wifinav_screen_probes.py` 求交，`tools/wifinav_coverage.py` 和同名 HTML 模板生成整层对照。`tools/wifinav_campus_holdout.py` 与 `tools/wifinav_rss_holdout.py` 分别评估办公室与 5 GHz 现场数据。单测见 `tests/test_wifinav_coverage.py`。
 
 - [Go2 接收端选型和仿真方法](references/wifinav_go2_wireless_2026-12-25.md)与[同帧核验、双链试算](experiments/wifinav_ax210_pilot_2026-12-25.md)。独立入口为 `configs/wireless/go2_ax210_vht80_pilot.json`、`scripts/wifinav_ax210.py`、`tools/wifinav_ax210_examples.py`、`tools/wifinav_ax210_report.py` 及同名模板，测试见 `tests/test_wifinav_ax210.py`。
