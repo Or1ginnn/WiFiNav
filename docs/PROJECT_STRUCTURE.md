@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+- [新版 RSSI 多场地实测验证](experiments/wifinav_rss_real_validation_2026-12-25.md)的入口是 `tools/wifinav_field_validation.py` 与 `tools/wifinav_kau_validation.py`，覆盖场地、区域与 AP 留出。
+
 - `tools/wifinav_ap47_acceptance.py` 从冻结清单、报告和参考路径导出逐题 CSV 及汇总。`--partial` 用于阶段验收，默认校验千题根报告和正常退出。
 
 - [三维部分遮挡与实测检验](experiments/wifinav_coverage_2026-12-25.md)使用 `tools/wifinav_screen_probes.py` 求交，`tools/wifinav_coverage.py` 和同名 HTML 模板生成整层对照。`tools/wifinav_campus_holdout.py` 与 `tools/wifinav_rss_holdout.py` 分别评估办公室与 5 GHz 现场数据。单测见 `tests/test_wifinav_coverage.py`。
