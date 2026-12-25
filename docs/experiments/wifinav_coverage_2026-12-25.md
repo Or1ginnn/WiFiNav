@@ -145,3 +145,31 @@ PYTHONPATH=tools:scripts:tests python3 -B -m unittest test_wifinav_coverage test
 ```
 
 已从独立工作树复算，`campus.json`、`campus-view.json`、`holdout.json` 及 `results.json` 逐字节一致。26 项测试通过。另有 `coverage.npz`、`sensitivity0.npz`、`sensitivity1.npz`、`index.html`。离线 Chromium 检查六种对照、三种视野、弱区显示、剖面、10 个留出 AP 和 390 像素窄屏。
+
+## 五、能否直接用来判路线及后续用时
+
+2026-12-25 追加，代码 `098f48b3a1864278c80922291cce61d6a60519b8`。沿用上文的公开办公室数据、AP 留出划分与旧日志，仅作本机复核，没有新增服务器任务。
+
+**绝对值接近程度。** 公开 2.4 GHz 办公室的 8,761 个 AP 和位置组合中，未使用目标 AP 读数时，5,536 个误差不超过 5 dB（63.2%），8,006 个不超过 10 dB（91.4%）。各 AP 的 MAE 从 3.69 到 7.48 dB。相同 6,509 个留出位置上，加入目标 AP 的部分现场测点后，误差不超过 5 dB 的比例从 63.4% 升到 73.3%，绝对误差 P95 从 11.61 降至 9.39 dB。这里的办公室几何来自人工近似的平面图，墙损由其他 AP 拟合。不能将该误差当作 HM3D 5.21 GHz 默认参数的精度。
+
+**连续弱段。** 在每台 AP 的测试网格按横竖方向取完整直线。移除落在近似隔断上的中心点，在缺测或穿过隔断处断开，只保留至少 8 个点的极大连续剖面。连续 8 个中心点严格低于 −75 dBm 时，首尾跨度至少 2.1 m。横纵剖面可共享位置，不能视为独立机器人轨迹。这里没有 2 cm 走行数据，也无法验证项目的 5 cm 恢复规则。
+
+| 剖面范围 | 剖面数 | 实测超过 2 m | 命中 | 漏报 | 误报 |
+|---|---:|---:|---:|---:|---:|
+| 全部，未使用目标 AP 读数 | 1,014 | 36 | 7 | 29 | 2 |
+| 剔除含任何校准点的整条剖面，校准前 | 482 | 15 | 3 | 12 | 1 |
+| 同上，使用其他位置的现场测点校准 | 482 | 15 | 12 | 3 | 10 |
+
+校准后命中的 12 条仅来自 AP 0 和 1，AP 4 的 3 条仍全部漏掉。阳性少、环境相同，不能把检出比例外推为新房间的性能。建议保持 AP47 和既有判分不变，先在有真实几何的 5 GHz 房间做留出路线重复走行，比较误报、漏报和路线优劣排序，尤其要测未参与标定的 AP 与房间。
+
+**分步时间。** 同一小层 AP 42 的旧 CPU 多径任务日志含 183 块共 29,262 点，最长工作进程累计 728.4 秒（先 8 后 12 个进程，每进程 2 线程）。新 CPU 3 线程覆盖探针为 8.54 秒，约为前一数值的 1.17%。工作量、频率、并行度和起止口径不同，新方法省去了整图逐径输出。两数之比约 85，只用于比较两条处理流程的数量级，不能作等价仿真、GPU 或千题端到端加速比。已有多径缓存时重合成也很快，见[同层缓存复算](wifinav_fc_scene_2026-12-24.md)。
+
+固定传播几何、频率和高度后，缓存每个接收点的平均穿墙计数和自由空间项。仅重算三种假定墙厚的损耗、整层向量与阈值计数，本机 Python 3.9.6、NumPy 2.0.2，预热 99 次，随后 10 组各 99 次，每张图的组均值中位数约 0.040 ms。已核对三张图逐点误差小于 1e−9 dB 及弱点数一致。此微基准不含读盘、特征提取、出图、优化路线、CSI 与轨迹采集。仅改变发射功率可直接对 dBm 向量加常数。移动 AP、改变网格、频率或实际墙体几何需要重算相关几何特征。
+
+[检查程序](../../tools/wifinav_coverage_checks.py)读取上文生成的 `campus-view.json` 与 `campus.json`，核对四位小数舍入对阈值的影响。附加 `--timing` 时要求保留同层的旧 worker 日志、探针日志和缓存。输入 `campus-view.json` SHA-256 为 `4997527ec9bf7107b01da61bf3f62c965344dfe25db31232aa1c6896efa9e69a`。30 项测试通过。
+
+```bash
+C=runtime/reports/wifinav_ap47_val1000_20261221/carrier_scene08/coverage
+PYTHONPATH=tools:scripts OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python3 -B tools/wifinav_coverage_checks.py "$C" --timing > "$C/office-checks.json"
+PYTHONPATH=tools:scripts:tests python3 -B -m unittest test_wifinav_coverage_checks test_wifinav_coverage test_wifinav_ax210 test_wifinav_rotation test_wifinav_ray_union test_wifinav_channel
+```
