@@ -1,8 +1,8 @@
 """Geometry-only occupancy probes. This is not a diffraction field solver."""
+import argparse
 import json
 import os
 from pathlib import Path
-import sys
 import time
 
 import numpy as np
@@ -87,7 +87,7 @@ def counts(scene, labels, tx, rx, wave, offsets, merge=.20):
     return out.astype(np.uint8)
 
 
-def run(folder, dest, turn, count):
+def run(folder, dest, turn, count, *, ap_floor_xyz=None):
     assert os.environ['CUDA_VISIBLE_DEVICES']=='' and turn in (0,1,2)
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
@@ -99,11 +99,14 @@ def run(folder, dest, turn, count):
     assert tuple(CATEGORIES)==('wall','door','window')
     meta = json.loads((folder/'meta.json').read_text())
     cfg = meta['g']['config']
+    site = np.asarray(meta['site']['xyz'] if ap_floor_xyz is None else ap_floor_xyz, dtype=float)
+    if site.shape != (3,) or not np.isfinite(site).all():
+        raise ValueError("AP floor position must contain three finite world coordinates")
     with np.load(folder/'fields.npz') as z:
         assert z['field']==meta['field']
         xyz = z['xyz']
     geom = StructuralRays(meta['g'])
-    tx = habitat_to_glb([meta['site']['xyz']],cfg['ap_height_above_floor_m'])[0]
+    tx = habitat_to_glb(site[None],cfg['ap_height_above_floor_m'])[0]
     rx = habitat_to_glb(xyz,cfg['rx_height_above_floor_m'])
     if turn:
         def rotate(v):
@@ -132,9 +135,17 @@ def run(folder, dest, turn, count):
             print(i,round(time.monotonic()-start,2),batch.mean(axis=0))
     np.savez_compressed(dest/f'screens-{turn}-{count}.npz', xyz=xyz,tx=tx,rx=rx,
                         sample=sample,counts=np.concatenate(out),turn=turn,
-                        field=meta['field'],carrier_hz=freq)
+                        field=meta['field'],carrier_hz=freq,ap_floor_xyz=site)
     print('complete',len(rx),count,round(time.monotonic()-start,2))
 
 
 if __name__=='__main__':
-    run(Path(sys.argv[1]),Path(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('floor', type=Path)
+    parser.add_argument('output', type=Path, help='Separate output directory for this AP position')
+    parser.add_argument('turn', type=int, choices=(0, 1, 2))
+    parser.add_argument('count', type=int)
+    parser.add_argument('--ap-floor-xyz', type=float, nargs=3, metavar=('X', 'Y', 'Z'),
+                        help='Floor anchor in Habitat coordinates, before adding AP mounting height')
+    args = parser.parse_args()
+    run(args.floor, args.output, args.turn, args.count, ap_floor_xyz=args.ap_floor_xyz)

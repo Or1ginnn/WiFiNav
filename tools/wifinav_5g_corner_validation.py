@@ -167,7 +167,7 @@ def route_profiles(xy, values, continuous=True):
     return [profile(series, arc, (gap <= MAX_GAP) & continuous) for series in values]
 
 
-def pair_routes(xy, values, names):
+def pair_routes(xy, values, names, labels=LABELS):
     """Select eight near-equidistant anchors using geometry before scoring."""
     closure = float(np.linalg.norm(xy[0] - xy[-1]))
     if closure > .5:
@@ -192,7 +192,7 @@ def pair_routes(xy, values, names):
             rows.append(dict(start_sample=int(i), goal_sample=int(j), ap=name,
                              start_xy=xy[i].tolist(), goal_xy=xy[j].tolist(), gap_m=closure,
                              short_m=lengths[0], detour_m=lengths[1],
-                             shortest=dict(zip(LABELS, short)), alternative=dict(zip(LABELS, long))))
+                             shortest=dict(zip(labels, short)), alternative=dict(zip(labels, long))))
     return rows
 
 

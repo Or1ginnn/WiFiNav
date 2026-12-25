@@ -21,14 +21,18 @@ def slab(freq=5.21e9,h=.12):
     return -20*np.log10(abs(transmission))
 
 
-def maps(probe, h=.12):
+def maps(probe, h=.12, *, tx_dbm=None):
     # Nominal free-space loss plus the weighted mean *excess loss* of
     # occupancy probes. This is a dB trend, not received packet energy.
     freq = int(probe['carrier_hz'])
-    if freq != profile()['center_hz']:
+    radio = profile()
+    if freq != radio['center_hz']:
         raise ValueError("profile mismatch")
+    transmit_dbm = radio['tx_dbm'] if tx_dbm is None else float(tx_dbm)
+    if not np.isfinite(transmit_dbm):
+        raise ValueError("transmit power must be finite")
     d = np.linalg.norm(probe['tx']-probe['rx'],axis=1)
-    free = profile()['tx_dbm']-20*np.log10(4*np.pi*d*freq/299792458)
+    free = transmit_dbm-20*np.log10(4*np.pi*d*freq/299792458)
     c = probe['counts']
     if len(c)<2 or c.shape[1:]!=(len(d),3) or not np.all(d>0.):
         raise ValueError("invalid probe shape or link length")
