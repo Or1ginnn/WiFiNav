@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-25 AP 位置与功率交叉试验。** 服务器基础提交 `96bdaab`，按 `e2119f5` 同步单个探针脚本到独立目录 `~/WiFiNav/runtime/diagnostics/wifinav_ap_cross_20261225.nJmYK4Vb`。从已封存 wave06 候选固定 AP 42、46、20，串行 LLVM CPU 三线程重算三个 29,262 点探针，隐藏 CUDA。三份探针本机和服务器 SHA-256 相符，AP 42 与原档逐点逐探针一致。本机继续用九组功率回放及公开 2.4 GHz 实测评分。[实验记录](experiments/wifinav_ap_power_cross_2026-12-25.md)。
+
 **2026-12-25 AP47 末批。** 原 SSH 入口、服务器主树 `96bdaab`。在 `ap47_val` 会话内，GPU 1 运行 wave03 精算；GPU 0、2、3 有其他作业。13:46 保存 341,787/1,784,312 点，分区可用空间约 5.7 TB、可用 inode 约 2.25 亿。只读复核 10 批收据及导出汇总。
 
 **2026-12-25 三维覆盖。** 服务器 `96bdaab`，GPU 0–2 供 AP47 使用，GPU 3 有其他任务。使用低优先级 LLVM CPU 进程，每进程 3 线程。`runtime/diagnostics/wifinav_fc_scene08_20261224_run01/screen_probes_1225.zip` 共 9 项，核对本机与服务器 SHA-256 后清理本轮内存盘目录。原任务与 Git 工作树不变。[环境、命令和产物](experiments/wifinav_coverage_2026-12-25.md)。
