@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+- [发射功率与更大规模实测验证](experiments/wifinav_rss_power_validation_2026-12-25.md)入口为 `tools/wifinav_power_sweep.py` 和 `tools/wifinav_sod_coverage_check.py`。
+
 - [真实空间采样与机器人走行验证](experiments/wifinav_rss_measured_routes_2026-12-25.md)的复算入口为 `tools/wifinav_lidar_rss_validation.py`、`tools/wifinav_robot_rss_validation.py` 和 `tools/wifinav_nexus5_rss_validation.py`。
 
 - [新版 RSSI 多场地实测验证](experiments/wifinav_rss_real_validation_2026-12-25.md)的入口是 `tools/wifinav_field_validation.py` 与 `tools/wifinav_kau_validation.py`，覆盖场地、区域与 AP 留出。
