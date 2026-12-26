@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 多 AP 覆盖与实测走行</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#142e43;background:#f2f6f6}main{max-width:1050px;margin:auto;padding:36px 50px 56px;background:white}
+header{border-bottom:3px solid #097768;padding-bottom:20px}b,.tag{color:#076d60}h1,h2,p{margin:0}h1{font-size:clamp(24px,4.2vw,38px);line-height:1.35;margin:11px 0}h2{font-size:23px;margin:5px 0 10px}section{padding:25px 0;border-bottom:1px solid #bdd0d5}p{margin-top:8px}small,.note{font-size:14px;color:#536979}.tag{font-weight:700;letter-spacing:.09em;font-size:13px}select{font:inherit;padding:6px 10px;border:1px solid #9baeb8;border-radius:5px;background:white;color:#122f42;max-width:100%}label{font-weight:600}#plot{width:100%;margin-top:10px}.bar{height:12px;background:#097768}.line,.grid{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;margin:12px 0}.row{display:grid;grid-template-columns:70px 1fr 75px;gap:12px;align-items:center;margin:8px 0}.row strong{text-align:right}.rail{background:#eff3f5}.readout{background:#eef7f5;padding:15px 18px;border-left:4px solid #097768;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:9px 8px;text-align:right;border-bottom:1px solid #e2eaed}th{background:#f0f5f6}td:first-child,th:first-child{text-align:left}footer{margin-top:16px}.legend{font-weight:650}.legend:before{content:"";display:inline-block;width:18px;height:3px;background:currentColor;margin:0 6px 4px 0}a{color:#086c63}.scroll{overflow:auto}
+@media(max-width:650px){main{padding:20px 16px}h2{font-size:20px}body{font-size:15px}td,th{font-size:13px;padding:7px 5px}.grid,.line{gap:6px 15px}#plot{min-width:610px}.scroll{margin:0 -5px}.legend{font-size:13px}}
+</style>
+<main>
+<header><div class="tag">WIFINAV　 /　 无线覆盖实验　 /　 2026.12.26</div>
+<h1>增加 AP 能减少弱区，MLP 仍会漏判</h1>
+<p>在真实 5 GHz 走行上，残差网络改善了弱段长度的平均估计，逐点误差略有增加。两种方法都错过了唯一必须绕行的案例。</p></header>
+<section><div class="tag">01　/　真实走行 · UVic</div>
+<h2>同一条路，实测信号和预测相差多少？</h2>
+<div class="line"><label for="route">路线与发射端</label><select id="route"></select></div>
+<div id="legend" class="line"></div>
+<div class="scroll"><svg id="plot" viewBox="0 0 940 295" role="img" aria-label="沿走行距离的实测及预测信号曲线"></svg></div>
+<div class="readout" id="verdict"></div>
+<p class="note">浅橙色竖带标记实测弱段。虚线为 −75 dBm，读数缺失处断开。实测点间距大于 75 cm 时不连接。下拉菜单包含 5 条走行与 5 个发射端的全部组合。</p>
+<div class="scroll"><table><thead><tr><th>5 GHz 实测指标</th><th>转角模型</th><th>加残差 MLP</th></tr></thead><tbody id="tbl"></tbody></table></div>
+<p class="note">目标发射端的走行读数全部留出，剔除距测试路线 25 cm 以内的参考点，再从独立参考表估计发射位置并用 6 点校准。1,380 个有效读数，25 组走行，69 对同端点路径中 66 对可判定。源功率未知。</p></section>
+<section><div class="tag">02　/　HM3D 三维仿真 · 5.21 GHz</div>
+<h2>试着改变 AP 数量、位置和功率</h2>
+<p>每层 A 为原位置，B 为距 A 最远的合格候选，C 尽量远离 A 和 B。每档单位为 dBm。比较同一批 944 条几何最短路线。</p>
+<div class="grid" id="power"></div>
+<div class="readout" id="result" aria-live="polite"></div>
+<h3>同一功率下，最短路出现超过 2 米连续弱区的比例</h3>
+<label for="common">各台功率 </label><select id="common"><option>9</option><option selected>15</option><option>21</option></select> dBm
+<div id="bars"></div>
+<p class="note">每个柱按该数量的全部位置组合等权统计。机器人在第一个采样段选择最强 AP，另一台强至少 3 dB 时切换。未模拟切换掉线或同频干扰。63 种布局反复使用相同路线，未重求最优路。此图不能直接给出有效改线率。</p></section>
+<section><div class="tag">03　/　跨位置与跨功率实测 · 2.4 GHz</div>
+<h2>整台发射机留出后，MLP 的优势取决于场景</h2>
+<div class="scroll"><table><thead><tr><th>数据与模型</th><th>平均绝对误差</th><th>弱点命中</th><th>误报</th></tr></thead><tbody id="real"></tbody></table></div>
+<p class="note">网络列统一为三个随机种子的预测均值。CampusRSSI 是 10 台 AP 的办公室，功率未知。R2Lab 是 37 个真实节点的吸波屏蔽实验室，标称 5、9、14 dBm，测试时同时留出发射区域和功率档。</p></section>
+<footer class="note">三维检查覆盖 36 个场景，2 个场景的几何不一致，暂缓 56 题。其余 34 个场景共 70 层参与本轮仿真。正式 AP47 标签未修改。 <a href="layouts.csv">查看 63 种布局的汇总表</a></footer>
+</main>
+<script>
+const D=__DATA__, el=id=>document.getElementById(id), names=['实测','转角模型','加残差 MLP'], colors=['#18354a','#cc5b20','#008275'];
+const options=(a)=>a.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('');
+el('route').innerHTML=options(D.profiles.map(p=>p.name)); el('route').value=D.first;
+function draw(){
+const r=D.profiles[+el('route').value],pts=r.points,end=pts.at(-1)[0],x=d=>57+859*d/end;
+let nums=pts.flatMap(p=>p.slice(1)).filter(Number.isFinite),lo=Math.min(-85,Math.floor(Math.min(...nums)/10)*10),hi=Math.max(-55,Math.ceil(Math.max(...nums)/10)*10),y=v=>26+220*(hi-v)/(hi-lo);
+let svg='<g fill="#526879" font-size="14"><text x="13" y="14">dBm</text>';
+for (let [a,b] of r.weak)svg+='<rect x="'+x(a)+'" y="26" width="'+(x(b)-x(a))+'" height="220" fill="#fff0d3"/>';
+for(let v=lo;v<=hi;v+=10)svg+='<path d="M57 '+y(v)+'H916" stroke="#d4e0e4"/><text x="47" y="'+(y(v)+5)+'" text-anchor="end">'+v+'</text>';
+for(let i=0;i<=5;i++)svg+='<text x="'+x(end*i/5)+'" y="269" text-anchor="middle">'+(end*i/5).toFixed(1)+'</text>';
+svg+='<text x="475" y="292" text-anchor="middle">沿路线的距离（米）</text><path d="M57 '+y(-75)+'H916" stroke="#ad6221" stroke-dasharray="6 5"/><text x="47" y="'+(y(-75)+5)+'" text-anchor="end" fill="#ad6221">−75</text></g>';
+for(let j=1;j<=3;j++){let path='',last=null;for(let p of pts){if(p[j]===null){last=null;continue}path+=(last===null||p[0]-last>.7505?'M':'L')+x(p[0])+','+y(p[j]); last=p[0]}
+svg+='<path d="'+path+'" fill="none" stroke="'+colors[j-1]+'" stroke-width="2.5" stroke-linejoin="round" '+(j===3?'stroke-dasharray="7 3"':'')+'/>'}
+el('plot').innerHTML=svg;el('legend').innerHTML=names.map((n,j)=>'<span class="legend" style="color:'+colors[j]+'">'+n+'</span>').join('');
+el('verdict').textContent='最长连续弱段　'+r.lengths.map((v,j)=>names[j]+' '+v.toFixed(2)+' 米').join('　·　');
+}
+el('route').onchange=draw;draw();
+const tr=a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+el('tbl').innerHTML=[['逐点误差',m=>m.points.mae.toFixed(2)+' dB'],['最长弱段误差',m=>m.routes.longest_mae_m.toFixed(2)+' 米'],['超 2 米命中 / 实测超限',m=>m.routes.hit+' / '+m.routes.positive],['两路平均信号差误差',m=>m.pairs.mean_dbm.delta_mae.toFixed(2)+' dB'],['选路与实测一致',m=>m.pairs.selection.agreed+' / '+m.pairs.selection.cases]].map(([n,f])=>tr([n,...D.walk.map(f)])).join('');
+el('real').innerHTML=D.campus.map((m,j)=>tr(['办公室 · '+['部分遮挡','坐标与遮挡 MLP'][j],m.mae_db.toFixed(2)+' dB',m.tp+' / '+m.weak,m.fp])).join('')+D.radio.map((m,j)=>tr(['R2Lab · '+['拟合功率斜率','直接 MLP'][j],m.mae.toFixed(2)+' dB',m.weak.hit+' / '+m.weak.positive,m.weak.false_alarm])).join('');
+const positions=['A','B','C'];el('power').innerHTML=positions.map(k=>'<label>AP '+k+'　<select id="'+k+'"><option value="00">关闭</option><option value="09">9</option><option>15</option><option>21</option></select></label>').join('');
+function update(){let k=positions.map(id=>el(id).value).join(''),r=D.layouts[k];el('result').textContent=r?r.over2+' / '+r.n+' 条路线的连续弱区超过 2 米，占 '+(100*r.over2/r.n).toFixed(2)+'%。总切换 '+r.handoffs+' 次。':'请开启至少一台 AP。'}
+positions.forEach((k,i)=>{el(k).value=['09','15','21'][i];el(k).onchange=update});update();
+function bars(){let v=el('common').value.padStart(2,'0');el('bars').innerHTML=[1,2,3].map(n=>{let a=Object.entries(D.layouts).filter(([k])=>k.match(/../g).filter(x=>x!=='00').join('')===v.repeat(n)),p=100*a.reduce((s,[k,r])=>s+r.over2,0)/(944*a.length);return '<div class="row"><span>'+n+' 台 AP</span><div class="rail"><div class="bar" style="width:'+p+'%"></div></div><strong>'+p.toFixed(2)+'%</strong></div>'}).join('')}
+el('common').onchange=bars;bars();
+</script></html>

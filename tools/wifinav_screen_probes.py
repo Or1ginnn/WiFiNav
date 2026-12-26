@@ -87,7 +87,55 @@ def counts(scene, labels, tx, rx, wave, offsets, merge=.20):
     return out.astype(np.uint8)
 
 
-def run(folder, dest, turn, count, *, ap_floor_xyz=None):
+def approved_overlay(directory, geometry):
+    """Bind a patch to the surveyed building, never to a matching file name alone."""
+    from wifinav_scene_quality import checked, load, sha
+    data = load(directory/'quality.json')
+    stem = geometry['source_ref'].removesuffix('.basis.glb')
+    name = Path(stem).name
+    record = load(directory/(name+'.json'))
+    if (name in data['blocked_scenes'] or record['scene'] != name or record['exclude']
+            or record['input_sha'] != data['input_sha']
+            or not any(k.startswith(name+'.') for k in data['decisions'])):
+        raise ValueError('scene unavailable for radio supervision')
+    sources = geometry['source_sha256']
+    pins = {}
+    for suffix, tag in [('semantic.glb','mesh_sha'), ('semantic.txt','annotation_sha'), ('basis.glb','basis_sha')]:
+        key = 'data/scene_datasets/'+stem+'.'+suffix
+        if record['files'][key] != sources[key]:
+            raise ValueError('geometry revision changed')
+        pins[tag] = sources[key]
+    if not record['patch'] and name not in data['repairs']:
+        return np.empty((0,3,3), np.float32), sha(directory/'quality.json')
+    file = checked(directory/(name+'.npz'), data['repairs'][name])
+    with np.load(file, allow_pickle=False) as z:
+        patch = z['wall']
+        if (any(str(z[k]) != value for k,value in pins.items())
+                or patch.shape != (record['patch'],3,3) or not np.isfinite(patch).all()):
+            raise ValueError('patch metadata or coordinates changed')
+    return patch, sha(directory/'quality.json')
+
+
+def add_walls(surface, tags, patch):
+    if not len(patch):
+        return surface, tags
+    import mitsuba as mi
+    if len(surface.shapes()) != 1:
+        raise ValueError('one structural mesh required')
+    old = mi.traverse(surface.shapes()[0])
+    vertices = np.asarray(old['vertex_positions']).reshape(-1,3)
+    faces = np.asarray(old['faces']).reshape(-1,3)
+    if len(faces) != len(tags):
+        raise ValueError('inconsistent categories')
+    obj = mi.Mesh('corrected', len(vertices)+3*len(patch), len(faces)+len(patch))
+    target = mi.traverse(obj)
+    target['vertex_positions'] = np.r_[vertices.ravel(), patch.ravel()].astype(np.float32)
+    target['faces'] = np.r_[faces.ravel(), len(vertices)+np.arange(3*len(patch))].astype(np.uint32)
+    target.update()
+    return mi.load_dict({'type':'scene', 'walls':obj}), np.r_[tags, np.zeros(len(patch),tags.dtype)]
+
+
+def run(folder, dest, turn, count, *, ap_floor_xyz=None, quality_dir=None):
     assert os.environ['CUDA_VISIBLE_DEVICES']=='' and turn in (0,1,2)
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
@@ -106,6 +154,13 @@ def run(folder, dest, turn, count, *, ap_floor_xyz=None):
         assert z['field']==meta['field']
         xyz = z['xyz']
     geom = StructuralRays(meta['g'])
+    provenance = {}
+    if quality_dir is not None:
+        patch, pin = approved_overlay(quality_dir, meta['g'])
+        geom.scene, geom.tags = add_walls(geom.scene, geom.tags, patch)
+        provenance = dict(quality_sha=pin, patch_faces=len(patch))
+        if (dest/f'screens-{turn}-{count}.npz').exists():
+            raise FileExistsError('select a fresh output directory for corrected maps')
     tx = habitat_to_glb(site[None],cfg['ap_height_above_floor_m'])[0]
     rx = habitat_to_glb(xyz,cfg['rx_height_above_floor_m'])
     if turn:
@@ -135,7 +190,7 @@ def run(folder, dest, turn, count, *, ap_floor_xyz=None):
             print(i,round(time.monotonic()-start,2),batch.mean(axis=0))
     np.savez_compressed(dest/f'screens-{turn}-{count}.npz', xyz=xyz,tx=tx,rx=rx,
                         sample=sample,counts=np.concatenate(out),turn=turn,
-                        field=meta['field'],carrier_hz=freq,ap_floor_xyz=site)
+                        field=meta['field'],carrier_hz=freq,ap_floor_xyz=site,**provenance)
     print('complete',len(rx),count,round(time.monotonic()-start,2))
 
 
@@ -147,5 +202,6 @@ if __name__=='__main__':
     parser.add_argument('count', type=int)
     parser.add_argument('--ap-floor-xyz', type=float, nargs=3, metavar=('X', 'Y', 'Z'),
                         help='Floor anchor in Habitat coordinates, before adding AP mounting height')
+    parser.add_argument('--quality-dir', type=Path, help='Verified survey and wall overlays')
     args = parser.parse_args()
-    run(args.floor, args.output, args.turn, args.count, ap_floor_xyz=args.ap_floor_xyz)
+    run(args.floor, args.output, args.turn, args.count, ap_floor_xyz=args.ap_floor_xyz, quality_dir=args.quality_dir)
