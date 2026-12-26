@@ -4,6 +4,8 @@
 
 ## 2026-12-26 项目版千题验证集
 
+- [CSI 采样量与直线路径对照](experiments/wifinav_csi_budget_2026-12-26.md)使用 `tools/wifinav_csi_budget.py` 独立重建并比较 10 题的复信道。测试见 `tests/test_wifinav_csi_budget.py`。本机摘要在 `runtime/reports/wifinav_csi_budget_20261226/full-summary.json`。
+
 - 正式无线信道入口为补题目录的 `combined_final.json`。`tools/wifinav_stage1_alignment.py` 独立回读两条接收链，检查功率对齐前后的天线间相位差，并统计修正、穿透和单径标记的交集。
 
 - [分区、补题和验收](experiments/wifinav_supplement56_2026-12-26.md)。`tools/wifinav_supp_select.py` 生成 944 + 56 清单并整栋留出训练场景。`tools/wifinav_supp_geo.py` 检查 2 cm 网格与几何。`tools/wifinav_supp_rssi.py` 预先分配 AP 并计算独立覆盖图。`tools/wifinav_supp_assets.py` 导出轨迹和精确支撑掩码。
