@@ -2,6 +2,12 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-26 RSSI 和 CSI 轨迹级功率对齐
+
+- [实测走行](experiments/wifinav_joint_real_2026-12-26.md)与[网卡同帧核验](experiments/wifinav_joint_hw_2026-12-26.md)使用 `tools/wifinav_joint_{real,real_view,hw}.py`。
+- [十题功率对齐及 944 题压力测试](experiments/wifinav_joint_2026-12-26.md)使用 `tools/wifinav_joint_inputs.py`、`tools/wifinav_joint_trace.py`、`tools/wifinav_joint.py` 和 `tools/wifinav_joint_audit.py`。电平偏差、预留余量与按需替换用 `tools/wifinav_joint_{sensitivity,margin,guard}.py`。
+- `tools/wifinav_joint_view.py` 和同名 HTML 模板生成离线报告 `runtime/reports/wifinav_joint_20261226/index.html`。测试见 `tests/test_wifinav_joint*.py`。
+
 ## 2026-12-26 扩大候选后的单、双 AP 配对试验
 
 - [944 题结果、方法和复现](experiments/wifinav_wide48_2026-12-26.md)。本机交互报告与 CSV 在 `runtime/reports/wifinav_wide48_20261226/`。
