@@ -48,6 +48,10 @@ def summarize(grid, exact, step, antennas):
 
 
 def main(q, assets, out):
+    return run_cohort(q, assets, out, MASK, 944)
+
+
+def run_cohort(q, assets, out, expected_mask, expected_tasks):
     import mitsuba as mi
     mi.set_variant('llvm_ad_mono_polarized')
     import drjit as dr
@@ -58,10 +62,10 @@ def main(q, assets, out):
     source = assets/'manifest.json'
     source_sha = sha(source)
     manifest = load(source)
-    if (manifest['schema'] != 'wifinav.stage1.v1' or manifest['source']['mask_sha'] != MASK
+    if (manifest['schema'] != 'wifinav.stage1.v1' or manifest['source']['mask_sha'] != expected_mask
             or manifest['rx_height_m'] != .6):
         raise ValueError('unrecognized stage-one asset schema')
-    mask = load(checked(q/'valid_cells.json', MASK))
+    mask = load(checked(q/'valid_cells.json', expected_mask))
     quality = load(checked(q/'quality.json', mask['quality_sha']))
     inputs = load(checked(q/'input.json', quality['input_sha']))
     groups = defaultdict(list)
@@ -95,7 +99,7 @@ def main(q, assets, out):
             # Diagnose locally steep surfaces without accepting them as ground.
             total['missing_with_steep_hit'] += int(supported(scene(steep), np.vstack(flagged)).sum())
         print(name, len(rows), flush=True)
-    if (len(result) != 944 or any(total[k] != manifest['total'][k] for k in ('samples', 'links'))
+    if (len(result) != expected_tasks or any(total[k] != manifest['total'][k] for k in ('samples', 'links'))
             or sha(source) != source_sha):
         raise ValueError('different task cohort or changing inputs')
     with out.open('xb') as f:
@@ -104,7 +108,7 @@ def main(q, assets, out):
         if set(z.files) != set(result) or any(not np.array_equal(z[k], v) for k, v in result.items()):
             raise ValueError('support replay failed')
     report = dict(tasks=len(result), manifest_sha=source_sha, support_sha=sha(out),
-                  script_sha=sha(Path(__file__)), grid_mask_sha=MASK, half_range_m=SUPPORT,
+                  script_sha=sha(Path(__file__)), grid_mask_sha=expected_mask, half_range_m=SUPPORT,
                   min_abs_normal_z=.7, longest_missing_m=max_gap, counts=total)
     with out.with_suffix('.json').open('x') as f:
         json.dump(report, f, indent=2, allow_nan=False)

@@ -2,6 +2,11 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-26 项目版千题验证集
+
+- [分区、补题和验收](experiments/wifinav_supplement56_2026-12-26.md)。`tools/wifinav_supp_select.py` 生成 944 + 56 清单并整栋留出训练场景。`tools/wifinav_supp_geo.py` 检查 2 cm 网格与几何。`tools/wifinav_supp_rssi.py` 预先分配 AP 并计算独立覆盖图。`tools/wifinav_supp_assets.py` 导出轨迹和精确支撑掩码。
+- `tools/wifinav_supp_run.sh`、`tools/wifinav_supp_csi.py` 等待空闲项目卡并生成和复核补充信道。`tools/wifinav_supp_merge.py` 验证清单、检查训练集重叠、合并两批索引。单测见 `tests/test_wifinav_supp*.py`。
+
 ## 2026-12-26 第一阶段无线信道
 
 - [范围、统计、复现与验收步骤](experiments/wifinav_stage1_2026-12-26.md)。`tools/wifinav_stage1_assets.py`、`tools/wifinav_stage1_support.py` 生成逐 AP 覆盖图、轨迹坐标与双重支撑掩码。
