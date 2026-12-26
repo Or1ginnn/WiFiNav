@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 [最多 48 个位置的 944 题复核](experiments/wifinav_wide48_2026-12-26.md)**　服务器 `~/WiFiNav` 主树 `96bdaab` 未动。工具对应 `c644d67`，隔离目录 `runtime/diagnostics/wifinav_wide48_20261226.XKffDfaO/`。复用上轮物理场、导航图、合格位置与路线，CPU 使用 Python 3.11 的 Mitsuba/Embree 及 Python 3.9 的导航环境，最多 72 个整图计算进程、28 个求路进程。原三位置发现差异的两层已用原实现复算，求路须使用八参数绑定。最终结果在该目录 `report/`、`solved/`、`checks/`，本机 `runtime/reports/wifinav_wide48_20261226/`。北京时间 11:38 只读核查旧 AP47 的 wave03 在 GPU 1 继续运行，已保存新增点 11,828,852 / 12,435,499，千题已验收 890 题。没有接管 GPU 或调整旧任务。
+
 **2026-12-26 [944 题物理模型复算](experiments/wifinav_physical_routes_2026-12-26.md)**　服务器 `~/WiFiNav` 主树 `96bdaab`，工具对应 `aa53a8a`，在独立目录运行。沿用质检 LLVM CPU 环境，整图 18 进程。导航图、求解和回放使用 `/opt/anaconda3/envs/habitat0.3.0/bin/python` 与 C++17，低优先级 CPU，未占用 GPU。服务器 `runtime/diagnostics/` 下缓存为 `wifinav_physical_fields_20261226.uCMdKbzz`、`wifinav_physical_graph_20261226.jKTvWKRH`，统一复跑和核查以 `wifinav_route944_20261226.gOYOUqdX/final/` 为准。本机结果在 `runtime/reports/wifinav_route944_20261226/`。未覆盖原始数据或正式标签。
 
 **2026-12-26 [场景质检与多 AP 重放](experiments/wifinav_geometry_mlp_2026-12-26.md)**　服务器项目根目录 `~/WiFiNav`，主树 `96bdaab`。使用隔离目录 `runtime/diagnostics/wifinav_geometry_20261226.K5GhN84F` 和 `deploy/` 下的本次工具，代码对应 `3f15625`。服务器 `runtime/envs/sionna_rt_2_2_0_py311/bin/python`，LLVM 19，4 个低优先级 CPU 进程，每进程 Dr.Jit 2 线程，禁用 CUDA。未修改共享环境、服务器跟踪文件、原数据和在跑任务。质检清单 `quality.json`、`valid_cells.json` 与 `valid_cells.npz`，差异核查 `probes.json`，70 层结果 `sweep.json` 及 `repair_effect.json`。本机 `runtime/reports/wifinav_geometry_20261226/` 保存汇总、实测预测和交互报告。运行命令及版本见实验记录。

@@ -2,6 +2,12 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-26 扩大候选后的单、双 AP 配对试验
+
+- [944 题结果、方法和复现](experiments/wifinav_wide48_2026-12-26.md)。本机交互报告与 CSV 在 `runtime/reports/wifinav_wide48_20261226/`。
+- `tools/wifinav_wide_{fields,screen,choose}.py` 和 `wifinav_wide_screen.cpp` 负责合格位置扩选、5 cm 初筛与分配冻结。`tools/wifinav_wide_{embree,fine,fallback}.py` 和 `wifinav_wide_embree.cpp` 负责 2 cm 增益、原三位置核对和异常楼层重算。
+- `tools/wifinav_wide_{routes,queue,verify,retry,compare}.py` 负责求路、回放、补算及旧配置校验。`tools/wifinav_wide_{summary,view}.py` 与 `tools/wifinav_wide_view.html.in` 生成逐题表与离线报告。测试在 `tests/test_wifinav_wide_*.py`。
+
 ## 2026-12-26 物理模型路线复算
 
 - [944 题与 63 种布局的比较、命令及判定规则](experiments/wifinav_physical_routes_2026-12-26.md)。`tools/wifinav_physical_graph.py` 恢复导航图，`wifinav_physical_fields.py` 生成全层增益。`wifinav_physical_routes.py` 调用 `wifinav_physical_cuts.py` 与 `wifinav_physical_search.cpp` 分段和搜索。
