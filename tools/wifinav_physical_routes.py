@@ -49,7 +49,8 @@ class Graph:
                      [np.float64,np.int32,np.int64,np.int32,np.float64,np.float64])]
         p,e,o,i,d,g = self.data
         if (p.shape!=(len(p),3) or e.shape!=(len(e),2) or o.shape!=(len(e)+1,)
-                or o[0]!=0 or o[-1]!=len(i) or i.shape!=d.shape or g.ndim!=2 or g.shape[0]!=3
+                or i.ndim!=1 or o[0]!=0 or o[-1]!=len(i) or np.any(o[1:]<=o[:-1])
+                or not np.isfinite(d).all() or i.shape!=d.shape or g.ndim!=2 or g.shape[0]!=3
                 or not 0<=start<len(p) or not 0<=goal<len(p) or start==goal):
             raise ValueError('invalid graph')
         self.ptr = lib.make_graph(len(p),len(e),g.shape[1],start,goal,*(a.ctypes.data for a in self.data))
@@ -104,7 +105,7 @@ def strict(a,b,gap):
                 (a['peak']>2+EPS or a['exposed']-b['exposed']>=.50))
 
 
-def task(base, added, tree, gain, valid, lib, check, budget):
+def task(base, added, tree, gain, valid, lib, check, budget, only=None):
     from wifinav_spatial import pieces
     from wifinav_potential import simple
     p,e,blocks = base
@@ -134,6 +135,8 @@ def task(base, added, tree, gain, valid, lib, check, budget):
 
     try:
         for powers in LAYOUTS:
+            if only is not None and code(powers) not in only:
+                continue
             a = metric(baseline,gain,valid,powers)
             rec = dict(state='same',base=a,strict=False,gap=0.,path=-1,masked=a['masked']>0)
             results[code(powers)] = rec
@@ -233,11 +236,23 @@ def run(args):
     lib = library(args.out/'search.so')
     result = dict(key=key,field_sha=digest(fields),graph_sha=digest(gps),source=SWEEP,
                   sites=sweep['sites'][key],budget=args.budget,tasks={})
+    retry = None
+    if args.retry is not None:
+        previous = args.retry/'solved'/(key+'.json')
+        retry = json.loads(previous.read_text())
+        if any(retry[k]!=result[k] for k in ('key','field_sha','graph_sha','source','sites')):
+            raise ValueError('mismatched retry')
+        result['previous_sha'] = digest(previous)
     for j in sorted(tasks,key=int):
+        only = None
+        if retry is not None:
+            only = [l for l,v in retry['tasks'][j]['layouts'].items() if v['state']=='budget']
+            if not only:
+                continue
         points = np.vstack((p,tasks[j][0]))
         if points[tasks[j][2],::2].tolist()!=inp['paths'][j]:
             raise ValueError('geometry changed')
-        row = task((p,e,blocks),tasks[j],tree,gain,valid,lib,check,args.budget)
+        row = task((p,e,blocks),tasks[j],tree,gain,valid,lib,check,args.budget,only)
         result['tasks'][j] = row
         print(key,j,len(row['paths']),sum(v['strict'] for v in row['layouts'].values()),
               round(time.monotonic()-tic,2),flush=True)
@@ -254,4 +269,5 @@ if __name__=='__main__':
         parser.add_argument(name,type=Path)
     parser.add_argument('floor')
     parser.add_argument('--budget',type=int,default=600000)
+    parser.add_argument('--retry',type=Path,help='previous output root, only rerun budget cases')
     run(parser.parse_args())

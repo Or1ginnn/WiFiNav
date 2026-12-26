@@ -55,7 +55,7 @@ struct Engine {
     Id n, ngrid, start, goal;
     vector<Id> ptr,head;
     vector<Arc> arcs;
-    vector<double> length,lower;
+    vector<double> length,lower,needed,relaxed;
     vector<Field> fields;
     vector<uint8_t> blocked;
     vector<Label> labels;
@@ -133,6 +133,49 @@ struct Engine {
         }
         return false;
     }
+    // Reverse optimistic propagation. Any AP can serve a given cell and any
+    // good interval can reset the weak length instantly. Track the smallest
+    // weak suffix, re-queuing on improvement (a reset can decrease the key).
+    // These paths include every legal continuation of the forward search.
+    bool bounds(double cap) {
+        needed.assign(n,INF); relaxed.assign(n,INF);
+        Queue q;
+        needed[goal]=0.;q.push({0.,goal});
+        while(!q.empty()) {
+            auto [v,u]=q.top();q.pop();
+            if(v>needed[u]) continue;
+            for(Id i=ptr[u];i<ptr[u+1];++i) {
+                auto [b,e]=arcs[i];
+                if(blocked[e] || needed[b]==0.) continue;
+                double w=v;
+                for(auto k=cuts[e];k<cuts[e+1];++k) {
+                    auto z=u<b?k:cuts[e+1]-1-(k-cuts[e]);
+                    auto &f=fields[cells[z]];
+                    if(f.price[f.next[3]]==1.) w=0.;
+                    else w+=dist[z];
+                    if(w>cap+EPS) break;
+                }
+                if(w<=cap+EPS && w<needed[b]) {needed[b]=w;q.push({w,b});}
+            }
+        }
+        if(!isfinite(needed[start])) return false;
+        relaxed[goal]=0.; q.push({0.,goal});
+        while(!q.empty()) {
+            auto [v,u]=q.top(); q.pop();
+            if(v>relaxed[u]) continue;
+            for(Id i=ptr[u];i<ptr[u+1];++i) {
+                auto [b,e]=arcs[i];
+                if(blocked[e] || !isfinite(needed[b]) || v+length[e]>=relaxed[b]) continue;
+                double w=v;
+                for(auto k=cuts[e];k<cuts[e+1];++k) {
+                    auto &f=fields[cells[k]];
+                    w+=dist[k]*f.price[f.next[3]];
+                }
+                if(w<relaxed[b]) {relaxed[b]=w;q.push({w,b});}
+            }
+        }
+        return true;
+    }
     XY at(Id u) const { return {points[3*u],points[3*u+2]}; }
     // mode 0 ignores the cap, 1 resets on any strong part, 2 uses recovery v2.
     bool advance(Id u,Id b,Id e,int mode,double cap,Id &ap,double &price,double &tail,Gap &gap) const {
@@ -179,10 +222,11 @@ struct Engine {
         return true;
     }
     int search(int mode,double cap,double bound,int budget,Id *out,double *stats) {
+        const auto &estimate=mode ? relaxed : lower;
         fill(head.begin(),head.end(),-1);
         labels.clear(); gaps.clear();gaps.emplace_back();
         labels.push_back({0.,0.,start,3,-1,-1,0,false}); head[start]=0;
-        Queue q; q.push({lower[start],0});
+        Queue q; q.push({estimate[start],0});
         Gap rest;
         while(!q.empty()) {
             auto [f,idx]=q.top(); q.pop();
@@ -203,11 +247,12 @@ struct Engine {
             auto a=cur.u;
             for(Id j=ptr[a];j<ptr[a+1];++j) {
                 auto [b,e]=arcs[j];
-                if(blocked[e] || b==start || cur.cost+length[e]+lower[b]>=bound) continue;
+                if(blocked[e] || b==start || cur.cost+length[e]+estimate[b]>=bound) continue;
                 Id ap=cur.ap;
                 double cost=cur.cost,tail=cur.tail;
                 rest=gaps[cur.gap];
-                if(!advance(a,b,e,mode,cap,ap,cost,tail,rest) || cost+lower[b]>=bound) continue;
+                if(!advance(a,b,e,mode,cap,ap,cost,tail,rest) || cost+estimate[b]>=bound) continue;
+                if(mode && needed[b]>0. && tail+needed[b]>cap+EPS) continue;
                 bool skip=false;
                 for(Id i=head[b];i>=0;i=labels[i].next) {
                     const auto &old=labels[i];
@@ -229,7 +274,7 @@ struct Engine {
                 if(!rest.empty()) {gap=Id(gaps.size());gaps.push_back(rest);}
                 Id id=Id(labels.size());
                 labels.push_back({cost,tail,b,ap,idx,head[b],gap,false});head[b]=id;
-                q.push({cost+lower[b],id});
+                q.push({cost+estimate[b],id});
             }
         }
         return isfinite(bound)?-3:0;
@@ -241,6 +286,7 @@ struct Engine {
         }
         for(int m=0;m<3;++m) {
             stats[1]=m;
+            if(m==1 && !bounds(cap)) return isfinite(bound)?-3:0;
             auto result=search(m,cap,bound,budget,out,stats);
             stats[2]+=labels.size();
             if(result!=-1) return result;
