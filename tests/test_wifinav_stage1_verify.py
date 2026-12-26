@@ -1,15 +1,37 @@
 import json
+import fcntl
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from wifinav_stage1_batch import packet, QUALITY, SUPPORT
-from wifinav_stage1_verify import reconstruct, inventory
+from wifinav_stage1_verify import reconstruct, inventory, verify
 
 
 class StageOneVerifier(unittest.TestCase):
+    def test_final_waits_for_auxiliary_before_reading_checkpoints(self):
+        class EndInventory(Exception):
+            pass
+        with tempfile.TemporaryDirectory() as tmp, patch('wifinav_stage1_verify.manifest'):
+            root=Path(tmp)
+            for final in (False,True):
+                order=[]
+                def lock(stream, mode):
+                    self.assertEqual(Path(stream.name),root/'auxiliary.lock')
+                    self.assertEqual(mode,fcntl.LOCK_EX)
+                    order.append('wait')
+                def inventory_probe(*args):
+                    order.append('inventory')
+                    raise EndInventory
+                with patch('wifinav_stage1_verify.fcntl.flock',side_effect=lock), \
+                        patch('wifinav_stage1_verify.inventory',side_effect=inventory_probe):
+                    with self.assertRaises(EndInventory):
+                        verify(root,final=final)
+                self.assertEqual(order,['wait','inventory'] if final else ['inventory'])
+
     def test_partial_checkpoint_not_counted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

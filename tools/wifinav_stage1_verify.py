@@ -1,5 +1,6 @@
 """Audit each channel separately. No delivery, connection or navigation decision."""
 import argparse
+import fcntl
 from collections import Counter
 import json
 from pathlib import Path
@@ -79,7 +80,14 @@ def inventory(root, m):
 
 def verify(root, final=False, replay_done=False):
     m=manifest(root)
-    rows,pending=inventory(root,m)
+    # The original controller writes worker-end before --final. Any auxiliary
+    # process holds this lock until its last atomic checkpoint has been written.
+    if final:
+        with (root/'auxiliary.lock').open('a') as gate:
+            fcntl.flock(gate,fcntl.LOCK_EX)
+            rows,pending=inventory(root,m)
+    else:
+        rows,pending=inventory(root,m)
     counts=Counter()
     maxima=Counter()
     errors=[]

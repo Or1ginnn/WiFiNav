@@ -6,7 +6,7 @@
 
 - [范围、统计、复现与验收步骤](experiments/wifinav_stage1_2026-12-26.md)。`tools/wifinav_stage1_assets.py`、`tools/wifinav_stage1_support.py` 生成逐 AP 覆盖图、轨迹坐标与双重支撑掩码。
 - `tools/wifinav_stage1_launch.py`、`tools/wifinav_stage1_compare.py`、`tools/wifinav_stage1_diagnose.py` 做转向、换种子和大幅修正诊断。
-- `tools/wifinav_stage1_run.sh` 为服务器入口，`tools/wifinav_stage1_batch.py` 逐题存盘，`tools/wifinav_stage1_verify.py` 独立复验，`tools/wifinav_stage1_read.py` 按采样点读取各台 AP。测试见 `tests/test_wifinav_stage1_*.py`，本机样例见 `runtime/reports/wifinav_stage1_20261226/example/`。
+- `tools/wifinav_stage1_run.sh` 为服务器入口，`tools/wifinav_stage1_join.sh` 让 GPU 1 加入运行中的主队列，`tools/wifinav_stage1_batch.py` 逐题存盘，`tools/wifinav_stage1_verify.py` 独立复验，`tools/wifinav_stage1_read.py` 按采样点读取各台 AP。测试见 `tests/test_wifinav_stage1_*.py`，本机样例见 `runtime/reports/wifinav_stage1_20261226/example/`。
 
 ## 2026-12-26 RSSI 和 CSI 轨迹级功率对齐
 

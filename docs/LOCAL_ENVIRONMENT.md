@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 13:24 [新版三卡运行](experiments/wifinav_stage1_2026-12-26.md)**　旧 `ap47_val` 会话已于 13:23 停止，定时验收停用，共享代码及已存数据未移除。服务器主树未改。新版 `wifi_stage1_0JMY` 继续使用 GPU 0、2，GPU 1 由 `wifi_stage1_aux_0JMY` 协同执行，GPU 3 维持其他用户作业。沿用下方运行目录、模型和参数，新增 `tools/wifinav_stage1_join.sh` 与最终验收等待锁。新旧验收脚本版本以目录内 `source.sha256` 和 `join1/source.sha256` 区分。三卡独立回放及旧队列停算凭据在 `logs/join-sample.json`、`logs/ap47-stop.json`，本机摘要同名。
+
 **2026-12-26 [第一阶段无线信道](experiments/wifinav_stage1_2026-12-26.md)**　服务器主树 `96bdaab` 保持不变，工具版本 `33dbcec`。新目录 `~/WiFiNav/runtime/diagnostics/wifinav_stage1_20261226.0JMYED8s/` 保存 `assets`、`support.npz`、`taps`、`packets`、`checks` 和 `logs`。沿用上轮 Sionna RT 2.2.0、Habitat、Q/C/W/J 与项目 GPU 锁。13:13 启动 tmux 会话 `wifi_stage1_0JMY`，仅使用当时空闲的 0、2，未干预 GPU 1、3。队列结束自动独立验证并写入 `final.json`，完整性以 `summary.complete` 和逐题核验为准。本机 `runtime/reports/wifinav_stage1_20261226/` 保存先导诊断、首批检查快照、几何掩码和三题样例。测试用本机 Miniconda 的 Python、NumPy 与 SciPy。
 
 **2026-12-26 [RSSI 与 CSI 对齐](experiments/wifinav_joint_2026-12-26.md)**　主树 `96bdaab` 保持不变，工具版本 `01cab2a`，复用上轮 Q、C、W 缓存。服务器 `~/WiFiNav/runtime/diagnostics/wifinav_joint_20261226.wG9rXYnP/` 保存输入、逐径、合成观测、偏差与余量重算、校验。独立目录调用 Sionna RT 2.2.0 Python 3.11 及既有 GPU 锁，仅使用空闲 GPU 0、2，完成后均释放。CPU 复算用 habitat0.3.0 环境和低优先级进程。旧 AP47 GPU 1 和其他用户作业均未调整。本机 `runtime/reports/wifinav_joint_20261226/`，实测复核环境见分项记录。
