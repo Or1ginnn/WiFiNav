@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · RSSI 与 CSI 功率对齐</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:#eff4f6;color:#173452}
+main{max-width:1140px;margin:auto;background:#fff;padding:36px 54px 55px}
+header{border-top:5px solid #087365;padding-top:14px}
+.kicker,.sect{font-size:14px;font-weight:700;color:#087365;letter-spacing:1px}
+.kicker,.row,.controls,.title{display:flex;align-items:center;flex-wrap:wrap;gap:9px 18px}
+.kicker,.title{justify-content:space-between}
+a{color:#066b62;text-decoration-thickness:1px;text-underline-offset:4px}
+h1{font-size:clamp(25px,3.4vw,35px);letter-spacing:.2px;line-height:1.3;margin:13px 0}h2{font-size:22px;margin:0}.sect{font-size:19px;margin-right:12px}
+section,footer{border-top:1px solid #d7e2e9;margin-top:24px;padding-top:19px}
+p{margin:7px 0}.note,footer,.row,output{font-size:14px;color:#516982}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#d6e3e6;border:1px solid #d6e3e6;margin:18px 0 12px}
+.stats>div{background:#f3f8f9;padding:14px 18px}.stats span{display:block;font-size:14px}.stats strong{display:block;font-size:clamp(20px,2.8vw,30px);color:#086f64;margin-top:3px;line-height:1.35}
+.stats small{font-size:.5em;margin-left:5px;color:#39596d;font-weight:550}
+b{color:#07665c}.warn{color:#8f4805}.scroll{overflow:auto;margin:13px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:15px;text-align:right;white-space:nowrap}
+th,td{padding:8px 13px;border-bottom:1px solid #dce5ed}th{background:#edf3f8;font-weight:600}td:first-child,th:first-child{text-align:left}tr.em td{background:#f1faf7}
+.controls{margin:12px 0;font-size:14px;font-weight:550}.controls label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.controls i,.key{display:inline-block;width:21px;border-top:3px solid;vertical-align:middle}
+input{margin:0;width:15px;height:15px;accent-color:#007668;cursor:pointer}
+button,select{font:inherit;font-size:15px;color:#19324f;background:#fff;border:1px solid #b0c5d3;border-radius:5px;cursor:pointer;padding:6px 10px;max-width:100%}button:hover,select:hover{background:#f0faf9;border-color:#087365}.picker{display:flex;gap:7px;align-items:center;max-width:100%}.picker select{min-width:0}
+.chart{position:relative;margin:14px 0 16px}.chart header{font-weight:650;border:none;padding:0 0 3px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0 8px}.chart header span{font-weight:400}
+svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}svg text{font-size:13px;fill:#536981}output{display:block;min-height:26px;background:#f4f8fa;padding:4px 9px}
+#config{color:#304f6d;margin:9px 0}.tag{padding-left:11px;border-left:3px solid #ddad67}
+@media(max-width:700px){main{padding:17px 15px}body{font-size:15px}.stats{grid-template-columns:1fr 1fr}.stats>div:last-child{grid-column:1/-1}.stats>div{padding:10px 12px}h2{font-size:19px}.controls{gap:9px 12px}td,th{padding:7px 10px}svg text{font-size:11px}}
+@media print{body{background:white}main{padding:0}.scroll{overflow:visible}section,.chart{break-inside:avoid}button,output{display:none}td,th{font-size:12px}}
+</style>
+<main>
+<header>
+<div class="kicker">WIFINAV　/　信号仿真　/　2026.12.26<a href="real/index.html">查看真实走行验证 ↗</a></div>
+<h1>CSI 换算的接收功率，能否复现 RSSI 覆盖趋势？</h1>
+<p id="intro"></p>
+<div class="stats" id="stats"></div>
+<p class="note" id="basis"></p>
+</header>
+<section>
+<h2><span class="sect">01</span>对齐前后的功率差与弱区判定</h2>
+<div class="scroll"><table><thead><tr><th>对照信号</th><th>平均绝对差</th><th>绝对差 P95</th><th>与趋势图判定一致</th><th>未决路线</th></tr></thead><tbody id="compare"></tbody></table></div>
+<p class="note">参考值取自三维部分遮挡模型。射线追踪生成复数 CSI，按照同一覆盖趋势调整整体幅度，再从复数 CSI 换算接收功率。单个位置允许有多径波动。P95 表示 95% 的绝对差不超过该值。</p>
+<p class="note">20 cm 平均在每个采样点前后各取 10 cm，按线性功率平均后换算为 dBm，不跨越路线或接入点边界。它使用了前方读数，只用于离线诊断。</p>
+<p class="note tag" id="coverage"></p>
+<div id="exceptions" class="row"></div>
+</section>
+<section>
+<div class="title"><h2><span class="sect">02</span>逐题对比两条路线</h2><div class="picker"><button id="prev" aria-label="上一题">←</button><select id="tasks" aria-label="任务"></select><button id="next" aria-label="下一题">→</button></div></div>
+<p id="config"></p><p class="note warn" id="flag"></p>
+<div class="controls" id="controls"></div>
+<div id="charts"></div>
+<p class="note">两张图共用相同距离和功率刻度，横轴从各自起点沿路线计量。竖虚线标出切换 AP 的位置。横轴上方的琥珀色短条标出补算后有路径的采样区，灰色短条表示服务链路缺失。曲线断开处没有对应读数。</p>
+</section>
+<section>
+<h2><span class="sect">03</span>这两条路线的最长连续弱段</h2>
+<div class="scroll"><table><thead><tr><th>对照信号</th><th>几何最短路</th><th>是否达标</th><th>通信最优路</th><th>是否达标</th></tr></thead><tbody id="length"></tbody></table></div>
+<p class="note">低于 −75 dBm 的路段计入弱区，按项目 5 cm 恢复规则合并短暂回升。最长连续弱段不超过 2 m 视为达标。遇到缺失时，分别假设缺失处全部强或全部弱，给出长度区间。区间跨过 2 m 时标为未决。判定使用未四舍五入的数值。</p>
+</section>
+<section>
+<h2><span class="sect">04</span>整层信号偏移，哪些任务还能保留？</h2>
+<p class="note">对全部 944 题同时调整所有 AP 的接收电平，保持位置、接入顺序和两条路线固定。下面追踪原有 520 道有效题。原有 372 题需要改线才能达标，其他 148 题沿最短路已达标，改线能减少弱区。</p>
+<div class="scroll"><table><thead><tr><th>全层偏移</th><th>仍有效 / 520</th><th>原来必须绕行、仍须绕行且达标 / 372</th><th>原 520 题中优化路超限</th></tr></thead><tbody id="shift"></tbody></table></div>
+<p id="stress" class="note tag"></p>
+<p id="margin"></p>
+<div class="scroll"><table><thead><tr><th>规划方法</th><th>原始信号有效 / 520</th><th>±2 dB 三档均有效</th><th>±4 dB 五档均有效</th><th>替换路线多走中位数</th></tr></thead><tbody id="guards"></tbody></table></div>
+<p class="note">只在原有 520 题中尝试预留余量。维持原 AP，先看原路线能否同时通过原始与偏弱档。未通过时，只有备选路线满足这些条件才替换。选路不读取偏强档的结果。此表评估固定仿真模型下的候选方案，未改正式标签。</p>
+</section>
+<section>
+<h2><span class="sect">05</span>功率相符后，还要检查方向和相位</h2>
+<p id="rotation"></p>
+<p class="note" id="support"></p>
+<p class="note">仿真使用 5.21 GHz、80 MHz 带宽、双接收天线、242 个占用频点。天线沿路径切线的横向放置，天线间距 2.7 cm。原始信道和对齐信道的相位相同。整场旋转检验的是射线追踪能否稳定复现信道。</p>
+</section>
+<section>
+<h2><span class="sect">06</span>真实路线和网卡各验证了什么？</h2>
+<p id="field"></p>
+<p class="note"><a href="real/index.html">查看 5 GHz 实测曲线与遗漏的绕行案例 ↗</a></p>
+<p id="hw" class="note tag"></p>
+</section>
+<footer>本页检验同一套仿真中的一致性。对齐过程中使用了 RSSI 趋势图，功率差降低不能独立证明真实设备精度，也不能证明多径的角度或相位正确。所有读数为无噪声模拟值，有有效路径也不能保证真实网卡能收到数据包。实测验证使用其他场地的数据，见 <a href="real/index.html">5 GHz 真实走行对照</a>。</footer>
+</main>
+<script>
+const D=__DATA__, el=k=>document.getElementById(k), fmt=x=>x.toLocaleString('en-US'), db=x=>x===null?'—':x.toFixed(2)+' dB';
+const names=['RSSI 覆盖趋势','原始 CSI 功率','对齐后 CSI 功率','对齐后 20 cm 平均','−75 dBm 门槛'];
+const colors=['#183952','#b55a1c','#5b7fdd','#007464','#b73642'];
+const routes=['几何最短路','通信最优路'], n=2*D.rows.length;
+el('intro').textContent='从已确认有效改线的任务中选取 '+D.rows.length+' 道题，覆盖 '+new Set(D.rows.map(t=>t.task.split('.')[0])).size+' 个场景。固定 AP 配置和两条路线，在 '+fmt(D.total)+' 个位置检查功率一致性。每条路线从最强 AP 开始，另一台领先至少 3 dB 时切换。四条曲线沿用同一接入序列。';
+el('stats').innerHTML=['对齐前的平均绝对差','对齐后的平均绝对差','对齐后再做 20 cm 平均'].map((label,i)=>'<div><span>'+label+'</span><strong>'+db(D.metrics[i].mae).replace(' dB','<small>dB</small>')+'</strong></div>').join('');
+el('basis').textContent='三项绝对差均以仿真的 RSSI 覆盖趋势为参考，使用相同的 '+fmt(D.common)+' / '+fmt(D.total)+' 个当前接入 AP 采样点。每条路线按约 2 cm 采样，统计结果仅衡量仿真内部一致性。';
+el('compare').innerHTML=D.metrics.map((v,i)=>'<tr class="'+(i===1?'em':'')+'"><td>'+names[i+1]+'</td><td>'+db(v.mae)+'</td><td>'+db(v.p95)+'</td><td>'+v.same+' / '+v.known+' 条</td><td>'+(n-v.known)+' 条</td></tr>').join('');
+el('coverage').textContent='计入所有 AP，共 '+fmt(D.links)+' 组链路，'+fmt(D.valid)+' 组有有效结果，含 '+fmt(D.through)+' 组首次无路径、穿透补算后才有结果的链路。实际选用的服务链路中有 '+fmt(D.repaired)+' 个点来自补算。这些点可能遗漏反射、绕射等路径，对幅度和相位的判断需谨慎。';
+const picker=el('tasks');
+D.rows.forEach((r,i)=>picker.add(new Option(String(i+1).padStart(2,'0')+'　'+r.task,i)));
+function flipped(leg){return leg.weak[2][2]!==null&&leg.weak[2][2]!==leg.weak[0][2]}
+function shortcuts(title,test){
+  const ids=D.rows.map((row,i)=>test(row)?i:-1).filter(i=>i>=0);
+  if(!ids.length)return;
+  const btn=document.createElement('button');
+  btn.textContent=title+'（'+ids.length+' 题）';
+  btn.onclick=()=>{picker.selectedIndex=ids.find(i=>i>picker.selectedIndex)??ids[0];show();picker.scrollIntoView({block:'start'});};
+  el('exceptions').append(btn);
+}
+shortcuts('查看对齐后仍有判定差异的任务',r=>r.legs.some(flipped));
+shortcuts('查看接入 AP 依靠穿透补算的任务',r=>r.legs.some(l=>l.repaired.some(Boolean)));
+el('controls').innerHTML=names.map((name,i)=>'<label><input type="checkbox" checked><i style="border-color:'+colors[i]+(i===4?';border-top-style:dashed':'')+'"></i>'+name+'</label>').join('');
+const enabled=i=>el('controls').children[i].querySelector('input').checked;
+const label=v=>v===null?'未决':v?'<b>达标</b>':'<span class="warn">超限</span>';
+function columns([lo,hi,flag,lost]){
+  return '<td>'+lo.toFixed(3)+(lost?' – '+hi.toFixed(3):'')+' m</td><td>'+label(flag)+'</td>';
+}
+function chart(entry,k,max,lo,hi){
+ const leg=entry.legs[k], w=Math.max(280,el('charts').clientWidth), h=w<620?220:234;
+ const L=44,R=w-12,T=15,B=h-29,x=t=>L+(R-L)*t/max,y=v=>B-(B-T)*(v-lo)/(hi-lo);
+ const tick=(hi-lo)>105?20:10;
+ const xt=Math.max(1,Math.ceil(max/(w<520?5:11)));
+ const len=leg.s.length, step=leg.length/len;
+ const f=v=>v.toFixed(2);
+ let graphic='<rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+(B-T)+'" fill="#f6f9fb"/>';
+ for(let v=Math.ceil(lo/tick)*tick;v<=hi;v+=tick){
+  graphic+='<line x1="'+L+'" y1="'+y(v)+'" x2="'+R+'" y2="'+y(v)+'" stroke="#dbe5ec"/><text x="'+(L-7)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>';
+ }
+ for(let s=0;s<=max;s+=xt)graphic+='<text x="'+x(s)+'" y="'+(B+19)+'" text-anchor="middle">'+s+'</text>';
+ for(let j=0;j<len;j++){
+  const a=x(j*step);
+  if(j && leg.ap[j]!==leg.ap[j-1])graphic+='<line x1="'+a+'" x2="'+a+'" y1="'+T+'" y2="'+B+'" stroke="#8997a1" stroke-dasharray="3 3"/>';
+  if(leg.repaired[j]||leg.values[2][j]===null)graphic+='<rect x="'+a+'" width="'+(x(step)-L+.05)+'" y="'+(B-5)+'" height="5" fill="'+(leg.repaired[j]?'#df931d':'#84929b')+'"/>';
+ }
+ for(const i of [1,2,0,3,4]){
+  if(!enabled(i))continue;
+  let d='',drawing=false;
+  if(i===4) d='M'+L+','+y(-75)+' H'+R;
+  else leg.values[i].forEach((v,j)=>{
+    if(v===null){drawing=false;return}
+    d+=(drawing?'L':'M')+f(x(leg.s[j]))+','+f(y(v));
+    if(!drawing&&(j===len-1||leg.values[i][j+1]===null))d+='h.1';
+    drawing=true;
+  });
+  graphic+='<path d="'+d+'" fill="none" stroke="'+colors[i]+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="'+[2.3,1.1,1.35,2.4,1.5][i]+'" opacity="'+[1,.72,.8,1,1][i]+'" '+(i===4?'stroke-dasharray="6 5"':'')+'/>';
+ }
+ const box=document.createElement('div');box.className='chart';
+ box.innerHTML='<header>'+routes[k]+'　'+f(leg.length)+' m<span class="note">纵轴为功率（dBm）　横轴为行程（m）</span></header><svg role="img" aria-label="'+routes[k]+'沿程信号强度" viewBox="0 0 '+w+' '+h+'">'+graphic+'<line class="guide" y1="'+T+'" y2="'+B+'" stroke="#223f53" opacity="0"/></svg><output></output>';
+ el('charts').append(box);
+ const svg=box.querySelector('svg'), guide=box.querySelector('.guide'), out=box.querySelector('output');
+ const reset=()=>{guide.setAttribute('opacity',0);out.textContent='移动指针或轻触曲线，查看各位置的功率和接入 AP。'};
+ svg.onpointermove=svg.onpointerdown=e=>{
+   const rect=svg.getBoundingClientRect(),dist=((e.clientX-rect.left)*w/rect.width-L)/(R-L)*max;
+   if(dist<0||dist>leg.length)return reset();
+   const j=Math.min(Math.floor(dist/step),len-1), p=x(leg.s[j]);
+   guide.setAttribute('x1',p);guide.setAttribute('x2',p);guide.setAttribute('opacity',.6);
+   out.textContent=f(leg.s[j])+' m　AP '+entry.sites[leg.ap[j]]+(leg.repaired[j]?'（穿透补算）':'')+'　'+leg.values.map((v,i)=>enabled(i)?['趋势','原始','对齐后','局部平均'][i]+' '+(v[j]===null?'缺失':v[j].toFixed(1)+' dBm'):'').filter(Boolean).join('　');
+ };
+ svg.onpointerleave=reset;reset();
+}
+function show(){
+ const t=D.rows[+picker.value], a=t.legs;
+ el('config').textContent=t.sites.map((s,i)=>'AP '+s+'（'+t.powers[i]+' dBm）').join(' + ')+'　·　原任务标签为'+(t.rescue?'改线后才达标':'原路已达标，改线进一步缩短弱区');
+ el('flag').textContent=a.map((leg,i)=>{
+  const notes=[], count=leg.repaired.reduce((x,y)=>x+y,0);
+  if(flipped(leg))notes.push(routes[i]+'的最长弱段从趋势图的 '+leg.weak[0][0].toFixed(2)+' m 变为对齐后的 '+leg.weak[2][0].toFixed(2)+' m，两者对是否达标的判断不同。');
+  if(count)notes.push(routes[i]+'的接入 AP 有 '+count+' 个采样点依靠穿透补算。');
+  return notes.join(' ');
+ }).join(' ').trim();
+ el('length').innerHTML=names.slice(0,4).map((m,j)=>'<tr><td>'+m+'</td>'+a.map(leg=>columns(leg.weak[j])).join('')+'</tr>').join('');
+ const dbs=a.flatMap(leg=>leg.values.flat()).filter(v=>v!==null);
+ const lo=Math.floor(Math.min(-80,...dbs)/10)*10,hi=Math.ceil(Math.max(-70,...dbs)/10)*10;
+ el('charts').innerHTML='';
+ a.forEach((leg,k)=>chart(t,k,Math.ceil(Math.max(...a.map(g=>g.length))),lo,hi));
+}
+function advance(d){picker.selectedIndex=(picker.selectedIndex+d+D.rows.length)%D.rows.length;show()}
+el('prev').onclick=()=>advance(-1);el('next').onclick=()=>advance(1);
+el('controls').onchange=picker.onchange=show;window.addEventListener('resize',show);show();
+el('margin').textContent='统一预留 2 dB 时，原始信号下仅 '+D.margin['2'].effective_per_offset[2]+' 题仍有效。改为只在有益时更换路线，可保留 520 题。下表比较两种按需预留方案。';
+el('guards').innerHTML='<tr><td>原路线</td><td>520</td><td>167</td><td>'+D.stress.all_effective+'</td><td>—</td></tr>'+['2','4'].map(key=>{const v=D.guard[key];return '<tr class="'+(key==='2'?'em':'')+'"><td>按需预留 '+key+' dB</td><td>'+v.by_offset[2]+'</td><td>'+v.all3+'</td><td>'+v.all5+'</td><td>'+(100*v.median_extra_m).toFixed(1)+' cm</td></tr>'}).join('');
+const au=D.audit, dist=au.distributions, rr=D.real, hh=D.hw.raw_offset;
+el('shift').innerHTML=D.stress.counts.map(r=>'<tr class="'+(!r.bias_db?'em':'')+'"><td>'+(r.bias_db>0?'+':'')+r.bias_db+' dB</td><td>'+r.retained+'</td><td>'+r.retained_rescue+'</td><td>'+r.original_effective_alt_over+'</td></tr>').join('');
+el('stress').textContent='五档都保留的有 '+D.stress.all_effective+' 题。信号偏弱时，绕行也可能超限。信号偏强时，原路可能已经足够好。这里模拟统一偏差，没有重规划，不能将现场平均误差 3.93 dB 直接换算成任务失败率。';
+el('rotation').textContent='将房间、天线和收发点整体旋转 90°，再按原位置配对。全部 '+fmt(au.counts.links)+' 组链路的平均绝对差从 '+db(dist.raw_dbm_rotation.mae)+' 降到 '+db(dist.aligned_dbm_rotation.mae)+'。旋转后有 '+au.labels.rot_aligned.agreed+' / '+n+' 条路线与覆盖图判定一致。两天线间相位差的旋转偏差中位数为 '+dist.phase_rotation_degrees.median.toFixed(1)+'°，P95 为 '+dist.phase_rotation_degrees.p95.toFixed(1)+'°。';
+el('support').textContent='选用的服务链路里，有 '+fmt(au.counts.poor_support)+' 个点需要穿透补算或超过 20 dB 的功率校正。把这批点分别假定为全强和全弱，有 '+au.unknown_if_large_change+' 条路线的判定会改变。20 dB 仅用于排查大幅修正。';
+el('field').textContent='在另一场地的 5 GHz 实测中，模型加入转角损耗和现场校准后，平均绝对误差为 '+db(rr.points.mae)+'，P95 为 '+db(rr.points.p95)+'。在实测 −75 dBm 上下 5 dB 内，'+rr.points.near.n+' 个点有 '+rr.points.near.flips+' 个强弱判错。944 题三维场景没有对应的现场测量。';
+el('hw').textContent='AX210 的独立样例来自 2.412 GHz、20 MHz。用固定偏移把原始 CSI 换算成强度，跨文件测试的平均误差为 '+db(hh.mae)+'，但漏掉 '+hh.fn+' / '+(hh.fn+hh.tp)+' 个弱信号帧。弱帧来自同一发射源。目标设备仍需同帧采集强度和 CSI 并单独标定。';
+</script></html>
