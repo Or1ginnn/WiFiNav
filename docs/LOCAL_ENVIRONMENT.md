@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 14:18 [项目版千题验收](experiments/wifinav_supplement56_2026-12-26.md)**　原 944 题于 13:56:53 完成三卡生成，14:02:25 独立复验通过。补充 56 题于 14:02:36 取得 GPU 1，14:08:26 释放，14:08:52 复验通过。14:18:29 合并终验成功。三个队列会话均已退出，GPU 0、1、2 空闲，GPU 3 保持其他用户作业。两套部署源码清单与原脚本备份哈希均通过核验，服务器主树 `96bdaab` 未改。补题目录保存 `combined_final.json`、`logs/merge-final.log` 和 `logs/alignment-final.json`。本机下述两个摘要目录分别保留 `final.json` 和验收日志。千题定时验收至此结束，旧 AP47 保持停用。
+
 **2026-12-26 13:36 [项目版千题补充](experiments/wifinav_supplement56_2026-12-26.md)**　服务器 `~/WiFiNav/runtime/diagnostics/wifinav_supplement56_20261226.aZiHhBgI/` 保存独立分区、质检和补题信道。主树和原 944 的输入未改，原始数据保留。几何网格用 habitat0.3.0，覆盖图用 Sionna 环境的 LLVM CPU 与 Embree。补题会话 `wifi_supp56_aZiH` 确认等待原三卡两把队列锁释放，之后在 1、0、2 中取一张无计算进程且空闲的卡，保留 GPU 3 给其他用户。日志见 `logs/queue.log`，输入绑定见 `source.sha256` 和 `csi_freeze.json`。本机只留摘要 `runtime/reports/wifinav_supplement56_20261226/`，定时验收已覆盖两批。
 
 **2026-12-26 13:24 [新版三卡运行](experiments/wifinav_stage1_2026-12-26.md)**　旧 `ap47_val` 会话已于 13:23 停止，定时验收停用，共享代码及已存数据未移除。服务器主树未改。新版 `wifi_stage1_0JMY` 继续使用 GPU 0、2，GPU 1 由 `wifi_stage1_aux_0JMY` 协同执行，GPU 3 维持其他用户作业。沿用下方运行目录、模型和参数，新增 `tools/wifinav_stage1_join.sh` 与最终验收等待锁。新旧验收脚本版本以目录内 `source.sha256` 和 `join1/source.sha256` 区分。三卡独立回放及旧队列停算凭据在 `logs/join-sample.json`、`logs/ap47-stop.json`，本机摘要同名。

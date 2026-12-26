@@ -4,6 +4,8 @@
 
 ## 2026-12-26 项目版千题验证集
 
+- 正式无线信道入口为补题目录的 `combined_final.json`。`tools/wifinav_stage1_alignment.py` 独立回读两条接收链，检查功率对齐前后的天线间相位差，并统计修正、穿透和单径标记的交集。
+
 - [分区、补题和验收](experiments/wifinav_supplement56_2026-12-26.md)。`tools/wifinav_supp_select.py` 生成 944 + 56 清单并整栋留出训练场景。`tools/wifinav_supp_geo.py` 检查 2 cm 网格与几何。`tools/wifinav_supp_rssi.py` 预先分配 AP 并计算独立覆盖图。`tools/wifinav_supp_assets.py` 导出轨迹和精确支撑掩码。
 - `tools/wifinav_supp_run.sh`、`tools/wifinav_supp_csi.py` 等待空闲项目卡并生成和复核补充信道。`tools/wifinav_supp_merge.py` 验证清单、检查训练集重叠、合并两批索引。单测见 `tests/test_wifinav_supp*.py`。
 
