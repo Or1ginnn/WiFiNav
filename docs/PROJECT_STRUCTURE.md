@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-26 双天线 AP 定位与频域检验
+
+- [实验与复算命令](experiments/wifinav_ap_phase_2026-12-26.md)。定位脚本为 `tools/wifinav_ap_phase_{pilot,eval,turn,power,controls}.py`，先导频谱为 `tools/wifinav_spectral_pilot.py`，实测频域与反射对照为 `tools/wifinav_wsr_{spectral,reflections}.py` 和 `tools/wifinav_cone_probe.py`。测试见 `tests/test_wifinav_{ap_phase,spectral_pilot,wsr_spectral,cone_probe}.py`。
+
 ## 2026-12-26 室内实测信道对照
 
 [WSR 三路对照与复现命令](experiments/wifinav_wsr_2026-12-26.md) · [输入清单](../configs/data/wifinav_wsr_5g.tsv) · [解包与评分](../tools/wifinav_wsr_probe.py) · [Sionna](../tools/wifinav_sionna_probe.py) · [WiTwin](../tools/wifinav_witwin_probe.py) · [体素锥](../tools/wifinav_cone_probe.py) · [官方相交函数适配](../tools/wifinav_vct_probe.py) · [CUDA](../tools/wifinav_vct_kernel.cu) · [离线浏览器](../tools/wifinav_wsr_view.py)。此项实验与项目版千题分开存放。

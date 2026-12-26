@@ -136,7 +136,10 @@ def paths(tx, rx, faces, route, pitch):
     return screened, ids[valid], [v[valid] for v in vertices]
 
 
-def channel(scene, pitch):
+def channel(scene, pitch, max_order=2):
+    """Trace through max_order specular bounces, including valid A-B-A paths."""
+    if max_order not in (0, 1, 2, 3):
+        raise ValueError("Expected 0 to 3 reflections")
     fc = float(scene["fc_hz"])
     tx, rx = np.asarray(scene["tx"], float), np.asarray(scene["rx"], float)
     if np.any(np.linalg.norm(rx - tx, axis=1) < TOL):
@@ -144,12 +147,15 @@ def channel(scene, pitch):
     faces = [Face(row, fc) for row in scene["walls"]]
     freq = fc + np.asarray(scene["offset_hz"], float)
     h = np.zeros((len(rx), len(freq)), dtype=complex)
-    count = np.zeros((len(rx), 3), dtype=np.int32)
+    count = np.zeros((len(rx), max_order+1), dtype=np.int32)
     stats = dict(candidate_links=0, screened_links=0)
     # A path on a seam shared by two faces is counted only once.
     seen = set()
-    for order in range(3):
-        for route in itertools.permutations(faces, order):
+    for order in range(max_order+1):
+        for route in itertools.product(faces, repeat=order):
+            # A flat surface cannot reflect into itself in one straight segment.
+            if any(a is b for a, b in zip(route, route[1:])):
+                continue
             screened, ids, vertices = paths(tx, rx, faces, route, pitch)
             stats["candidate_links"] += len(rx)
             stats["screened_links"] += screened

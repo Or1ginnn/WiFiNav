@@ -78,6 +78,12 @@ class ConeProbeTest(unittest.TestCase):
             self.assertLess(stats["screened_links"], stats["candidate_links"])
             np.testing.assert_array_equal(order, count)
             np.testing.assert_allclose(h, ref, atol=1e-14, rtol=0.)
+        # Unfolded rectangular rooms have 4*n**2+2 images at order n > 0.
+        ref, count, _ = probe.channel(s, None, max_order=3)
+        np.testing.assert_array_equal(count, np.tile([1, 6, 18, 38], (32, 1)))
+        h, order, _ = probe.channel(s, .5, max_order=3)
+        np.testing.assert_array_equal(order, count)
+        np.testing.assert_allclose(h, ref, atol=1e-14, rtol=0.)
 
     def test_contract(self):
         with TemporaryDirectory() as d:
@@ -92,6 +98,20 @@ class ConeProbeTest(unittest.TestCase):
                 self.assertEqual(z["h"].shape, (1, 3))
                 self.assertEqual(z["count"].tolist(), [1])
                 self.assertEqual(json.loads(str(z["metadata"]))["max_abs_h_error_vs_exhaustive"], 0.)
+
+    def test_repeated_wall_after_two_bounces(self):
+        # A-B-A and B-A-B are the two third-order specular paths.
+        s = dict(scene(), walls=[wall(0), wall(5)])
+        for depth in range(4):
+            h, count, _ = probe.channel(s, .5, max_order=depth)
+            np.testing.assert_array_equal(count, [[1] + [2]*depth])
+            expected = probe.channel(s, None, max_order=depth)[0]
+            np.testing.assert_allclose(h, expected, atol=1e-14, rtol=0.)
+        np.testing.assert_array_equal(probe.channel(s, .5)[0],
+                                      probe.channel(s, .5, max_order=2)[0])
+        for invalid in (-1, 4):
+            with self.assertRaises(ValueError):
+                probe.channel(s, .5, max_order=invalid)
 
 
 if __name__ == "__main__":
