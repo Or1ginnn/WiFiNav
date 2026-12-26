@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 23:09 [WSR 联合实测](experiments/wifinav_wsr_2026-12-26.md)**　服务器 `~/WiFiNav/runtime/diagnostics/wifinav_three_rt_20261226.H5TrWT9e/`。GPU 0 跑 Sionna RT 2.2.0，隔离环境在空闲 GPU 1 和 2 运行 WiTwin Channel 0.6.0，GPU 2 用 CUDA 12.4 编译运行 NimbusRT 的锥体相交核。作业均结束。未安装 OptiX SDK，完整 vct 配置日志在 `nimbus/official/cmake.log`。项目锁、GPU 3 和共享环境保留。输入哈希、原始记录、场景和数值输出在实验目录，Mac 的 `runtime/reports/wifinav_wsr_20261226/` 只放离线对照页和结果摘要。
+
 **2026-12-26 22:02 [CSI 路径诊断](experiments/wifinav_csi_paths_2026-12-26.md)**　GPU 0、1、2 经项目锁及空闲检查复算先导 10 题，两次作业均已退出且清单核对通过。服务器 `runtime/diagnostics/wifinav_csi_paths_20261226.DLpmuOHW` 保存种子 86、187 的交互记录，`runtime/diagnostics/wifinav_csi_union_20261226.0W57C30e` 保存独立的 288、389。首次检查因 86 旧档缺少元数据字段退出的 `wifinav_csi_paths_20261226.4xGoDiCc` 不计入结果。未修改服务器代码主树或正式数据。
 
 **2026-12-26 20:28 [CSI 先导复核](experiments/wifinav_csi_budget_2026-12-26.md)**　GPU 0、1、2 经项目锁与空闲检查完成两次短测，未占用 GPU 3。服务器 `~/WiFiNav/runtime/diagnostics/wifinav_csi_budget_20261226.MDbwwsql/` 保存 80 万采样双种子结果，子目录 `direct.cDtUykZM/` 保存直线穿透诊断。两份作业日志均为退出码 0，清单已核对。未改服务器主树、正式千题和旧队列。本机清理 2,118 个冗余文件，保留原始包。本机清单 `runtime/reports/wifinav_mac_cleanup_20261226/manifest.json` 记录每个移除文件的大小、类型与 SHA-256。

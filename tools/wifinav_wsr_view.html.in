@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 5.54 GHz 室内实测对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:#102f45;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1420px;margin:auto;background:white;padding:24px 4vw 28px;border-top:5px solid #007a71}header,.bar,.legend,.plothead,.slider{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{color:#067b73;font-size:14px;font-weight:650;letter-spacing:.06em}h1{font-size:clamp(24px,2.5vw,35px);line-height:1.35;margin:12px 0 7px}p{margin:0;color:#466078}b{color:#076f66}
+.bar{margin:19px 0 12px;padding:12px 16px;background:#edf5f6;border-left:4px solid #087c73}.bar label{font-weight:650;white-space:nowrap}
+select,button{background:#fff;color:#123952;border:1px solid #bacbd2;font:inherit;border-radius:5px;padding:4px 9px;cursor:pointer}select{margin-left:8px}button:disabled{opacity:.4}.slider{justify-content:flex-start}input[type=range]{width:150px;accent-color:#087c73;cursor:pointer}input[type=checkbox]{accent-color:var(--col);margin:0}.legend{justify-content:flex-start;gap:8px 22px;font-size:14px}.legend label{cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;color:var(--col)}.legend span{margin-left:auto;color:#516b7b;font-size:13px}.plots{display:grid;grid-template-columns:1.16fr 1fr;gap:25px;margin-top:14px}.plothead{align-items:baseline}h2{font-size:18px;line-height:1.4;margin:0}.mini,small{color:#526b7d;font-size:13px}svg{display:block;width:100%;height:auto}#rss{cursor:crosshair}.panel{min-width:0}.chart{width:100%;height:250px}.values{font-size:13px;display:flex;align-items:center;flex-wrap:wrap;gap:3px 14px}
+.section{margin:20px 0 8px;border-top:1px solid #b9ced4;padding-top:13px}.table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}th,td{text-align:right;padding:7px 14px;border-bottom:1px solid #dae5eb}th{background:#eff4f7;font-weight:650}th:first-child,td:first-child{text-align:left}tbody tr:last-child{background:#ecf8f4;color:#086c63;font-weight:600}footer{font-size:13px;color:#49647a;margin-top:12px;line-height:1.75}footer strong{color:#183952}
+@media(max-width:950px){.plots{grid-template-columns:1fr}.chart{height:240px}.legend span{margin:0}main{padding:15px 4vw}.slider{flex-wrap:wrap}.bar{justify-content:flex-start}.bar small{width:100%}.legend{gap:7px 13px}.plothead{gap:5px}}
+@media(max-width:550px){.chart{height:220px}.bar{padding:9px}select{margin-left:3px}input[type=range]{width:94px}button{padding:3px 8px}}
+@media print{main{padding:0}body{font-size:12px;background:white}.chart{height:205px}.plots{grid-template-columns:1.16fr 1fr}table{font-size:12px}footer{font-size:11px}}
+</style>
+<main>
+<header><span>WiFiNav　/　无线信道实测验证</span><span>Harvard WSR　·　5.54 GHz　·　20 MHz</span></header>
+<h1>这组室内实测中，直达模型的 RSSI 误差更小</h1>
+<p>在 1,440 个留出数据包上，Friis 直达基线的平均绝对误差为 <b id="fri"></b>，三种多径方法均约为 <b id="multi"></b>。统一竖直极化后，三条仿真曲线几乎重合。</p>
+<div class="bar">
+<label>发射点<select id="site"></select></label><label>测试轨迹<select id="track"></select></label>
+<div class="slider"><label for="packet">包序 <strong id="seq"></strong></label><button id="prev" aria-label="上一个包">−</button><input type="range" min="0" max="47" value="0" id="packet"><button id="next" aria-label="下一个包">＋</button></div><small id="coords"></small>
+</div>
+<div class="legend" id="legend"></div>
+<div class="plots">
+<section class="panel"><div class="plothead"><h2>沿轨迹的 RSSI</h2><small>点击曲线区域选择数据包</small></div><svg class="chart" id="rss" role="img" aria-label="逐包 RSSI，单位 dBm"></svg><div id="values" class="values"></div></section>
+<section class="panel"><div class="plothead"><h2>单包 CSI 相对幅度</h2><small id="packetInfo"></small></div><svg class="chart" id="amp" role="img" aria-label="去除整包平均功率的 CSI 幅度"></svg><p class="mini" id="ampNote"></p></section>
+</div>
+<div class="section plothead"><h2>全部测试轨迹的误差</h2><small>6 个发射点 × 5 条测试轨迹 × 48 包　·　误差越小越好</small></div>
+<div class="table"><table><thead><tr><th>方法</th><th>逐包 RSSI MAE</th><th>RSSI 误差 P90</th><th>轨迹均值 MAE</th><th>CSI 幅度 MAE</th><th>相位二阶差分 MAE</th></tr></thead><tbody id="results"></tbody></table></div>
+<footer>
+<strong>比较方法</strong>　每种方法在每个发射点用 L1–L5 的实测与预测差值中位数校准一个固定偏移，在 L6–L10 评分。轨迹均值误差先对一条轨迹求平均，再取绝对值。<br>
+<strong>采样口径</strong>　RSSI 合并三条接收链，CSI 取接收链 A 的 30 个频点，去除每包平均功率。折线连接所选样本，不做平滑。两处实测零值留空，共比较 43,198 个幅度值。相位比较 18,718 组等间隔频点的二阶差分，无法验证绝对相位。<br>
+<strong>适用范围</strong>　WSR 用固定机器人节点发射，发射功率未知。室内几何由平面图近似恢复，仅计算直达和最多两次镜面反射。体素锥原型使用 NimbusRT 官方锥体相交函数，反射点及信道由项目代码计算。跨布局沿用校准值时，三种多径方法的 RSSI 误差均升至约 7.51 dB。
+</footer>
+</main>
+<script>
+const D=DATASET;
+const $=i=>document.getElementById(i), labels=['实测','Sionna RT','WiTwin','体素锥原型','Friis 直达'],colors=['#112f48','#da5e18','#007869','#724abd','#788895'],dashes=['','','7 5','2 7','5 5'];
+const num=(x,n=2)=>x.toFixed(n).replace('-','−'),on=[true,true,true,true,false];
+$('site').innerHTML=D.keys.map(s=>'<option>'+s+'</option>').join('');
+$('track').innerHTML=[6,7,8,9,10].map((s,i)=>'<option value="'+i+'">L'+s+'</option>').join('');
+$('fri').textContent=num(D.metrics[3].mae_db)+' dB';$('multi').textContent=num(D.metrics[0].mae_db)+' dB';
+$('results').innerHTML=D.metrics.map((m,i)=>'<tr><td>'+labels[i+1]+'</td>'+[m.mae_db,m.p90_db,m.track_mae_db,m.tone_mae_db,m.phase_mae_deg].map((v,k)=>'<td>'+num(v,3)+(k==4?'°':' dB')+'</td>').join('')+'</tr>').join('');
+$('legend').innerHTML=labels.map((s,i)=>'<label style="--col:'+colors[i]+'"><input type="checkbox" '+(on[i]?'checked':'')+'><svg width="24" height="12" style="width:24px"><path d="M0 6H24" stroke="'+colors[i]+'" stroke-width="3" stroke-dasharray="'+dashes[i]+'"/></svg>'+s+'</label>').join('')+'<span>勾选图例可单独查看重合曲线</span>';
+document.querySelectorAll('.legend input').forEach((e,i)=>e.onchange=()=>{on[i]=e.checked;draw()});
+let pos=[];
+function plot(id,xs,lines,j){
+ const node=$(id),W=node.clientWidth,H=node.clientHeight,L=46,R=W-13,B=H-39,T=24;
+ if(!W)return;
+ const rss=id=='rss',all=lines.flat().filter(v=>v!==null),lo=Math.floor((Math.min(...all)-.5)/5)*5,hi=Math.ceil((Math.max(...all)+.5)/5)*5;
+ const x=v=>L+(v-xs[0])/(xs.at(-1)-xs[0])*(R-L),y=v=>B-(v-lo)/(hi-lo)*(B-T);
+ const txt=(a,b,s,c='middle')=>'<text x="'+a+'" y="'+b+'" font-size="12" fill="#486175" text-anchor="'+c+'">'+s+'</text>';
+ let out=txt(2,14,rss?'dBm':'dB','start');
+ for(let v=lo;v<=hi;v+=hi-lo>30?10:5){out+='<path d="M'+L+' '+y(v)+' H'+R+'" stroke="#dee8ed"/>'+txt(L-8,y(v)+4,v,'end')}
+ let ticks=rss?[0,8,16,24,32,40,47]:[0,5,10,14,19,24,29];
+ ticks.forEach(k=>{out+=txt(x(xs[k]),B+16,rss?k+1:xs[k])});
+ out+=txt((L+R)/2,H-2,rss?'沿时间排序的采样包序号':'子载波编号');
+ if(rss){pos=xs.map(x);out+='<path d="M'+pos[j]+' '+T+' V'+B+'" stroke="#217e87" stroke-width="1.5" stroke-dasharray="4 3"/>'}
+ for(let i of [4,1,2,3,0]){
+ if(!on[i]) continue;
+ let p='',pts='',br=true;
+ lines[i].forEach((v,k)=>{if(v===null){br=true;return}
+ const a=x(xs[k]),b=y(v);p+=(br?'M':'L')+a+' '+b;br=false;
+ if(!i||(rss&&k===j)||!rss)pts+='<circle cx="'+a+'" cy="'+b+'" r="'+(rss&&k===j?4:!i?2.45:1.4)+'" fill="'+colors[i]+'"><title>'+labels[i]+' · '+(rss?'第 '+(k+1)+' 包':'子载波 '+xs[k])+' · '+num(v)+' '+(rss?'dBm':'dB')+'</title></circle>'});
+ out+='<path d="'+p+'" stroke="'+colors[i]+'" stroke-width="'+[1.6,3.3,2.7,2.2,1.7][i]+'" stroke-dasharray="'+dashes[i]+'" fill="none" stroke-linejoin="round"/>'+pts}
+ node.innerHTML=out;
+}
+function draw(){
+ let s=D.sites[$('site').value],t=s.tracks[+$('track').value],j=+$('packet').value;
+ $('seq').textContent=(j+1)+' / 48';$('coords').textContent='发射坐标 ('+s.tx.map(v=>num(v,2)).join(', ')+') m';
+ $('prev').disabled=j===0;$('next').disabled=j===47;
+ $('packetInfo').textContent='第 '+(j+1)+' 包　·　相对时间 '+num(t.t[j],3)+' s';
+ plot('rss',t.t.map((_,i)=>i),t.r,j);
+ const amp=t.a.map(a=>a[j]);amp.push(D.tones.map(()=>0));plot('amp',D.tones,amp,j);
+ $('values').innerHTML=t.r.map((r,i)=>on[i]?'<span style="color:'+colors[i]+'">'+labels[i]+' '+num(r[j])+'</span>':'').join('');
+ $('ampNote').textContent='实测有效频点 '+amp[0].filter(v=>v!==null).length+' / 30　·　接收链 A　·　0 dB 对应包内平均功率';
+}
+function pick(v){$('packet').value=v;draw()}
+$('rss').onclick=e=>{const x=e.clientX-$('rss').getBoundingClientRect().left;pick(pos.reduce((b,v,i)=>Math.abs(x-v)<Math.abs(x-pos[b])?i:b,0))};
+$('prev').onclick=()=>pick(+$('packet').value-1);$('next').onclick=()=>pick(+$('packet').value+1);
+['site','track','packet'].forEach(k=>$(k).oninput=draw);window.onresize=draw;draw();
+</script></html>
