@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 [AP 联合定位复算](experiments/wifinav_motion_rssi_2026-12-26.md)**　服务器主树 `96bdaab`，CPU 复用原始数据。定位结果在 `~/WiFiNav/runtime/diagnostics/wifinav_motion_rssi_20261226.3K4EDgyM/`，虚源核验在 `runtime/diagnostics/wifinav_csi_continuity_20261226.2iHkyY00/`，逐径消融在 `runtime/diagnostics/wifinav_csi_outlier_20261226.qIKULW1V/v2/`。Mac 在 `runtime/reports/wifinav_motion_rssi_20261226/` 保留分组结果与离线页面。未占用 GPU，未改正式千题。
+
 **2026-12-26 [CSI 重复寻径与定位](experiments/wifinav_csi_repeat_2026-12-26.md)**　服务器主树 `96bdaab`。GPU 0、1、2 经项目锁和空闲检查完成两批，23:45:56 释放，GPU 3 未使用。服务器 `~/WiFiNav/runtime/diagnostics/wifinav_csi_repeat_20261226.corKJZcS/` 存探索组和 WSR 对照，`runtime/diagnostics/wifinav_csi_confirm_20261226.OAbnCi4x/` 存新种子复核，`runtime/diagnostics/wifinav_floor_echo_20261226.84qSR9hB/` 存 CPU 地面镜像。Mac 摘要在 `runtime/reports/wifinav_csi_repeat_20261226/`。正式千题未写入。
 
 **2026-12-26 [AP 定位与频谱复核](experiments/wifinav_ap_phase_2026-12-26.md)**　服务器主树 `96bdaab`，CPU 离线处理。定位结果与运行记录保存在 `~/WiFiNav/runtime/diagnostics/wifinav_ap_phase_20261226.eU7YdzUv/`，WSR 派生结果见 `~/WiFiNav/runtime/diagnostics/wifinav_three_rt_20261226.H5TrWT9e/spectral_ap/`。Mac 摘要在 `runtime/reports/wifinav_stage1_20261226/` 及 `runtime/reports/wifinav_wsr_20261226/`，原始数据和正式信道未更改。
