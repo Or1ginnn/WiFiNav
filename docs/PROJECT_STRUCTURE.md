@@ -4,6 +4,8 @@
 
 ## 2026-12-26 项目版千题验证集
 
+- [真实室内 RSSI 与 CSI 联合验收](experiments/wifinav_hwild_2026-12-26.md)对应 `tools/wifinav_hwild.py`、`tests/test_wifinav_hwild.py` 和本机 `runtime/reports/wifinav_hwild_20261226/summary.json`。
+
 - [CSI 邻点回查及寻径方法比较](experiments/wifinav_csi_neighbors_2026-12-26.md)对应 `tools/wifinav_csi_neighbors.py` 和 `tests/test_wifinav_csi_neighbors.py`。
 
 - [CSI 强径缺失和独立合并](experiments/wifinav_csi_paths_2026-12-26.md)使用 `tools/wifinav_csi_capture.py` 保存交互序列和顶点，`tools/wifinav_csi_path_audit.py` 进行同点配对与合并，单测见 `tests/test_wifinav_csi_path_audit.py`。
