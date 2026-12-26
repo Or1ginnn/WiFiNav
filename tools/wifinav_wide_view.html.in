@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 944 题 AP 选址复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:#132e45;font:16px/1.65 system-ui,"PingFang SC",sans-serif}
+main{max-width:1110px;margin:auto;background:white;padding:40px 54px 60px}
+header{border-top:5px solid #097869;padding:17px 0 0}small,.note,footer{font-size:14px;color:#4b6377}small{font-weight:650;letter-spacing:.6px;color:#007969}
+h1{font-size:clamp(26px,3vw,35px);line-height:1.3;margin:14px 0}h2{font-size:22px;margin:0 0 10px}h2 em{font-style:normal;color:#00786a;margin-right:15px}
+p{margin:9px 0}section,footer{border-top:1px solid #d6e0e6;margin-top:23px;padding-top:22px}
+.callout{background:#eff8f5;padding:13px 19px;border-left:3px solid #00796b;margin:19px 0}b,strong,a{color:#007266}
+table{border-collapse:collapse;width:100%;font-size:15px;text-align:right;white-space:nowrap}
+th,td{border-bottom:1px solid #e0e8ec;padding:8px 12px}th{background:#edf3f7}td:first-child,th:first-child{text-align:left}
+tr.main{background:#f2faf7;font-weight:bold}tr.main td{border-color:#b3d6cf}
+.scroller{overflow:auto;margin:12px 0}.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+button,select{color:#15334a;font:inherit;font-size:15px;background:white;border:1px solid #bbcbd5;border-radius:5px;padding:5px 13px;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#006f64;border-color:#006f64}
+.bar{display:grid;align-items:center;grid-template-columns:105px 1fr 142px;gap:12px;margin:9px 0}.bar>i{background:#edf2f5;height:17px}.bar i i{display:block;height:100%;background:#7892ab}.bar+.bar i i{background:#087a6a}.bar strong{text-align:right}
+#list{max-height:415px}#list th{position:sticky;top:0}a{margin-right:12px}
+@media(max-width:640px){main{padding:20px 16px}body{font-size:15px}.bar{grid-template-columns:78px 1fr 116px;gap:7px;font-size:14px}td,th{padding:7px 8px}h2{font-size:19px}}
+@media print{main{padding:0}section{break-inside:avoid}.scroller{overflow:visible}#list{max-height:none}table{font-size:12px}}
+</style>
+<main>
+<header><small>WIFINAV　/　物理模型　/　2026.12.26</small>
+<h1>增加 AP 候选位置后，有多少题值得绕路？</h1>
+<p>34 个场景、70 层、944 题。每层从 3 个位置扩大到最多 48 个。每题开一台或两台，每台独立选择 9、15 或 21 dBm。两轮沿用同一批起终点、几何最短路线和评分标准。</p>
+<div id="lead" class="callout"></div>
+<div id="bars"></div><p id="effect"></p>
+<p class="note">每层最多三套备选，执行一道题只启用其中一套。有效改线要求最大偏离至少 20 cm，且把最长连续弱段从超过 2 m 降到合格范围，或在已达标基础上把累计弱区缩短至少 0.5 m。两条路线都要通过格点质量检查。</p></header>
+<section><h2><em>01</em>选址时用了哪些信息？</h2>
+<div class="controls" id="tabs"><button data-kind="both">单台和双台都可选</button><button data-kind="one">只开单台</button><button data-kind="two">只开双台</button></div>
+<div class="scroller"><table><thead><tr><th>选法</th><th>原 3 个位置</th><th>最多 48 个位置</th><th>净增题数</th></tr></thead><tbody id="compare"></tbody></table></div>
+<p id="line"></p>
+<p class="note">留出本题时，去掉该题的所有初筛得分，只用同层其他题选一套。提前分配时，允许用本题的 5 cm 初筛得分，随后锁定到题。事后挑选时，允许查看本批 2 cm 复核结果，只在复核过的配置中找最优组合。这些结果不能直接代表全新楼层。</p>
+</section>
+<section><h2><em>02</em>单 AP 和双 AP 能互补多少？</h2>
+<div class="scroller"><table><thead><tr><th>允许的布局</th><th>5 cm 初筛</th><th>2 cm 锁定分配</th><th>2 cm 事后三套</th><th>逐题任选</th></tr></thead><tbody id="modes"></tbody></table></div>
+<p id="overlap"></p>
+<p class="note">前两列按相同的任务分配比较。第三列每层最多三套。最后一列去掉套数限制，但仍局限于完成 2 cm 复核的配置。各格以 944 题为分母，每题至多计一次。</p>
+</section>
+<section><h2><em>03</em>按楼层查看提前分配的结果</h2>
+<div class="controls"><label>楼层 <select id="floor"></select></label></div>
+<p id="desc"></p><p id="cfg" class="note"></p>
+<div class="scroller" id="list"><table><thead><tr><th>题号</th><th>分配的 AP 与功率</th><th>原先有效</th><th>复核结果</th><th>最大偏离</th><th>另有有效配置</th></tr></thead><tbody id="detail"></tbody></table></div>
+<p class="note">编号后的 @ 表示有效发射功率，单位 dBm。加号表示同时开启两个位置。最后一列只为提前分配未命中的题列出一个可行例子，未计入提前分配的成绩。没有改线或没有可行解时用横线表示。</p>
+</section>
+<section><h2><em>04</em>从候选位置到有效改线</h2>
+<p id="method"></p>
+<p>2 cm 复核按三维部分遮挡模型逐格重算，载频 5.21 GHz，发射端高 1.6 m，接收端高 0.6 m。连接当前最强的 AP，另一台强至少 3 dB 时切换。低于 −75 dBm 为弱信号。求路同时考虑长度、弱区里程和信号低于门槛的程度，最后独立回放并核验导航图。</p>
+<p class="note" id="audit"></p>
+</section>
+<footer><a href="tasks.csv">逐题结果</a><a href="floor_choices.csv">各层选址清单</a><a href="pairs.csv">2 cm 配置明细</a><a href="compare.json">重叠配置核验</a></footer>
+</main>
+<script>
+const d=__PAYLOAD__,g=d.groups,t=d.trials,st=d.status,n=st.tasks,el=id=>document.getElementById(id);
+const pct=x=>(x/n*100).toFixed(2)+'%',pair=x=>x+' 题 · '+pct(x),num=x=>x.toLocaleString('en-US');
+const b=g.base_both,w=g.wide_both;
+const [gap,more,less]=st.median_gap_added_saved_peak;
+el('effect').textContent='在这 '+w.frozen3+' 道有效题里，路线最大偏离的中位数为 '+Math.round(100*gap)+' cm。绕路增加的路程中位数为 '+Math.round(100*more)+' cm，累计弱区减少量的中位数为 '+less.toFixed(2)+' m。';
+const names={one:'只开单台',two:'只开双台',both:'两种均可选'};
+function bar(label,x){return '<div class="bar"><span>'+label+'</span><i><i style="width:'+pct(x)+'"></i></i><strong>'+pair(x)+'</strong></div>'}
+el('lead').innerHTML='按 5 cm 初筛提前分配，2 cm 重新求路后，有效题从 <b>'+b.frozen3+'</b> 增至 <b>'+w.frozen3+'</b>，有效率提高 <b>'+((w.frozen3-b.frozen3)*100/n).toFixed(2)+' 个百分点</b>。新增 '+d.delta.frozen3_new+' 题，失去 '+d.delta.frozen3_lost+' 题。';
+el('bars').innerHTML=bar('3 个位置',b.frozen3)+bar('最多 48 个',w.frozen3);
+function show(kind){
+const x=g['base_'+kind],y=g['wide_'+kind];
+for (const btn of el('tabs').children)btn.setAttribute('aria-pressed',btn.dataset.kind===kind);
+el('compare').innerHTML=[['held','留出本题，同层选一套'],['frozen1','初筛锁定一套'],['frozen3','初筛锁定至多三套，逐题分配'],['frozen3_union','初筛锁定至多三套，事后分配'],['best1','事后每层一套'],['best2','事后每层至多两套'],['best3','事后每层至多三套'],['any','事后逐题任选']].map(([k,title])=>'<tr class="'+(k==='frozen3'?'main':'')+'"><td>'+title+'</td><td>'+pair(x[k])+'</td><td>'+pair(y[k])+'</td><td>'+(y[k]>x[k]?'+':'')+(y[k]-x[k])+'</td></tr>').join('');
+el('line').textContent='提前分配有效的 '+y.frozen3+' 题中，'+y.frozen3_rescue+' 题需要改线才达标，另外 '+(y.frozen3-y.frozen3_rescue)+' 题原本已经达标，改线后进一步缩短了弱区。'}
+el('tabs').onclick=e=>{if(e.target.dataset.kind)show(e.target.dataset.kind)};show('both');
+el('modes').innerHTML=Object.keys(names).map(k=>'<tr><td>'+names[k]+'</td>'+['coarse_assigned','frozen3','best3','any'].map(z=>'<td>'+pair(g['wide_'+k][z])+'</td>').join('')+'</tr>').join('');
+el('overlap').textContent='在所有完成 2 cm 复核的组合里，'+d.delta.single_extra+' 题只有单台命中，'+d.delta.double_extra+' 题只有双台命中，另有 '+(w.any-d.delta.single_extra-d.delta.double_extra)+' 题两者都能命中。';
+const floors=d.floors.slice().sort((a,b)=>b.counts.wide_both.frozen3-b.counts.base_both.frozen3-(a.counts.wide_both.frozen3-a.counts.base_both.frozen3));
+el('floor').innerHTML=floors.map((f,i)=>'<option value="'+i+'">'+f.floor+'　·　'+f.n+' 题</option>').join('');
+function change(){const f=floors[+el('floor').value],q=f.counts.wide_both;
+el('desc').textContent='本层检查了 '+f.sites+' 个位置，选入 '+f.promoted+' 个位置，共复核 '+f.configs+' 种配置。提前分配有效 '+q.frozen3+' / '+f.n+' 题。';
+el('cfg').textContent='初筛锁定的备选为 '+f.layouts;
+el('detail').innerHTML=f.examples.map(([j,l,gap,r,h,old,any,example])=>'<tr><td>'+j+'</td><td>'+l+'</td><td>'+(old?'是':'否')+'</td><td>'+(h?'<b>'+(r?'改线后达标':'弱区缩短')+'</b>':'未命中')+'</td><td>'+(gap?gap+' cm':'—')+'</td><td>'+(!h&&any?example:'—')+'</td></tr>').join('')}
+el('floor').onchange=change;change();
+el('method').textContent='共 '+st.full48+' 层具备 48 个合格位置，其余楼层使用全部合格候选。5 cm 网格使用 24 个探针，在原最短路、上一轮去重路线及新增绕行路径上初筛了 '+num(t.coarse)+' 次。冻结清单后，对 '+num(t.n)+' 组题目和配置使用 192 个探针、完整 2 cm 导航图重新求路。';
+el('audit').textContent='旧三位置的 33,984 组单、双台配置已做交叉复核。未决 '+d.pending+' 组，均在其他备选中，不影响提前锁定的成绩。经过支撑存疑格点的路线也不计有效。仿真没有加入 MLP、同频干扰或切换中断，不能由改线率推断实测信号精度。';
+</script></html>
