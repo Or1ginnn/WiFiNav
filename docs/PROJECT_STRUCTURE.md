@@ -2,6 +2,12 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-26 第一阶段无线信道
+
+- [范围、统计、复现与验收步骤](experiments/wifinav_stage1_2026-12-26.md)。`tools/wifinav_stage1_assets.py`、`tools/wifinav_stage1_support.py` 生成逐 AP 覆盖图、轨迹坐标与双重支撑掩码。
+- `tools/wifinav_stage1_launch.py`、`tools/wifinav_stage1_compare.py`、`tools/wifinav_stage1_diagnose.py` 做转向、换种子和大幅修正诊断。
+- `tools/wifinav_stage1_run.sh` 为服务器入口，`tools/wifinav_stage1_batch.py` 逐题存盘，`tools/wifinav_stage1_verify.py` 独立复验，`tools/wifinav_stage1_read.py` 按采样点读取各台 AP。测试见 `tests/test_wifinav_stage1_*.py`，本机样例见 `runtime/reports/wifinav_stage1_20261226/example/`。
+
 ## 2026-12-26 RSSI 和 CSI 轨迹级功率对齐
 
 - [实测走行](experiments/wifinav_joint_real_2026-12-26.md)与[网卡同帧核验](experiments/wifinav_joint_hw_2026-12-26.md)使用 `tools/wifinav_joint_{real,real_view,hw}.py`。

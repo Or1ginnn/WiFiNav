@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 [第一阶段无线信道](experiments/wifinav_stage1_2026-12-26.md)**　服务器主树 `96bdaab` 保持不变，工具版本 `33dbcec`。新目录 `~/WiFiNav/runtime/diagnostics/wifinav_stage1_20261226.0JMYED8s/` 保存 `assets`、`support.npz`、`taps`、`packets`、`checks` 和 `logs`。沿用上轮 Sionna RT 2.2.0、Habitat、Q/C/W/J 与项目 GPU 锁。13:13 启动 tmux 会话 `wifi_stage1_0JMY`，仅使用当时空闲的 0、2，未干预 GPU 1、3。队列结束自动独立验证并写入 `final.json`，完整性以 `summary.complete` 和逐题核验为准。本机 `runtime/reports/wifinav_stage1_20261226/` 保存先导诊断、首批检查快照、几何掩码和三题样例。测试用本机 Miniconda 的 Python、NumPy 与 SciPy。
+
 **2026-12-26 [RSSI 与 CSI 对齐](experiments/wifinav_joint_2026-12-26.md)**　主树 `96bdaab` 保持不变，工具版本 `01cab2a`，复用上轮 Q、C、W 缓存。服务器 `~/WiFiNav/runtime/diagnostics/wifinav_joint_20261226.wG9rXYnP/` 保存输入、逐径、合成观测、偏差与余量重算、校验。独立目录调用 Sionna RT 2.2.0 Python 3.11 及既有 GPU 锁，仅使用空闲 GPU 0、2，完成后均释放。CPU 复算用 habitat0.3.0 环境和低优先级进程。旧 AP47 GPU 1 和其他用户作业均未调整。本机 `runtime/reports/wifinav_joint_20261226/`，实测复核环境见分项记录。
 
 **2026-12-26 [最多 48 个位置的 944 题复核](experiments/wifinav_wide48_2026-12-26.md)**　服务器 `~/WiFiNav` 主树 `96bdaab` 未动。工具对应 `c644d67`，隔离目录 `runtime/diagnostics/wifinav_wide48_20261226.XKffDfaO/`。复用上轮物理场、导航图、合格位置与路线，CPU 使用 Python 3.11 的 Mitsuba/Embree 及 Python 3.9 的导航环境，最多 72 个整图计算进程、28 个求路进程。原三位置发现差异的两层已用原实现复算，求路须使用八参数绑定。最终结果在该目录 `report/`、`solved/`、`checks/`，本机 `runtime/reports/wifinav_wide48_20261226/`。北京时间 11:38 只读核查旧 AP47 的 wave03 在 GPU 1 继续运行，已保存新增点 11,828,852 / 12,435,499，千题已验收 890 题。没有接管 GPU 或调整旧任务。
