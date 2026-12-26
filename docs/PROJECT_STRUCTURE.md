@@ -4,6 +4,9 @@
 
 ## 2026-12-21 AP47 验证集
 
+- [三维场景质检、多 AP 布局与实测 MLP](experiments/wifinav_geometry_mlp_2026-12-26.md)。`tools/wifinav_scene_quality.py`、`wifinav_wall_repair.py`、`wifinav_quality_mask.py`、`wifinav_mesh_discrepancy.py` 负责几何核对、独立补标、掩码与隔离。整图入口 `wifinav_screen_probes.py` 支持 `--quality-dir`。
+- 同一 tools 目录下，`wifinav_multi_ap_field.py` 和 `wifinav_scene_sweep.py` 分别覆盖整图和多楼层最短路。`wifinav_campus_mlp.py`、`wifinav_r2lab_mlp.py`、`wifinav_5g_walk_mlp.py` 复算实测数据。`wifinav_geometry_report.py` 与同名 HTML 模板生成本机离线报告。
+
 - [多位置、多功率实测复核](experiments/wifinav_ap_transfer_2026-12-26.md)使用 `tools/wifinav_5g_spatial_transfer.py`、`tools/wifinav_simbed_transfer.py`、`tools/wifinav_crossed_transfer.py`，分别检验走行空间隔离、功率响应和整片区域及整档留出。SIMBED+ 分段下载入口为 `tools/wifinav_simbed_fetch.py`。
 
 - [AP 位置×功率交叉验证](experiments/wifinav_ap_power_cross_2026-12-25.md)用 `tools/wifinav_ap_power_cross_check.py` 重放 3×3 组合和公开 R2Lab 功率档。

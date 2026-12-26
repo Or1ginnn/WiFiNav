@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 [场景质检与多 AP 重放](experiments/wifinav_geometry_mlp_2026-12-26.md)**　服务器项目根目录 `~/WiFiNav`，主树 `96bdaab`。使用隔离目录 `runtime/diagnostics/wifinav_geometry_20261226.K5GhN84F` 和 `deploy/` 下的本次工具，代码对应 `3f15625`。服务器 `runtime/envs/sionna_rt_2_2_0_py311/bin/python`，LLVM 19，4 个低优先级 CPU 进程，每进程 Dr.Jit 2 线程，禁用 CUDA。未修改共享环境、服务器跟踪文件、原数据和在跑任务。质检清单 `quality.json`、`valid_cells.json` 与 `valid_cells.npz`，差异核查 `probes.json`，70 层结果 `sweep.json` 及 `repair_effect.json`。本机 `runtime/reports/wifinav_geometry_20261226/` 保存汇总、实测预测和交互报告。运行命令及版本见实验记录。
+
 **2026-12-25 AP 位置与功率交叉试验。** 服务器基础提交 `96bdaab`，按 `e2119f5` 同步单个探针脚本到独立目录 `~/WiFiNav/runtime/diagnostics/wifinav_ap_cross_20261225.nJmYK4Vb`。从已封存 wave06 候选固定 AP 42、46、20，串行 LLVM CPU 三线程重算三个 29,262 点探针，隐藏 CUDA。三份探针本机和服务器 SHA-256 相符，AP 42 与原档逐点逐探针一致。本机继续用九组功率回放及公开 2.4 GHz 实测评分。[实验记录](experiments/wifinav_ap_power_cross_2026-12-25.md)。
 
 **2026-12-25 AP47 末批。** 原 SSH 入口、服务器主树 `96bdaab`。在 `ap47_val` 会话内，GPU 1 运行 wave03 精算；GPU 0、2、3 有其他作业。13:46 保存 341,787/1,784,312 点，分区可用空间约 5.7 TB、可用 inode 约 2.25 亿。只读复核 10 批收据及导出汇总。
