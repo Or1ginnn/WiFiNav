@@ -4,6 +4,8 @@
 
 ## 2026-12-21 AP47 验证集
 
+- [多位置、多功率实测复核](experiments/wifinav_ap_transfer_2026-12-26.md)使用 `tools/wifinav_5g_spatial_transfer.py`、`tools/wifinav_simbed_transfer.py`、`tools/wifinav_crossed_transfer.py`，分别检验走行空间隔离、功率响应和整片区域及整档留出。SIMBED+ 分段下载入口为 `tools/wifinav_simbed_fetch.py`。
+
 - [AP 位置×功率交叉验证](experiments/wifinav_ap_power_cross_2026-12-25.md)用 `tools/wifinav_ap_power_cross_check.py` 重放 3×3 组合和公开 R2Lab 功率档。
 
 - [多位置与功率的统一 RSSI 模型](experiments/wifinav_shared_ap_validation_2026-12-25.md)使用 `tools/wifinav_5g_shared_ap_check.py` 按 AP 留出，`tools/wifinav_screen_probes.py` 接收坐标，`tools/wifinav_coverage.py` 接收有效发射功率。
