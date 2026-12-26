@@ -2,6 +2,10 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-27 AX210 相位与定位实测
+
+[实测报告](experiments/wifinav_ax_calib_2026-12-27.md)。定位入口 `tools/wifinav_ap_frozen.py`、`configs/wireless/wifinav_ap_joint_v1.json`。数据提取和校准见 `tools/wifinav_4tu_splitter.py`、`wifinav_rx_calibration.py`、`wifinav_ax210_bench.py`、`wifinav_rx_injection.py`。实测迁移及报告由同目录 `wifinav_wsr_dual_check.py`、`wifinav_reverse_csi.py`、`wifinav_reverse_diagnose.py`、`wifinav_ax_report.py` 生成。
+
 ## 2026-12-26 轨迹、RSSI 与 CSI 联合定位
 
 [报告与复算](experiments/wifinav_motion_rssi_2026-12-26.md) · [逐径查因](../tools/wifinav_csi_outliers.py) · [虚源核验](../tools/wifinav_csi_continuity.py) · [观测提取](../tools/wifinav_motion_inputs.py) · [联合定位](../tools/wifinav_motion_rssi.py) · [偏差对照](../tools/wifinav_motion_stress.py) · [分楼统计与离线案例图](../tools/wifinav_motion_report.py)
