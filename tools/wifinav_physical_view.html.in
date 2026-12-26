@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WiFiNav · 多 AP 布局下的有效改线率</title>
+<style>
+*{box-sizing:border-box}body{background:#eff3f5;margin:0;color:#15334c;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main{background:white;max-width:1150px;margin:auto;padding:38px 52px}
+header{border-top:5px solid #007969;padding-top:15px}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,38px);line-height:1.35;margin:10px 0}h2{font-size:22px;margin-bottom:8px}
+h2 span,.eyebrow,b,a{color:#007466}.eyebrow{font-size:14px;letter-spacing:.08em;font-weight:700}
+section{padding:25px 0 22px;border-bottom:1px solid #c4d3db}
+p{margin:7px 0}.note,footer{color:#506677;font-size:14px}
+.lead{background:#eef7f5;padding:14px 18px;border-left:4px solid #007466;margin:18px 0 0}
+.scroll{overflow:auto;margin:12px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:15px;white-space:nowrap}
+th,td{text-align:right;padding:9px 12px;border-bottom:1px solid #dfe8ed}
+th{background:#edf3f6;font-weight:600}th:first-child,td:first-child{text-align:left}
+.cell{min-width:125px}.cell strong{display:block;font-size:19px}.cell small{font-size:13px;color:#536779}
+.bar{background:#dce9ed;height:5px;border-radius:2px;margin-top:6px}.bar i{display:block;height:100%;background:#107c71;border-radius:2px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:14px 0}
+label{font-weight:600;font-size:15px}select{max-width:100%;font:inherit;background:white;color:#18394e;border:1px solid #a8bcc7;border-radius:5px;padding:6px 9px}
+#detail{padding:14px 16px;background:#f1f6f8;min-height:92px}
+#detail strong{color:#007466;font-size:22px}
+#ranking{max-height:460px}
+#ranking table{font-size:14px}#ranking td,#ranking th{padding:9px 8px}#ranking th{position:sticky;top:0;z-index:2}
+#ranking tbody tr:nth-child(even){background:#f7f9fa}
+#ranking tbody tr:hover{background:#eaf6f4}
+button{cursor:pointer;color:#006f64;border:0;background:transparent;font:inherit;text-decoration:underline;text-underline-offset:3px;padding:1px 3px}
+footer{padding-top:16px}
+@media(max-width:650px){main{padding:20px 15px}body{font-size:15px}h2{font-size:19px}th,td{padding:7px}.cell{min-width:102px}.cell strong{font-size:17px}.controls{gap:9px}select{padding:5px}}
+@media print{main{padding:0}#ranking,.scroll{max-height:none;overflow:visible}#ranking th{position:static}#ranking table{font-size:10px}.controls select{border:none}.bar{print-color-adjust:exact}}
+</style>
+<main>
+<header>
+<div class="eyebrow">WIFINAV　 /　 通信感知导航　 /　 物理模型</div>
+<h1>不同 AP 布局下，最优路线与最短路线能拉开多大差距？</h1>
+<p>70 层，944 道题。各层固定三个 AP 位置，每台可关闭或设置为 9、15、21 dBm。每种布局使用相同的起终点与几何最短路，重新求解通信约束下的最优路线。</p>
+<div id="lead" class="lead"></div>
+<p class="note">有效改线要求最优路线达标、最大偏离至少 20 cm，且满足两项之一。第一项是最短路原先超限，改线后达标。第二项是最短路已经达标，改线后累计弱区缩短至少 0.5 m。两条路线均需通过格点质量检查。</p>
+</header>
+<section>
+<h2><span>01　</span>同功率下，开启几台 AP 更能区分路线？</h2>
+<div class="scroll"><table><thead><tr><th>开启台数</th><th>9 dBm</th><th>15 dBm</th><th>21 dBm</th></tr></thead><tbody id="counts"></tbody></table></div>
+<p class="note">每列固定所有开启设备的功率。单台与双台均有三种位置组合，各求解 2,832 次。三台只有一种组合，求解 944 次。各表的色条共用比例尺，最长条对应两表最高有效率。</p>
+</section>
+<section>
+<h2><span>02　</span>只开一台 AP，位置和功率各有什么影响？</h2>
+<p>每层 A 是原位置，B 是距 A 最远的合格备选，C 让它到 A、B 两处的较短距离尽可能大。三个位置在整轮实验中固定。</p>
+<div class="scroll"><table><thead><tr><th>位置</th><th>9 dBm</th><th>15 dBm</th><th>21 dBm</th></tr></thead><tbody id="places"></tbody></table></div>
+</section>
+<section>
+<h2><span>03　</span>根据楼层选配置，能再多区分多少题？</h2>
+<p>下表每格都按 944 道题计算，每题至多计一次。每层备选的几套配置可以有不同的功率和开启位置，执行一道题时只用其中一套。</p>
+<div class="scroll"><table><thead><tr><th>开启台数</th><th>留出本题</th><th>每层一套</th><th>最多两套</th><th>最多三套</th><th>逐题上限</th></tr></thead><tbody id="ceiling"></tbody></table></div>
+<p class="note">“留出本题”只用同层其他题的结果选一套配置，同分时优先让更多最短路超限题达标，再参照其他楼层。其余四列可看到本题结果，按命中数最多的组合事后统计，反映本批数据的上限。各层只有三个候选位置，不能与此前从 48 个备选中筛选的结果直接比较。</p>
+</section>
+<section>
+<h2><span>04　</span>逐题选配置还有哪些限制？</h2>
+<p id="increment"></p>
+<div class="scroll"><table><thead><tr><th>逐题检查全部 63 种配置</th><th>题数</th><th>占 944 题</th></tr></thead><tbody id="why"></tbody></table></div>
+<p class="note">每题按满足的最高一档归类。上表只统计本轮候选和求解器选出的路线。<a href="diagnosis.csv">下载 944 题分类和各台数的有效配置数</a></p>
+</section>
+<section id="pick">
+<h2><span>05　</span>按位置组合不同功率</h2>
+<div id="settings" class="controls"></div>
+<div id="detail" aria-live="polite"></div>
+<p class="note">求解状态按每题互斥归类。格点质量标记单独统计，可能与任一状态重叠。任何一条路线经过三维支撑存疑的格点，该组合不计入有效改线。最终搜索没有预算耗尽或循环路径遗留。</p>
+</section>
+<section>
+<h2><span>06　</span>全部 63 种布局排名</h2>
+<div class="controls">
+<label>台数 <select id="active"><option value="">全部</option><option value="1">单台</option><option value="2">双台</option><option value="3">三台</option></select></label>
+<label>功率 <select id="pattern"><option value="">全部</option><option value="same">同功率</option><option value="mixed">混合功率</option><option value="9">均为 9 dBm</option><option value="15">均为 15 dBm</option><option value="21">均为 21 dBm</option></select></label>
+<label>位置 <select id="site"><option value="">全部</option><option>A</option><option>B</option><option>C</option><option>AB</option><option>AC</option><option>BC</option><option>ABC</option></select></label>
+<span id="summary" class="note" aria-live="polite"></span>
+</div>
+<p class="note">按有效改线率从高到低排列，同分并列。A、B、C 列为各台功率，单位 dBm。点击排名查看逐项结果。筛选后保留总排名。</p>
+<div id="ranking" class="scroll"><table><thead><tr><th>排名</th><th>A</th><th>B</th><th>C</th><th>有效率</th><th>有效题</th><th>改线达标</th><th>达标再改善</th><th>最短路超限</th><th>无解</th><th>预算 / 循环</th><th>质量标记</th></tr></thead><tbody id="all"></tbody></table></div>
+</section>
+<footer>每条链路使用 5.21 GHz 三维部分遮挡模型与 192 个探针。机器人接入最强 AP，其他 AP 至少强 3 dB 时切换。信号低于 −75 dBm 计弱区，最长连续弱段不得超过 2 米。没有模拟切换中断和同频干扰。统计量为同一批任务的 59,472 次配置求解。<a href="layouts.csv">布局统计表</a>　<a href="tasks.csv">逐题明细</a>　<a href="layout_sets.csv">每层备选组合</a>　<a href="held_out.csv">留出检验</a></footer>
+</main>
+<script>
+const rows=__LAYOUTS__;
+const el=id=>document.getElementById(id),aps=['A','B','C'],powers=[9,15,21];
+const on=r=>aps.filter(a=>r[a]>0),sites=r=>on(r).join(''),pct=(m,n)=>(100*m/n).toFixed(2)+'%';
+const label=r=>on(r).map(a=>a+' '+r[a]+' dBm').join('、');
+const choices=__CHOICES__;
+const diag=__DIAG__;
+el('increment').textContent='允许逐题挑选时，单台可覆盖 '+choices['1'].any_task+' 题。增加双台组合后另有 '+diag.extra_double+' 题有效，再添加三台组合新增 '+diag.extra_triple+' 题。';
+el('why').innerHTML=[['strict','至少一种布局有效'],['quality','满足偏离与通信要求，但格点质量存疑'],['deviation','通信改善达到要求，但这类改线偏离不足 20 cm'],['improvement','有改线，但通信改善未达到要求'],['no_change','最短路遇到过弱区，但求解结果均为原路或无解'],['no_weak','所有布局下最短路都未经过弱区']].map(([k,label])=>'<tr><td>'+label+'</td><td>'+(diag[k]||0)+'</td><td>'+pct(diag[k]||0,944)+'</td></tr>').join('');
+el('ceiling').innerHTML=['1','2','3','all'].map(k=>'<tr><td>'+(k==='all'?'不限':k+' 台')+'</td>'+['held','best_1','best_2','best_3','any_task'].map(t=>'<td>'+(t==='held'?'<b>':'')+pct(choices[k][t],944)+(t==='held'?'</b>':'')+' · '+choices[k][t]+' 题</td>').join('')+'</tr>').join('');
+const best=rows[0], ties=rows.filter(r=>r.strict===best.strict);
+el('lead').innerHTML='全体共用同一种配置时，最高有效改线率为 <b>'+pct(best.strict,best.n)+'</b>，即 <b>'+best.strict+' / 944</b> 题。'+(ties.length>1?'共有 '+ties.length+' 种布局并列，首个组合为':'对应组合为')+label(best)+'。其中 '+best.rescued+' 题由超限转为达标，'+best.saved+' 题在已达标基础上进一步减少弱区。';
+function matrix(keys,test){return keys.map(key=>[key,powers.map(power=>{
+const g=rows.filter(r=>test(r,key)&&on(r).every(a=>r[a]===power));
+return [g.reduce((s,r)=>s+r.strict,0),g.length*944]})])}
+const counts=matrix([1,2,3],(r,n)=>r.active===n),places=matrix(aps,(r,a)=>sites(r)===a);
+const max=Math.max(1/944,...[...counts,...places].flatMap(([k,c])=>c.map(([m,n])=>m/n)));
+function draw(matrix){return matrix.map(([key,c])=>'<tr><td>'+key+(typeof key==='number'?' 台':'')+'</td>'+c.map(([m,n])=>'<td class="cell"><strong>'+pct(m,n)+'</strong><small>'+m+' / '+n.toLocaleString('en-US')+'</small><div class="bar"><i style="width:'+(100*m/n/max)+'%"></i></div></td>').join('')+'</tr>').join('')}
+el('counts').innerHTML=draw(counts);el('places').innerHTML=draw(places);
+el('settings').innerHTML=aps.map(a=>'<label>AP '+a+' <select id="'+a+'"><option value="0">关闭</option>'+powers.map(p=>'<option value="'+p+'">'+p+' dBm</option>').join('')+'</select></label>').join('');
+function detail(){
+const r=rows.find(r=>aps.every(a=>r[a]===+el(a).value));
+el('detail').innerHTML=r?'<strong>'+pct(r.strict,r.n)+'</strong>　有效改线 '+r.strict+' / 944 题，其中改线达标 '+r.rescued+' 题，达标再改善 '+r.saved+' 题。<br>最短路超限 '+r.base_over+' 题。求解后改线 '+r.changed+' 题、沿用最短路 '+r.same+' 题、无解 '+r.over+' 题、预算耗尽 '+r.budget+' 题、循环 '+r.loop+' 题。<br>格点质量标记 '+r.masked+' 题。计入质量标记的候选后，符合几何与通信门槛的共有 '+r.raw_strict+' 题。':'请至少开启一台 AP。'}
+function selectRow(r){for(const a of aps)el(a).value=r[a];detail()}
+for(const a of aps)el(a).onchange=detail;
+selectRow(best);
+function rank(){
+const kind=el('active').value,p=el('pattern').value,site=el('site').value;
+const matches=rows.filter(r=>{
+if((kind&&r.active!==+kind)||(site&&sites(r)!==site))return false;
+const same=on(r).every(a=>r[a]===r[on(r)[0]]);
+return !p||(p==='mixed'?!same:p==='same'?same:same&&r[on(r)[0]]===+p)});
+el('summary').textContent=matches.length+' / 63 种布局';
+el('all').innerHTML=matches.map(r=>'<tr><td><button data-code="'+r.code+'" aria-label="查看 '+label(r)+'">'+(1+rows.findIndex(a=>a.strict===r.strict))+'</button></td>'+[...aps.map(a=>r[a]||'关'),'<b>'+pct(r.strict,r.n)+'</b>',r.strict,r.rescued,r.saved,r.base_over,r.over,r.budget+' / '+r.loop,r.masked].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="12">没有符合筛选条件的布局。</td></tr>'}
+el('all').onclick=e=>{if(e.target.dataset.code){selectRow(rows.find(r=>r.code===e.target.dataset.code));el('pick').scrollIntoView()}};
+for(const id of ['active','pattern','site'])el(id).onchange=rank;
+rank();
+</script></html>

@@ -32,7 +32,7 @@ def library(path):
     addr = ct.c_void_p
     lib.make_graph.argtypes = [ct.c_int]*5+[addr]*6
     lib.make_graph.restype = addr
-    lib.solve_path.argtypes = [addr,addr,ct.c_double,ct.c_double,ct.c_int,addr,addr]
+    lib.solve_path.argtypes = [addr,addr,ct.c_double,ct.c_double,ct.c_int,addr,addr,addr]
     lib.solve_path.restype = ct.c_int
     lib.delete_graph.argtypes = [addr]
     lib.delete_graph.restype = None
@@ -64,11 +64,33 @@ class Graph:
             raise ValueError('invalid layout')
         stats = np.zeros(3)
         bound = base['cost']-TIE if base['peak']<=2.+EPS else math.inf
-        num = self.lib.solve_path(self.ptr,power.ctypes.data,min(2.,base['peak']),bound,budget,
-                                  self.out.ctypes.data,stats.ctypes.data)
-        if num==-5:
-            raise RuntimeError('native solver exception')
-        return num,self.out[:max(0,num)].copy(),stats
+        # A relaxed walk may revisit a radio boundary just to force a switch
+        # or to reset a weak run. Track only coordinates that actually conflict.
+        flags = None
+        tracked = set()
+        while True:
+            num = self.lib.solve_path(self.ptr,power.ctypes.data,min(2.,base['peak']),bound,budget,
+                                      self.out.ctypes.data,stats.ctypes.data,
+                                      None if flags is None else flags.ctypes.data)
+            if num==-5:
+                raise RuntimeError('native solver exception')
+            path = self.out[:max(0,num)].copy()
+            if num<=0:
+                return num,path,stats
+            coords = np.round(self.data[0][path,::2],6)
+            unique, count = np.unique(coords,axis=0,return_counts=True)
+            if len(unique)==num:
+                return num,path,stats
+            if flags is None:
+                flags = np.zeros(len(self.out),np.uint64)
+                positions = np.round(self.data[0][:,::2],6)
+            for xy in unique[count>1]:
+                if len(tracked)>=64:
+                    return -4,path,stats
+                if tuple(xy) in tracked:
+                    raise AssertionError('revisited a blocked coordinate')
+                flags[(positions==xy).all(1)] = 1<<len(tracked)
+                tracked.add(tuple(xy))
 
     def close(self):
         if self.ptr:
@@ -243,10 +265,19 @@ def run(args):
         if any(retry[k]!=result[k] for k in ('key','field_sha','graph_sha','source','sites')):
             raise ValueError('mismatched retry')
         result['previous_sha'] = digest(previous)
+        if args.patch:
+            patch = args.patch/'solved'/(key+'.json')
+            if patch.exists():
+                partial = json.loads(patch.read_text())
+                if partial['previous_sha'] != result['previous_sha']:
+                    raise ValueError('bad first retry')
+                result['patch_sha'] = digest(patch)
+                for tid,row in partial['tasks'].items():
+                    retry['tasks'][tid]['layouts'].update(row['layouts'])
     for j in sorted(tasks,key=int):
         only = None
         if retry is not None:
-            only = [l for l,v in retry['tasks'][j]['layouts'].items() if v['state']=='budget']
+            only = [l for l,v in retry['tasks'][j]['layouts'].items() if v['state'] in ('budget','loop')]
             if not only:
                 continue
         points = np.vstack((p,tasks[j][0]))
@@ -270,4 +301,5 @@ if __name__=='__main__':
     parser.add_argument('floor')
     parser.add_argument('--budget',type=int,default=600000)
     parser.add_argument('--retry',type=Path,help='previous output root, only rerun budget cases')
+    parser.add_argument('--patch',type=Path,help='partial response to an earlier budget pass')
     run(parser.parse_args())

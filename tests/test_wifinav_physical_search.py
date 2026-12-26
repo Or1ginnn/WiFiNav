@@ -9,7 +9,6 @@ import unittest
 import numpy as np
 
 from wifinav_physical_routes import Graph, LAYOUTS, library, strict, values
-from wifinav_potential import simple
 from wifinav_recovery import peak
 from wifinav_trade import price, TIE
 
@@ -90,7 +89,7 @@ class TestPhysicalSearch(unittest.TestCase):
         for i,(a,b) in enumerate(edges):
             length = math.dist(p[a],p[b])
             spans[a,b] = [(3*i,length*.45),(3*i+1,.02),(3*i+2,length*.55-.02)]
-        checks = improved = infeasible = loops = 0
+        checks = improved = infeasible = 0
         for start,goal in ((0,5),(5,0)):
             traces = [trajectory(p,spans,line) for line in simple_paths(edges,start,goal)]
             baseline = min(traces,key=lambda t:sum(t[2]))
@@ -116,14 +115,7 @@ class TestPhysicalSearch(unittest.TestCase):
                         b = oracle(trajectory(p,spans,path),gain,power)
                         self.assertLessEqual(b['peak'],cap+1.e-9)
                         self.assertAlmostEqual(b['cost'],stats[0],places=9)
-                        if len(path)!=len(set(path)):
-                            # The native relaxation may visit a recovery area
-                            # twice. task() must quarantine this as a loop,
-                            # even when the optimum simple path exists.
-                            self.assertFalse(simple(p[path,::2]))
-                            self.assertLessEqual(b['cost'],expected+1.e-8)
-                            loops += 1
-                            continue
+                        self.assertEqual(len(path),len(set(path)))
                         self.assertAlmostEqual(b['cost'],expected,places=8)
                         if a['peak']<=2.+1.e-9:
                             self.assertLess(b['cost'],a['cost']-TIE)
@@ -131,7 +123,6 @@ class TestPhysicalSearch(unittest.TestCase):
         self.assertEqual(checks,756)
         self.assertGreater(improved,10)
         self.assertGreater(infeasible,0)
-        self.assertLess(loops,10)
 
     def test_tiny_strong_gap_needs_full_recovery(self):
         p = np.array([[0,0,0],[1.3,0,math.sqrt(2.8**2-1.3**2)],[2.6,0,0]])

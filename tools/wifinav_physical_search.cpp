@@ -29,6 +29,8 @@ struct Label {
     double cost, tail;
     Id u, ap, parent, next, gap;
     bool dead;
+    uint64_t visited;
+    Id pending;
 };
 using Gap = vector<XY>;
 bool recovered(const Gap &g) {
@@ -60,6 +62,7 @@ struct Engine {
     vector<uint8_t> blocked;
     vector<Label> labels;
     vector<Gap> gaps;
+    const uint64_t *flags=nullptr;
     Engine(Id count,Id m,Id grid,Id src,Id dst,const double *p,const Id *edges,
            const int64_t *off,const Id *id,const double *d,const double *g):
         points(p),dist(d),gain(g),cells(id),cuts(off),n(count),ngrid(grid),start(src),goal(dst),
@@ -225,7 +228,7 @@ struct Engine {
         const auto &estimate=mode ? relaxed : lower;
         fill(head.begin(),head.end(),-1);
         labels.clear(); gaps.clear();gaps.emplace_back();
-        labels.push_back({0.,0.,start,3,-1,-1,0,false}); head[start]=0;
+        labels.push_back({0.,0.,start,3,-1,-1,0,false,flags?flags[start]:0,0}); head[start]=0;
         Queue q; q.push({estimate[start],0});
         Gap rest;
         while(!q.empty()) {
@@ -248,16 +251,30 @@ struct Engine {
             for(Id j=ptr[a];j<ptr[a+1];++j) {
                 auto [b,e]=arcs[j];
                 if(blocked[e] || b==start || cur.cost+length[e]+estimate[b]>=bound) continue;
+                if(flags && (cur.visited & flags[b])) continue;
+                auto visited=cur.visited | (flags?flags[b]:0);
                 Id ap=cur.ap;
                 double cost=cur.cost,tail=cur.tail;
                 rest=gaps[cur.gap];
                 if(!advance(a,b,e,mode,cap,ap,cost,tail,rest) || cost+estimate[b]>=bound) continue;
                 if(mode && needed[b]>0. && tail+needed[b]>cap+EPS) continue;
+                // A pending good run has diameter below 5 cm. Unchecked
+                // repeated vertices here would create arbitrarily long
+                // histories without ever reaching the recovery criterion.
+                // Forbid just those repeats, as in wifinav_recovery.search.
+                Id chain=rest.empty()?0:1;
                 bool skip=false;
+                if(chain && cur.pending && rest.size()==gaps[cur.gap].size()+size_t(cuts[e+1]-cuts[e])) {
+                    Id z=idx;
+                    for(int k=0;k<cur.pending;++k,z=labels[z].parent)
+                        if(labels[z].u==b) {skip=true; break;}
+                    if(skip) continue;
+                    chain+=cur.pending;
+                }
                 for(Id i=head[b];i>=0;i=labels[i].next) {
                     const auto &old=labels[i];
                     if(old.dead || old.ap!=ap) continue;
-                    if(old.cost<=cost && old.tail<=tail && (old.tail==0. || gaps[old.gap]==rest)) {
+                    if(!(old.visited & ~visited) && old.cost<=cost && old.tail<=tail && (old.tail==0. || gaps[old.gap]==rest)) {
                         skip=true;break;
                     }
                 }
@@ -265,7 +282,7 @@ struct Engine {
                 Id *link=&head[b];
                 while(*link>=0) {
                     auto &old=labels[*link];
-                    if(old.ap==ap && cost<=old.cost && tail<=old.tail && (tail==0. || gaps[old.gap]==rest)) {
+                    if(old.ap==ap && !(visited & ~old.visited) && cost<=old.cost && tail<=old.tail && (tail==0. || gaps[old.gap]==rest)) {
                         old.dead=true; *link=old.next;
                     } else link=&old.next;
                 }
@@ -273,7 +290,7 @@ struct Engine {
                 Id gap=0;
                 if(!rest.empty()) {gap=Id(gaps.size());gaps.push_back(rest);}
                 Id id=Id(labels.size());
-                labels.push_back({cost,tail,b,ap,idx,head[b],gap,false});head[b]=id;
+                labels.push_back({cost,tail,b,ap,idx,head[b],gap,false,visited,chain});head[b]=id;
                 q.push({cost+estimate[b],id});
             }
         }
@@ -302,7 +319,9 @@ void *make_graph(int n,int m,int grid,int src,int dst,const double *p,const int3
 }
 void delete_graph(void *x) {delete static_cast<Engine*>(x);}
 void block_edge(void *x,int i) {static_cast<Engine*>(x)->blocked.at(i)=1;}
-int solve_path(void *x,const double *power,double cap,double bound,int budget,int32_t *out,double *stats) {
+int solve_path(void *x,const double *power,double cap,double bound,int budget,int32_t *out,
+               double *stats,const uint64_t *flags) {
+    static_cast<Engine*>(x)->flags=flags;
     try {return static_cast<Engine*>(x)->solve(power,cap,bound,budget,out,stats);}
     catch(...) {return -5;}
 }
