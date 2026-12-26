@@ -2,6 +2,11 @@
 
 > 更新于 2026-12-12。主线为 HM3D ObjectNav。以下为保留的 v1 入口。5 cm 正式集已验收 36 个 `val` 场景、75 层共 1,000 条单层任务，清单位于服务器 `runtime/diagnostics/objectnav_val_navmesh5_1000_20261201/`。本机 20 条审阅在 `runtime/reports/objectnav_val_navmesh5_1000_review_20261201/index.html`。VLFM NoSignal 已评测前一版 957 条。[正式集](experiments/objectnav_val_navmesh5_1000_2026-12-02.md) · [基线](experiments/objectnav_vlfm_val957_2026-11-29.md) · [计划](../plan.md)。
 
+## 2026-12-26 物理模型路线复算
+
+- [944 题与 63 种布局的比较、命令及判定规则](experiments/wifinav_physical_routes_2026-12-26.md)。`tools/wifinav_physical_graph.py` 恢复导航图，`wifinav_physical_fields.py` 生成全层增益。`wifinav_physical_routes.py` 调用 `wifinav_physical_cuts.py` 与 `wifinav_physical_search.cpp` 分段和搜索。
+- 同目录下 `wifinav_physical_verify.py` 回放，`wifinav_physical_crosscheck.py` 对照原单 AP 求解器，`wifinav_physical_summary.py` 与 `wifinav_physical_selection.py` 汇总，`wifinav_physical_view.py` 和同名 HTML 模板生成离线报告。测试为 `tests/test_wifinav_physical*.py`。
+
 ## 2026-12-21 AP47 验证集
 
 - [三维场景质检、多 AP 布局与实测 MLP](experiments/wifinav_geometry_mlp_2026-12-26.md)。`tools/wifinav_scene_quality.py`、`wifinav_wall_repair.py`、`wifinav_quality_mask.py`、`wifinav_mesh_discrepancy.py` 负责几何核对、独立补标、掩码与隔离。整图入口 `wifinav_screen_probes.py` 支持 `--quality-dir`。
