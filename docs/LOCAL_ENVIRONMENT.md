@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 22:02 [CSI 路径诊断](experiments/wifinav_csi_paths_2026-12-26.md)**　GPU 0、1、2 经项目锁及空闲检查复算先导 10 题，两次作业均已退出且清单核对通过。服务器 `runtime/diagnostics/wifinav_csi_paths_20261226.DLpmuOHW` 保存种子 86、187 的交互记录，`runtime/diagnostics/wifinav_csi_union_20261226.0W57C30e` 保存独立的 288、389。首次检查因 86 旧档缺少元数据字段退出的 `wifinav_csi_paths_20261226.4xGoDiCc` 不计入结果。未修改服务器代码主树或正式数据。
+
 **2026-12-26 20:28 [CSI 先导复核](experiments/wifinav_csi_budget_2026-12-26.md)**　GPU 0、1、2 经项目锁与空闲检查完成两次短测，未占用 GPU 3。服务器 `~/WiFiNav/runtime/diagnostics/wifinav_csi_budget_20261226.MDbwwsql/` 保存 80 万采样双种子结果，子目录 `direct.cDtUykZM/` 保存直线穿透诊断。两份作业日志均为退出码 0，清单已核对。未改服务器主树、正式千题和旧队列。本机清理 2,118 个冗余文件，保留原始包。本机清单 `runtime/reports/wifinav_mac_cleanup_20261226/manifest.json` 记录每个移除文件的大小、类型与 SHA-256。
 
 **2026-12-26 14:18 [项目版千题验收](experiments/wifinav_supplement56_2026-12-26.md)**　原 944 题于 13:56:53 完成三卡生成，14:02:25 独立复验通过。补充 56 题于 14:02:36 取得 GPU 1，14:08:26 释放，14:08:52 复验通过。14:18:29 合并终验成功。三个队列会话均已退出，GPU 0、1、2 空闲，GPU 3 保持其他用户作业。两套部署源码清单与原脚本备份哈希均通过核验，服务器主树 `96bdaab` 未改。补题目录保存 `combined_final.json`、`logs/merge-final.log` 和 `logs/alignment-final.json`。本机下述两个摘要目录分别保留 `final.json` 和验收日志。千题定时验收至此结束，旧 AP47 保持停用。

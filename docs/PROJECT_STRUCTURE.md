@@ -4,6 +4,8 @@
 
 ## 2026-12-26 项目版千题验证集
 
+- [CSI 强径缺失和独立合并](experiments/wifinav_csi_paths_2026-12-26.md)使用 `tools/wifinav_csi_capture.py` 保存交互序列和顶点，`tools/wifinav_csi_path_audit.py` 进行同点配对与合并，单测见 `tests/test_wifinav_csi_path_audit.py`。
+
 - [CSI 采样量与直线路径对照](experiments/wifinav_csi_budget_2026-12-26.md)使用 `tools/wifinav_csi_budget.py` 独立重建并比较 10 题的复信道。测试见 `tests/test_wifinav_csi_budget.py`。本机摘要在 `runtime/reports/wifinav_csi_budget_20261226/full-summary.json`。
 
 - 正式无线信道入口为补题目录的 `combined_final.json`。`tools/wifinav_stage1_alignment.py` 独立回读两条接收链，检查功率对齐前后的天线间相位差，并统计修正、穿透和单径标记的交集。
