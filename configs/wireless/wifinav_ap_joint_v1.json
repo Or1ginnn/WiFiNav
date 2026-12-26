@@ -1,0 +1,33 @@
+{
+  "version": "wifinav-ap-joint-v1",
+  "revision": "06bdcff3dc3df57a142f5d64983d83c54f071ad9",
+  "sha256": {
+    "tools/wifinav_motion_rssi.py": "9f670696a2a64a30b2cc78140e3ec0199a7510ddd6430fb4f74da12a3c5e00f5",
+    "tools/wifinav_ap_phase_pilot.py": "aa662ba53ce99943588ee305149b0a0da0b7748e9ce4150c759a82de016fbf46",
+    "tools/wifinav_stage1_diagnose.py": "e306b984dc4178c57a5b7cb968ce5873e05ec74f2c114a8d052c5ee6cf818eaa",
+    "configs/wireless/go2_ax210_vht80_pilot.json": "30ce6950d0f77c7eff9c9dec75bd64f04bfe5b1408a593d537e2e8719853de17"
+  },
+  "radio": "configs/wireless/go2_ax210_vht80_pilot.json",
+  "phase": "shared_early_tap",
+  "method": "joint",
+  "bounds": null,
+  "observation": "one full leg, one AP, baseline yaw RX0->RX1 (rad), (x,-z) m, arc m, RSSI dBm",
+  "reference": {
+    "type": "simulated",
+    "tasks": 1000,
+    "sha256": "93176fc2808d0abbb211d33b8021719e9228cc741046f01106e302f9a446593b",
+    "joint": {
+      "n": 1847,
+      "median_m": 1.5342787496079684,
+      "p90_m": 6.8296965002123935,
+      "mean_m": 2.773012318137591,
+      "within1": 764,
+      "within2": 1044,
+      "above10": 72,
+      "above50": 1,
+      "edge": 1,
+      "better": 1215,
+      "worse": 570
+    }
+  }
+}
