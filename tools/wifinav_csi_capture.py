@@ -77,12 +77,23 @@ if __name__ == '__main__':
     for key in ['q', 'joint', 'stage', 'out']:
         ap.add_argument(key, type=Path)
     ap.add_argument('--part', type=int, choices=range(3), required=True)
-    ap.add_argument('--extra', action='store_true')
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument('--extra', action='store_true')
+    mode.add_argument('--fresh', action='store_true',
+                      help='Twelve additional seeds for disjoint repeatability tests')
+    mode.add_argument('--confirm', action='store_true',
+                      help='Reserve eight different seeds for a final paired replication')
     args = ap.parse_args()
     if digest(Path(trace.__file__)) != '4431bb12f8a9823cc42e2305d5f06a0b1088ff6129670015bc3e0ed84251ba54':
         raise ValueError('unexpected frozen solver')
     groups = ([(288, None), (389, None)] if args.extra else
               [(86, args.joint/'trace'), (187, args.stage/'seed')])
+    if args.fresh or args.confirm:
+        indices = range(16, 24) if args.confirm else range(4, 16)
+        groups = [(86 + 101 * i, None) for i in indices]
+        if any((args.out/str(s)/f.name).exists() for s, _ in groups
+               for f in sorted((args.joint/'inputs').glob('*.npz'))[args.part::3]):
+            raise FileExistsError('fresh capture requires unused per-part outputs')
     for seed, ref in groups:
         for f in sorted((args.joint/'inputs').glob('*.npz'))[args.part::3]:
             capture(trace, args.q, f, ref, args.out/str(seed), seed)

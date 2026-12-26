@@ -1,5 +1,7 @@
 # 本机环境与服务器接入记录
 
+**2026-12-26 [CSI 重复寻径与定位](experiments/wifinav_csi_repeat_2026-12-26.md)**　服务器主树 `96bdaab`。GPU 0、1、2 经项目锁和空闲检查完成两批，23:45:56 释放，GPU 3 未使用。服务器 `~/WiFiNav/runtime/diagnostics/wifinav_csi_repeat_20261226.corKJZcS/` 存探索组和 WSR 对照，`runtime/diagnostics/wifinav_csi_confirm_20261226.OAbnCi4x/` 存新种子复核，`runtime/diagnostics/wifinav_floor_echo_20261226.84qSR9hB/` 存 CPU 地面镜像。Mac 摘要在 `runtime/reports/wifinav_csi_repeat_20261226/`。正式千题未写入。
+
 **2026-12-26 [AP 定位与频谱复核](experiments/wifinav_ap_phase_2026-12-26.md)**　服务器主树 `96bdaab`，CPU 离线处理。定位结果与运行记录保存在 `~/WiFiNav/runtime/diagnostics/wifinav_ap_phase_20261226.eU7YdzUv/`，WSR 派生结果见 `~/WiFiNav/runtime/diagnostics/wifinav_three_rt_20261226.H5TrWT9e/spectral_ap/`。Mac 摘要在 `runtime/reports/wifinav_stage1_20261226/` 及 `runtime/reports/wifinav_wsr_20261226/`，原始数据和正式信道未更改。
 
 **2026-12-26 23:09 [WSR 联合实测](experiments/wifinav_wsr_2026-12-26.md)**　服务器 `~/WiFiNav/runtime/diagnostics/wifinav_three_rt_20261226.H5TrWT9e/`。GPU 0 跑 Sionna RT 2.2.0，隔离环境在空闲 GPU 1 和 2 运行 WiTwin Channel 0.6.0，GPU 2 用 CUDA 12.4 编译运行 NimbusRT 的锥体相交核。作业均结束。未安装 OptiX SDK，完整 vct 配置日志在 `nimbus/official/cmake.log`。项目锁、GPU 3 和共享环境保留。输入哈希、原始记录、场景和数值输出在实验目录，Mac 的 `runtime/reports/wifinav_wsr_20261226/` 只放离线对照页和结果摘要。
