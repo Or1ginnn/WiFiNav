@@ -17,9 +17,13 @@ def corner_features(source, receivers, obstacle):
     The source and receivers must be outside the obstacle interior. The
     shortest polyline around the polygon estimates the geometric detour.
     """
-    vertices = np.asarray(obstacle.exterior.coords)[:-1]
-    if obstacle.interiors or not obstacle.is_valid:
-        raise ValueError("expected a valid polygon without interior rings")
+    if (not isinstance(obstacle, (shapely.Polygon, shapely.MultiPolygon))
+            or obstacle.is_empty or not obstacle.is_valid):
+        raise ValueError("expected a valid polygon or multipolygon")
+    parts = shapely.get_parts(obstacle)
+    if any(p.interiors for p in parts):
+        raise ValueError("expected polygons without interior rings")
+    vertices = np.concatenate([np.asarray(p.exterior.coords)[:-1] for p in parts])
     nodes = np.concatenate((source[None], vertices))
     if shapely.contains_xy(obstacle, *source) or shapely.contains_xy(obstacle, *receivers.T).any():
         raise ValueError("transmitter or receiver inside corner obstacle")

@@ -62,7 +62,7 @@ def minimum_feasible_power(parts, gain):
     return float(levels[left])
 
 
-def simulate(probe_dir, floor_dir):
+def simulate(probe_dir, floor_dir, wall_m=.12):
     from wifinav_coverage import maps
 
     selection = json.loads((probe_dir / "selection.json").read_text())
@@ -87,7 +87,7 @@ def simulate(probe_dir, floor_dir):
                     parts[name] = [route_cells(line, rx[:, ::2], archive) for line in (short, detour)]
             else:
                 np.testing.assert_array_equal(rx, first_grid)
-            gain = maps(probe, tx_dbm=0.)[1]
+            gain = maps(probe, h=wall_m, tx_dbm=0.)[1]
             for name, pair in parts.items():
                 short, detour = [minimum_feasible_power(route, gain) for route in pair]
                 power_boundaries[f"{ap['rank']}/{name}"] = dict(
@@ -97,7 +97,8 @@ def simulate(probe_dir, floor_dir):
             previous = np.ones(len(gain), dtype=bool)
             for tx_dbm in selection["tx_dbm"]:
                 field = gain + tx_dbm
-                np.testing.assert_allclose(field, maps(probe, tx_dbm=tx_dbm)[1], rtol=0., atol=1.e-12)
+                np.testing.assert_allclose(field, maps(probe, h=wall_m, tx_dbm=tx_dbm)[1],
+                                           rtol=0., atol=1.e-12)
                 weak = field < -75.
                 if (weak & ~previous).any():
                     raise ValueError("weak coverage grew after raising transmit power")
@@ -185,9 +186,15 @@ if __name__ == "__main__":
     simulation = sub.add_parser("sim")
     simulation.add_argument("inputs", type=Path)
     simulation.add_argument("floor", type=Path)
+    simulation.add_argument("--wall-cm", type=int, choices=(10, 12, 15), default=12)
     measurement = sub.add_parser("r2lab")
     measurement.add_argument("inputs", type=Path)
     measurement.add_argument("--channel", type=int, choices=(1, 11), default=1)
     args = parser.parse_args()
-    result = simulate(args.inputs, args.floor) if args.mode == "sim" else measured(args.inputs, args.channel)
+    if args.mode == "sim":
+        result = simulate(args.inputs, args.floor, args.wall_cm / 100.)
+        if args.wall_cm != 12:
+            result["wall_cm"] = args.wall_cm
+    else:
+        result = measured(args.inputs, args.channel)
     print(json.dumps(result, indent=2, allow_nan=False))
